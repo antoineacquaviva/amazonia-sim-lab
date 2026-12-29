@@ -331,7 +331,7 @@ def test_loyaute_bareme_b3_b4_couches_coeur_tile_pose_bonus() -> None:
 
 @pytest.mark.parametrize("kind", ["B3_ATTENTIF", "B4_EXPERT", "B6_ROLLOUT"])
 def test_derniere_accalmie_pion_dispute_mro(kind: str) -> None:
-    """Cas M-R-O : choisit le pion source le moins disputé pour permettre les 2 Enracinements."""
+    """Règle 1B : 1 action max par joueur en Dernière Accalmie, payeur canonique dédoublonné."""
     cfg = GameConfig(
         peuples=(PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX),
         difficulty="NORMAL",
@@ -344,14 +344,12 @@ def test_derniere_accalmie_pion_dispute_mro(kind: str) -> None:
     st.etape = "4_DERNIERE_ACCALMIE"
     st.paravents_ouverts = True
     # Mammifères possède 2 tuiles actives : #02 [M->R] et #03 [M->O].
-    # Pion 1 sur parcelle 1 de M (éligible pour #02 ET #03 = disputé).
-    # Pion 2 sur parcelle 1 de R (éligible uniquement pour #02 = non disputé).
     st.tiles["#02"].status = STATUS_ACTIF
     st.tiles["#03"].status = STATUS_ACTIF
     st.hands[0] = 0
     st.rayons[0].parcel(1).defenseurs.append(0)
     st.rayons[1].parcel(1).defenseurs.append(0)
-    # 2 souches réelles à reconvertir par les 2 Enracinements (#02 et #03)
+    # 2 souches réelles à reconvertir
     p5 = st.rayons[0].parcel(5)
     p5.arbres_debout -= 2
     p5.souches += 2
@@ -366,18 +364,17 @@ def test_derniere_accalmie_pion_dispute_mro(kind: str) -> None:
     ag = make_agent(kind, bot_seed=11)
     req = advance_until_decision(st, stop_after_turn=False)
     assert req is not None and req.context == "CAND_DERNIERE_ACCALMIE"
+    # Payeur canonique unique par tuile cible
+    assert sum(1 for o in req.options if o[0] == "ENRACINER" and o[1] == "#02") == 1
+    assert sum(1 for o in req.options if o[0] == "ENRACINER" and o[1] == "#03") == 1
     ch = dispatch_agent_decision(st, req, ag)
-    # Le pion non disputé (secteur 1, parcelle 1) doit être consommé pour #02,
-    # permettant d'enraciner ensuite #03 avec le pion (secteur 0, parcelle 1).
-    assert ch == ("ENRACINER", "#02", "FORET", 1, 1), f"{kind} a choisi {ch!r}"
+    assert ch[0] == "ENRACINER" and ch[1] in ("#02", "#03"), f"{kind} a choisi {ch!r}"
     apply_decision(st, ch, actor_seat=req.seat, request_id=req.request_id)
+    # 1 action max par joueur : plus de 2e requête pour Mammifères
     req2 = advance_until_decision(st, stop_after_turn=False)
-    assert req2 is not None and req2.context == "CAND_DERNIERE_ACCALMIE"
-    ch2 = dispatch_agent_decision(st, req2, ag)
-    assert ch2 == ("ENRACINER", "#03", "FORET", 0, 1), f"{kind} a choisi {ch2!r}"
-    apply_decision(st, ch2, actor_seat=req2.seat, request_id=req2.request_id)
-    assert st.tiles["#02"].status == STATUS_EN_REPOUSSE
-    assert st.tiles["#03"].status == STATUS_EN_REPOUSSE
+    assert req2 is None
+    rooted = [tid for tid in ("#02", "#03") if st.tiles[tid].status == STATUS_EN_REPOUSSE]
+    assert len(rooted) == 1
 
 
 # =====================================================================================

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import replace as dataclass_replace
+from itertools import combinations
 from typing import Any
 
 from engine.assises import (
@@ -25,7 +26,11 @@ from engine.catalog import (
     FAMILLE_NID,
     FAMILLE_REVE,
 )
-from engine.catalog_candidat import candidat_places_en_jeu
+from engine.catalog_candidat import (
+    CATALOG_CANDIDAT_30_TILES,
+    candidat_places_en_jeu,
+    candidat_ralliement_sans_plafond,
+)
 from engine.fin_alternative import (
     check_central_stop,
     derived_seed,
@@ -41,6 +46,7 @@ from engine.regles import (
     next_wooded_toward_heart,
 )
 from engine.rng import (
+    BOTO_BAG_PIECE,
     JAGUAR_BAG_PIECE,
     MACHINE_ABATTEUSE,
     MACHINE_TYPES,
@@ -226,7 +232,12 @@ def _j_dec(
 ) -> None:
     fj = state.fact_journal
     if fj is not None and not state._fast_sim:
-        n_opts = len(req.order_items) if req.kind == "CONCERTATION_ORDER" else len(req.options)
+        if req.kind == "WAVE2_LOCK":
+            n_opts = 2
+        elif req.kind == "CONCERTATION_ORDER":
+            n_opts = len(req.order_items)
+        else:
+            n_opts = len(req.options)
         fj.record_decision(
             tour=state.tour,
             etape=req.etape,
@@ -244,6 +255,12 @@ def _j_summary(state: GameState, kind: str, motif: str = "") -> None:
     fj = state.fact_journal
     if fj is not None and not state._fast_sim:
         fj.record_summary(state, kind=kind, motif=motif)
+
+
+def _j_turn(state: GameState) -> None:
+    fj = state.fact_journal
+    if fj is not None and not state._fast_sim:
+        fj.record_turn(state)
 
 
 # --- Helpers d'invariants & dictionnaires de curseur ---
@@ -297,7 +314,7 @@ def _init_central_track_if_available(state: GameState, scenario_seed: int) -> No
     if state.central_track is not None:
         _j_op(
             state,
-            "P3_CENTRALE",
+            "P3_PRESAGE",
             state.central_track.card_id,
             "rangement_arbitre",
             "TIRAGE_CENTRALE",
@@ -317,7 +334,7 @@ def _central_record_parade(
     if delta > 0:
         _j_op(
             state,
-            "P3_CENTRALE",
+            "P3_PRESAGE",
             ct.card_id,
             "rangement_arbitre",
             "AVANCE_PISTE_EVEIL",
@@ -337,7 +354,7 @@ def _central_record_oubli(
     if delta > 0:
         _j_op(
             state,
-            "P3_CENTRALE",
+            "P3_PRESAGE",
             ct.card_id,
             "rangement_arbitre",
             "AVANCE_PISTE_SOMMEIL",
@@ -359,99 +376,93 @@ def _can_place_defender_on_tile(state: GameState, tile_id: str, wave: int) -> bo
     if ts.in_bag:
         return False
     if ts.status == STATUS_ACTIF:
-        if candidat_places_en_jeu(tile_id) != 2:
-            return False
-        return len(ts.occupants) < 2
-    if ts.status == STATUS_A_CONSTRUIRE and wave == 2:
-        return len(ts.occupants) < 2
-    return False
+        return candidat_places_en_jeu(tile_id) == 2
+    return ts.status == STATUS_A_CONSTRUIRE and wave == 2
 
 
-def _collision_rank(
-    state: GameState, tile_id: str, seat: int
-) -> tuple[int, int]:
-    """Loi unique de collision 1.4A : Protecteur -> Voisin -> Ordre universel."""
-    prot, vois = state.config.tile_lien_seats(tile_id)
-    if seat == prot:
-        role = 0
-    elif seat == vois:
-        role = 1
-    else:
-        role = 2
-    return (role, UNIVERSAL_RANK[state.config.peuples[seat]])
+def _distinct_keep_pairs(
+    state: GameState, occupants: list[int]
+) -> tuple[tuple[str, str], ...]:
+    """Paires triées de couleurs distinctes (peuple_a, peuple_b) extractibles d'`occupants`."""
+    peuples = state.config.peuples
+    pairs: set[tuple[str, str]] = set()
+    n = len(occupants)
+    for i in range(n):
+        pa = peuples[occupants[i]]
+        for j in range(i + 1, n):
+            pb = peuples[occupants[j]]
+            if UNIVERSAL_RANK[pa] <= UNIVERSAL_RANK[pb]:
+                pairs.add((pa, pb))
+            else:
+                pairs.add((pb, pa))
+    return tuple(sorted(pairs, key=lambda pr: (UNIVERSAL_RANK[pr[0]], UNIVERSAL_RANK[pr[1]])))
 
 
-def _fallback_displaced_defender(state: GameState, seat: int) -> None:
-    """Repli devant sa propre Abatteuse, ou retour en main si son secteur est entièrement rasé."""
-    ray = state.rayons[seat]
-    if ray.est_rase:
-        state.hands[seat] += 1
+def _apply_skim_pair(
+    state: GameState, tile_id: str, pa: str, pb: str
+) -> None:
+    """Conserve 2 pions correspondant à `(pa, pb)` sur `tile_id`, envoie le reste en `surplus_debout`."""
+    ts = state.tiles[tile_id]
+    cfg = state.config
+    target = [pa, pb]
+    kept: list[int] = []
+    evicted: list[int] = []
+    for s in sorted(ts.occupants, key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]]):
+        p_s = cfg.peuples[s]
+        if p_s in target:
+            target.remove(p_s)
+            kept.append(s)
+        else:
+            evicted.append(s)
+    kept.sort(key=lambda x: UNIVERSAL_RANK[cfg.peuples[x]])
+    ts.occupants = kept
+    for s in evicted:
+        state.surplus_debout[s] += 1
         _j_op(
             state,
             "P1_COEUR",
-            "LOI_COLLISION_1_4A",
+            "ECREMAGE_OUVERTURE",
             "rangement_arbitre",
-            "REPLI_MAIN_SECTEUR_RASE",
-            detail=f"seat={seat}",
+            "SURPLUS_DEBOUT",
+            detail=f"tile={tile_id},seat={s}",
         )
-        return
-    p_ab = ray.parcel(ray.abatteuse.pos)
-    p_ab.defenseurs.append(seat)
-    p_ab.defenseurs.sort(key=lambda s: UNIVERSAL_RANK[state.config.peuples[s]])
-    _j_op(
-        state,
-        "P1_COEUR",
-        "LOI_COLLISION_1_4A",
-        "rangement_arbitre",
-        "REPLI_ABATTEUSE",
-        detail=f"seat={seat},parcelle={p_ab.rang}",
-    )
 
 
-def _place_on_tile_with_collision(
-    state: GameState, tile_id: str, seat: int, *, use_tambour: bool
-) -> None:
+def skim_tile_or_request(
+    state: GameState, tile_id: str, *, context: str = "SURPLUS_OUVERTURE"
+) -> DecisionRequest | None:
+    """Écrème `tile_id` à 2 Défenseurs (auto-résolu à 0 clic si choix invariant ou unique)."""
     ts = state.tiles[tile_id]
-    if use_tambour:
-        # Le Tambour cède toujours devant tout vrai Défenseur (loi d'appel)
-        if ts.occupants or ts.tambour or not state.tambour_en_reserve:
-            return
-        ts.tambour = True
-        state.tambour_en_reserve = False
-        _j_op(
-            state,
-            "P2_FICHE",
-            PEUPLE_HUMAINS,
-            "rituel_joueur",
-            "POSE_TAMBOUR",
-            detail=f"tile={tile_id}",
-        )
-        return
-    if ts.tambour:
-        # Tout vrai Défenseur prime sur le Tambour et le renvoie en réserve
-        ts.tambour = False
-        state.tambour_en_reserve = True
-        _j_op(
-            state,
-            "P2_FICHE",
-            PEUPLE_HUMAINS,
-            "rangement_arbitre",
-            "RETOUR_TAMBOUR_RESERVE",
-            detail=f"tile={tile_id}",
-        )
-    ts.occupants.append(seat)
-    if len(ts.occupants) > 2:
-        ts.occupants.sort(key=lambda s: _collision_rank(state, tile_id, s))
-        while len(ts.occupants) > 2:
-            evicted = ts.occupants.pop()
-            _fallback_displaced_defender(state, evicted)
+    if len(ts.occupants) <= 2:
+        return None
+    pairs = _distinct_keep_pairs(state, ts.occupants)
+    assert pairs
+    if len(pairs) == 1:
+        _apply_skim_pair(state, tile_id, pairs[0][0], pairs[0][1])
+        return None
+    if CATALOG_30_TILES[tile_id].famille == FAMILLE_REVE:
+        ent_flags = {PEUPLE_ENTITES in pr for pr in pairs}
+        if len(ent_flags) == 1:
+            _apply_skim_pair(state, tile_id, pairs[0][0], pairs[0][1])
+            return None
+    prot, _ = state.config.tile_lien_seats(tile_id)
+    opts = tuple(("GARDER_PAIRE", pa, pb) for pa, pb in pairs)
+    return DecisionRequest(
+        request_id=0,
+        seat=prot,
+        kind="CONCERTATION_OPTION",
+        etape="3_OUVERTURE_ASSAUT",
+        context=context,
+        tile_id=tile_id,
+        moment="SURPLUS_OUVERTURE",
+        options=opts,
+    )
 
 
 def _apply_wave_submissions_candidat(
     state: GameState, submissions: dict[int, Action], *, wave: int
 ) -> None:
     cfg = state.config
-    # Ordre déterministe canonique ; regroupe les tuiles pour une loi 1.4A exacte
     tile_entries: dict[str, list[tuple[int, bool]]] = {}
     for seat in cfg.universal_seats:
         act = submissions.get(seat)
@@ -474,7 +485,7 @@ def _apply_wave_submissions_candidat(
                 state.duel_en_reserve = False
                 _j_op(
                     state,
-                    "P2_FICHE",
+                    "P2_PARAVENT",
                     PEUPLE_MAMMIFERES,
                     "rituel_joueur",
                     "POSE_DUEL",
@@ -505,25 +516,23 @@ def _apply_wave_submissions_candidat(
     for tid in sorted(tile_entries.keys(), key=lambda t: int(t[1:])):
         entries = tile_entries[tid]
         ts = state.tiles[tid]
-        if ts.tambour and len(ts.occupants) + len(entries) >= 2:
+        had_no_real_defs = not ts.occupants
+        ts.occupants.extend(s for s, _ in entries)
+        ts.occupants.sort(key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]])
+        if ts.tambour and len(ts.occupants) >= 2:
             ts.tambour = False
             state.tambour_en_reserve = True
             _j_op(
                 state,
-                "P2_FICHE",
+                "P2_PARAVENT",
                 PEUPLE_HUMAINS,
                 "rangement_arbitre",
                 "RETOUR_TAMBOUR_RESERVE",
                 detail=f"tile={tid}",
             )
-        ts.occupants.extend(s for s, _ in entries)
-        if len(ts.occupants) > 2:
-            ts.occupants.sort(key=lambda s: _collision_rank(state, tid, s))
-            while len(ts.occupants) > 2:
-                evicted = ts.occupants.pop()
-                _fallback_displaced_defender(state, evicted)
-        if (
-            any(use_t for _, use_t in entries)
+        elif (
+            had_no_real_defs
+            and any(use_t for _, use_t in entries)
             and len(ts.occupants) == 1
             and not ts.tambour
             and state.tambour_en_reserve
@@ -533,7 +542,7 @@ def _apply_wave_submissions_candidat(
             state.tambour_en_reserve = False
             _j_op(
                 state,
-                "P2_FICHE",
+                "P2_PARAVENT",
                 PEUPLE_HUMAINS,
                 "rituel_joueur",
                 "POSE_TAMBOUR",
@@ -544,11 +553,11 @@ def _apply_wave_submissions_candidat(
 def candidat_list_legal_wave_actions(
     state: GameState, seat: int, *, wave: int
 ) -> tuple[Action, ...]:
-    """Liste canonique des actions légales en Pose muette (v1_0_candidat)."""
+    """Liste canonique des actions légales en Pose muette (v1_0_candidat, C.1B sans plafond)."""
     cfg = state.config
     if state.hands[seat] <= 0:
         return (("PASSER",),)
-    actions: list[Action] = [("PASSER",)]
+    actions: list[Action] = []
     is_mamm = cfg.peuples[seat] == PEUPLE_MAMMIFERES
     is_hum = cfg.peuples[seat] == PEUPLE_HUMAINS
 
@@ -564,8 +573,8 @@ def candidat_list_legal_wave_actions(
                 if is_mamm and state.duel_en_reserve:
                     actions.append(("FORET", r_seat, p.rang, True))
 
-    # 2) Tuiles : En jeu (2 places) dès V1 ; À construire dès V2
-    # Loi du Tambour d'appel (Humains) : (TUILE, tid, True) sur Rêve aux 2 places libres
+    # 2) Tuiles : En jeu (2 places) dès V1 ; À construire dès V2 (sans plafond)
+    # Tambour d'appel (Humains) : sur Rêve (ACTIF en V1/V2 ou A_CONSTRUIRE en V2) sans vrai Défenseur
     for tid in cfg.active_tiles:
         if _can_place_defender_on_tile(state, tid, wave):
             actions.append(("TUILE", tid, False))
@@ -580,6 +589,8 @@ def candidat_list_legal_wave_actions(
             ):
                 actions.append(("TUILE", tid, True))
 
+    if not actions:
+        return (("PASSER",),)
     return tuple(actions)
 
 
@@ -618,6 +629,9 @@ def candidat_run_ecoute(
     jaguar_key = derived_seed(f"jaguar_bag_key:{tour}", scenario.scenario_seed) / float(
         1 << 64
     )
+    boto_key = derived_seed(f"boto_bag_key:{tour}", scenario.scenario_seed) / float(
+        1 << 64
+    )
     seat_order_peuples = scenario.draw_seat_order[tour]
     dice_map = scenario.dice_rolls[tour]
     draw_seats = [
@@ -626,94 +640,101 @@ def candidat_run_ecoute(
 
     for seat in draw_seats:
         sd = state.seat_draws[seat]
-        while True:
-            if not state.bag:
-                break
-            bp = min(
-                state.bag,
-                key=lambda x: jaguar_key if x == JAGUAR_BAG_PIECE else prio[x],
-            )
-            state.bag.remove(bp)
-            if bp.kind == PIECE_KIND_MACHINE:
-                assert bp.peuple is not None and bp.subtype is not None
-                ms = cfg.seat_of(bp.peuple)
-                assert ms is not None
-                ray = state.rayons[ms]
-                if ray.est_rase:
-                    # 0.1A : jeton de secteur rasé rangé définitivement en boîte et repioche immédiate
-                    ray.machine(bp.subtype).jeton_boite = True
-                    _j_op(
-                        state,
-                        "P1_COEUR",
-                        "ECOUTE_0_1A",
-                        "rangement_arbitre",
-                        "JETON_SECTEUR_RASE_BOITE_ET_REPIOCHE",
-                        detail=bp.label(),
-                    )
-                    continue
-                sd.drawn_piece = bp
-                d1, d2 = dice_map[cfg.peuples[seat]]
-                if cfg.peuples[seat] == PEUPLE_OISEAUX:
-                    sd.dice = (d1, d2)
-                else:
-                    sd.dice = (d1,)
-                    sd.kept_die = d1
-                _j_op(
-                    state,
-                    "P1_COEUR",
-                    "ECOUTE_0_3A",
-                    "rituel_joueur",
-                    "PIOCHE_MACHINE_SECRETE",
-                    detail=f"seat={seat}",
-                )
-                break
-            if bp.kind == PIECE_KIND_PATRON:
-                # 0.3A : posé publiquement devant le secteur du piocheur SANS repiocher ni dé
-                state.patron_ray = seat
-                sd.patron_drawn_this_turn = True
-                _j_op(
-                    state,
-                    "P1_COEUR",
-                    "ECOUTE_0_3A",
-                    "rangement_arbitre",
-                    "PATRON_EXPOSE_SANS_REPIOCHE",
-                    detail=f"seat={seat}",
-                )
-                break
-            if bp.kind == PIECE_KIND_INFILTRE:
-                # 3.3A : rendu publiquement en main de son propriétaire SANS repiocher ni Recul
-                assert bp.peuple is not None
-                owner = cfg.seat_of(bp.peuple)
-                assert owner is not None
-                state.infiltre_in_bag[owner] = False
-                state.hands[owner] += 1
-                sd.infiltre_returned_owner = owner
-                _j_op(
-                    state,
-                    "P1_COEUR",
-                    "INFILTRE_3_3A",
-                    "rangement_arbitre",
-                    "RETOUR_INFILTRE_SANS_REPIOCHE",
-                    detail=f"owner={owner}",
-                )
-                break
-            if bp.kind == PIECE_KIND_MINI_TUILE:
-                # Mini-tuile (#02 Le Jaguar) : gardée secrète sans dé (publique seulement si #30 actif)
-                sd.drawn_piece = bp
+        if not state.bag:
+            continue
+        bp = min(
+            state.bag,
+            key=lambda x: (
+                jaguar_key
+                if x == JAGUAR_BAG_PIECE
+                else (boto_key if x == BOTO_BAG_PIECE else prio[x])
+            ),
+        )
+        state.bag.remove(bp)
+        if bp.kind == PIECE_KIND_MACHINE:
+            assert bp.peuple is not None and bp.subtype is not None
+            ms = cfg.seat_of(bp.peuple)
+            assert ms is not None
+            ray = state.rayons[ms]
+            if ray.est_rase:
+                # 3B : jeton de secteur rasé remis immédiatement dans le sac sans dé ni repioche
+                state.bag.append(bp)
+                sd.drawn_piece = None
                 sd.dice = ()
-                ts02 = state.tiles.get("#02")
-                if ts02 is not None and ts02.in_bag:
-                    ts02.drawn_by_seat = seat
                 _j_op(
                     state,
-                    "P3_CARTE",
-                    "#02",
-                    "rituel_joueur",
-                    "PIOCHE_MINI_TUILE",
-                    detail=f"seat={seat},public={state.tisseur_actif_debut_tour}",
+                    "P1_COEUR",
+                    "ECOUTE_3B",
+                    "rangement_arbitre",
+                    "JETON_SECTEUR_RASE_REMIS_SAC",
+                    detail=bp.label(),
                 )
-                break
-            raise RuntimeError(f"Pièce de sac inconnue : {bp!r}")
+                continue
+            sd.drawn_piece = bp
+            d1, d2 = dice_map[cfg.peuples[seat]]
+            if cfg.peuples[seat] == PEUPLE_OISEAUX:
+                sd.dice = (d1, d2)
+            else:
+                sd.dice = (d1,)
+                sd.kept_die = d1
+                sd.chosen_die_idx = 0
+            _j_op(
+                state,
+                "P1_COEUR",
+                "ECOUTE_0_3A",
+                "rituel_joueur",
+                "PIOCHE_MACHINE_SECRETE",
+                detail=f"seat={seat}",
+            )
+            continue
+        if bp.kind == PIECE_KIND_PATRON:
+            # 0.3A : posé publiquement devant le secteur du piocheur SANS repiocher ni dé
+            state.patron_ray = seat
+            sd.patron_drawn_this_turn = True
+            _j_op(
+                state,
+                "P1_COEUR",
+                "ECOUTE_0_3A",
+                "rangement_arbitre",
+                "PATRON_EXPOSE_SANS_REPIOCHE",
+                detail=f"seat={seat}",
+            )
+            continue
+        if bp.kind == PIECE_KIND_INFILTRE:
+            # 3.3A : rendu publiquement en main de son propriétaire SANS repiocher ni Recul
+            assert bp.peuple is not None
+            owner = cfg.seat_of(bp.peuple)
+            assert owner is not None
+            state.infiltre_in_bag[owner] = False
+            state.hands[owner] += 1
+            sd.infiltre_returned_owner = owner
+            _j_op(
+                state,
+                "P1_COEUR",
+                "INFILTRER_3_3A",
+                "rangement_arbitre",
+                "RETOUR_INFILTRE_SANS_REPIOCHE",
+                detail=f"owner={owner}",
+            )
+            continue
+        if bp.kind == PIECE_KIND_MINI_TUILE:
+            # Mini-tuile (#02 Le Jaguar ou #08 Le Boto) : secrète sans dé (publique seulement si #30 actif)
+            sd.drawn_piece = bp
+            sd.dice = ()
+            mini_tid = "#08" if bp == BOTO_BAG_PIECE else "#02"
+            ts_m = state.tiles.get(mini_tid)
+            if ts_m is not None and ts_m.in_bag:
+                ts_m.drawn_by_seat = seat
+            _j_op(
+                state,
+                "P3_CARTE",
+                mini_tid,
+                "rituel_joueur",
+                "PIOCHE_MINI_TUILE",
+                detail=f"seat={seat},public={state.tisseur_actif_debut_tour}",
+            )
+            continue
+        raise RuntimeError(f"Pièce de sac inconnue : {bp!r}")
 
     # 1.2A : droits de pose figés juste après l'Écoute
     state.wave1_available = [state.hands[s] >= 1 for s in range(n)]
@@ -760,14 +781,15 @@ def _candidat_ouverture(state: GameState) -> None:
             ray = state.rayons[ms]
             mach = ray.machine(bp.subtype)
             if ray.est_rase:
-                mach.jeton_boite = True
+                state.bag.append(bp)
                 sd.drawn_piece = None
+                sd.dice = ()
                 _j_op(
                     state,
                     "P1_COEUR",
-                    "OUVERTURE_0_1A",
+                    "OUVERTURE_3B",
                     "rangement_arbitre",
-                    "JETON_SECTEUR_RASE_BOITE",
+                    "JETON_SECTEUR_RASE_REMIS_SAC",
                     detail=bp.label(),
                 )
             else:
@@ -785,77 +807,23 @@ def _candidat_ouverture(state: GameState) -> None:
                 )
 
 
-def _step3_reve_col(
+def _finish_reve_glide_and_return(
     state: GameState,
+    reve_tid: str,
     col: int,
     *,
     invariant_hook: Callable[[str, GameState], None] | None = None,
 ) -> None:
     cfg = state.config
-    reve_tid: str | None = None
-    for tid in cfg.active_tiles:
-        ts = state.tiles[tid]
-        if (
-            CATALOG_30_TILES[tid].famille == FAMILLE_REVE
-            and ts.status == STATUS_ACTIF
-            and ts.reve_col == col
-        ):
-            reve_tid = tid
-            break
-    if reve_tid is None:
-        return
     ts = state.tiles[reve_tid]
-    if not ts.occupants and not ts.tambour:
-        return
-
-    # (a) Oubli si 2 vrais Défenseurs sur cases 1..5 (jamais en case 6) ;
-    # #29 L'Aïeule d'Écorce : le Tambour compte comme un vrai Défenseur.
+    prot_paravent = CATALOG_CANDIDAT_30_TILES[reve_tid].protecteur
     aieule_active = reve_tid == "#29" and not cfg.is_tile_power_disabled(
         "#29", etiquette=ETIQ_ASSAUT
     )
-    oubli_power = len(ts.occupants) + (1 if (aieule_active and ts.tambour) else 0)
-    if oubli_power == 2 and 1 <= col <= 5:
-        machines_here: list[tuple[int, str]] = []
-        for ms in cfg.universal_seats:
-            ray = state.rayons[ms]
-            for mt in MACHINE_TYPES:
-                if ray.machine(mt).track_col == col:
-                    machines_here.append((ms, mt))
-        was_alone = len(machines_here) == 1
-        ent_participated = any(
-            cfg.peuples[s] == PEUPLE_ENTITES for s in ts.occupants
-        )
-        for ms, mt in machines_here:
-            ray = state.rayons[ms]
-            mach = ray.machine(mt)
-            mach.track_col = 0
-            bp = machine_piece(cfg.peuples[ms], mt)
-            state.bag.append(bp)
-            if ent_participated and state.reserve_anneaux > 0:
-                mach.anneaux += 1
-                state.reserve_anneaux -= 1
-                _j_op(
-                    state,
-                    "P2_FICHE",
-                    PEUPLE_ENTITES,
-                    "rangement_arbitre",
-                    "POSE_ANNEAU_OUBLI",
-                    col=col,
-                    detail=bp.label(),
-                )
-            _j_op(
-                state,
-                "P2_FICHE",
-                PEUPLE_HUMAINS,
-                "rangement_arbitre",
-                "OUBLI_MACHINE",
-                col=col,
-                detail=f"{bp.label()},seul={was_alone}",
-            )
-            _central_record_oubli(state, mtype=mt, was_alone_on_col=was_alone)
-
-    # (b) Glissement vers la gauche d'1 case sans Rêve par place occupée (ou 1 seule pour #29)
-    n_steps = 1 if aieule_active else (len(ts.occupants) + (1 if ts.tambour else 0))
+    raw_steps = len(ts.occupants) + (1 if ts.tambour else 0)
+    if aieule_active and raw_steps >= 2:
+        state.record_tile_activation("#29")
+    n_steps = 1 if aieule_active else raw_steps
     occupied_cols = {
         other.reve_col
         for oid, other in state.tiles.items()
@@ -879,8 +847,8 @@ def _step3_reve_col(
             state.record_tile_rooted(reve_tid, reason="glissement")
         _j_op(
             state,
-            "P2_FICHE",
-            PEUPLE_HUMAINS,
+            "P2_PARAVENT",
+            prot_paravent,
             "rangement_arbitre",
             "ENRACINEMENT_GLISSEMENT",
             col=col,
@@ -890,14 +858,13 @@ def _step3_reve_col(
         ts.reve_col = dest
         _j_op(
             state,
-            "P2_FICHE",
-            PEUPLE_HUMAINS,
+            "P2_PARAVENT",
+            prot_paravent,
             "rangement_arbitre",
             "GLISSEMENT_REVE",
             col=col,
             detail=f"{reve_tid}->{dest}",
         )
-    # Retour des Défenseurs en main et du Tambour en réserve
     for s in ts.occupants:
         state.hands[s] += 1
     ts.occupants.clear()
@@ -905,6 +872,126 @@ def _step3_reve_col(
         ts.tambour = False
         state.tambour_en_reserve = True
     _assert_inv(state, invariant_hook, f"3B.reve.{col}")
+
+
+def _step3_reve_col(
+    state: GameState,
+    col: int,
+    *,
+    cur: TurnCursor | None = None,
+    invariant_hook: Callable[[str, GameState], None] | None = None,
+) -> DecisionRequest | None:
+    cfg = state.config
+    reve_tid: str | None = None
+    for tid in cfg.active_tiles:
+        ts = state.tiles[tid]
+        if (
+            CATALOG_30_TILES[tid].famille == FAMILLE_REVE
+            and ts.status == STATUS_ACTIF
+            and ts.reve_col == col
+        ):
+            reve_tid = tid
+            break
+    if reve_tid is None:
+        return None
+    ts = state.tiles[reve_tid]
+    if not ts.occupants and not ts.tambour:
+        return None
+
+    prot_paravent = CATALOG_CANDIDAT_30_TILES[reve_tid].protecteur
+    # (a) Oubli si 2 vrais Défenseurs sur cases 1..5 (jamais en case 6) ;
+    # #29 L'Aïeule d'Écorce : le Tambour compte comme un vrai Défenseur.
+    aieule_active = reve_tid == "#29" and not cfg.is_tile_power_disabled(
+        "#29", etiquette=ETIQ_ASSAUT
+    )
+    oubli_power = len(ts.occupants) + (1 if (aieule_active and ts.tambour) else 0)
+    if oubli_power == 2 and 1 <= col <= 5:
+        if aieule_active and ts.tambour and len(ts.occupants) == 1:
+            state.record_tile_activation("#29")
+        machines_here: list[tuple[int, str]] = []
+        for ms in cfg.universal_seats:
+            ray = state.rayons[ms]
+            for mt in MACHINE_TYPES:
+                if ray.machine(mt).track_col == col:
+                    machines_here.append((ms, mt))
+        was_alone = len(machines_here) == 1
+        ent_participated = any(
+            cfg.peuples[s] == PEUPLE_ENTITES for s in ts.occupants
+        )
+        eligibles: list[tuple[int, str]] = []
+        for ms, mt in machines_here:
+            ray = state.rayons[ms]
+            mach = ray.machine(mt)
+            mach.track_col = 0
+            bp = machine_piece(cfg.peuples[ms], mt)
+            state.bag.append(bp)
+            if ent_participated and mach.anneaux == 0:
+                eligibles.append((ms, mt))
+            _j_op(
+                state,
+                "P2_PARAVENT",
+                prot_paravent,
+                "rangement_arbitre",
+                "OUBLI_MACHINE",
+                col=col,
+                detail=f"{bp.label()},seul={was_alone}",
+            )
+            _central_record_oubli(state, mtype=mt, was_alone_on_col=was_alone)
+
+        if ent_participated and state.reserve_anneaux > 0 and eligibles:
+            if state.reserve_anneaux >= len(eligibles):
+                for ms, mt in eligibles:
+                    mach = state.rayons[ms].machine(mt)
+                    mach.anneaux += 1
+                    state.reserve_anneaux -= 1
+                    bp = machine_piece(cfg.peuples[ms], mt)
+                    _j_op(
+                        state,
+                        "P2_PARAVENT",
+                        PEUPLE_ENTITES,
+                        "rangement_arbitre",
+                        "POSE_ANNEAU_OUBLI",
+                        col=col,
+                        detail=bp.label(),
+                    )
+            elif cur is not None:
+                e_seat = cfg.seat_of(PEUPLE_ENTITES)
+                assert e_seat is not None
+                k = int(state.reserve_anneaux)
+                opts = tuple(
+                    ("ANNEAUX_OUBLI", *comb)
+                    for comb in combinations(eligibles, k)
+                )
+                cur.assaut_sub = "T1_ANNEAU"
+                cur.cand_effect_sub = (reve_tid, tuple(eligibles), k)
+                stamped = _issue_cand_req(
+                    state,
+                    cur,
+                    DecisionRequest(
+                        request_id=0,
+                        seat=e_seat,
+                        kind="CONCERTATION_OPTION",
+                        etape="3_OUVERTURE_ASSAUT",
+                        context="ENTITES_ANNEAU_PENURIE",
+                        tile_id=reve_tid,
+                        col=col,
+                        moment="ENTITES_ANNEAU_PENURIE",
+                        options=opts,
+                    ),
+                )
+                if len(stamped.options) >= 2:
+                    state.record_assaut_pause(
+                        stamped.request_id,
+                        stamped.seat,
+                        stamped.context,
+                        len(stamped.options),
+                    )
+                return stamped
+
+    _finish_reve_glide_and_return(
+        state, reve_tid, col, invariant_hook=invariant_hook
+    )
+    return None
 
 
 def _collect_machines_on_col(state: GameState, col: int) -> tuple[tuple[int, str], ...]:
@@ -931,19 +1018,20 @@ def _return_accessories_on_parcel_clear(state: GameState, ms: int, rang: int) ->
     if p.insectes > 0:
         state.reserve_insectes += p.insectes
         p.insectes = 0
-    if p.nid_id is not None:
-        ts_n = state.tiles[p.nid_id]
-        ts_n.status = STATUS_A_CONSTRUIRE
-        ts_n.nid_pos = None
-        p.nid_id = None
-        _j_op(
-            state,
-            "P1_COEUR",
-            "VIDAGE_PARCELLE",
-            "rangement_arbitre",
-            "DEMONTAGE_NID",
-            detail=ts_n.tile_id,
-        )
+    if p.nids:
+        for nid_t in list(p.nids):
+            ts_n = state.tiles[nid_t]
+            ts_n.status = STATUS_A_CONSTRUIRE
+            ts_n.nid_pos = None
+            _j_op(
+                state,
+                "P1_COEUR",
+                "VIDAGE_PARCELLE",
+                "rangement_arbitre",
+                "DEMONTAGE_NID",
+                detail=ts_n.tile_id,
+            )
+        p.nids.clear()
     if state.caiman_pos == (ms, rang):
         state.caiman_pos = None
         _j_op(state, "P3_CARTE", "#01", "rangement_arbitre", "RETOUR_CAIMAN_CARTE")
@@ -954,7 +1042,8 @@ def _return_accessories_on_parcel_clear(state: GameState, ms: int, rang: int) ->
         _j_op(state, "P3_CARTE", "#10", "rangement_arbitre", "MATAMATA_A_CONSTRUIRE")
 
 
-def _box_razed_sector(state: GameState, ms: int) -> None:
+def _box_razed_sector(state: GameState, ms: int, *, active_mt: str | None = None) -> None:
+    """Règle 3B : secteur entièrement rasé, aucune mise en boîte — les jetons restants retournent au sac."""
     cfg = state.config
     ray = state.rayons[ms]
     ray.est_rase = True
@@ -963,30 +1052,30 @@ def _box_razed_sector(state: GameState, ms: int) -> None:
         _j_op(state, "P3_CARTE", "#09", "rangement_arbitre", "ANACONDA_RETOUR_SECTEUR_RASE")
     for mt in MACHINE_TYPES:
         mach = ray.machine(mt)
-        mach.retiree = True
         if mach.anneaux > 0:
             state.reserve_anneaux += mach.anneaux
             mach.anneaux = 0
-        if mach.track_col > 0:
+        if mt != active_mt and mach.track_col > 0:
             mach.track_col = 0
-            mach.jeton_boite = True
+            bp = machine_piece(cfg.peuples[ms], mt)
+            state.bag.append(bp)
             _j_op(
                 state,
                 "P1_COEUR",
-                "SECTEUR_RASE_0_1A",
+                "SECTEUR_RASE_3B",
                 "rangement_arbitre",
-                "JETON_EN_BOITE",
-                detail=f"{cfg.peuples[ms]}/{mt}",
+                "RETOUR_SAC_SECTEUR_RASE",
+                detail=bp.label(),
             )
-    # Les jetons cachés dans le sac (ou sous paravent) ne sont PAS retirés d'avance :
-    # la règle 0.1A les rangera en boîte lors d'une Écoute future avec repioche immédiate.
 
 
 def _apply_percee_damage(
     state: GameState, ms: int, mt: str, parcel_rang: int, *, col: int
-) -> None:
+) -> tuple[int, int, int, bool]:
     ray = state.rayons[ms]
     p = ray.parcel(parcel_rang)
+    a_before = p.arbres_debout
+    s_before = p.souches
     coupe_rase = parcel_rang == 5 or state.patron_ray == ms
     if coupe_rase:
         removed = p.arbres_debout + p.souches
@@ -1021,20 +1110,27 @@ def _apply_percee_damage(
             p.arbres_debout -= 1
             state.palets_retires += 1
 
+    arbres_perdus = max(0, a_before - p.arbres_debout)
+    souches_creees = max(0, p.souches - s_before)
+    souches_perdues = max(0, s_before - p.souches)
+    parcelle_videe = not p.est_boisee
+
     # Vidage éventuel de la parcelle
-    if not p.est_boisee:
+    if parcelle_videe:
         _return_accessories_on_parcel_clear(state, ms, parcel_rang)
         if all(not px.est_boisee for px in ray.parcelles):
-            _box_razed_sector(state, ms)
+            _box_razed_sector(state, ms, active_mt=mt)
         else:
+            # Option M1 : première parcelle boisée vers le Cœur, sinon vers la lisière
             for other_mt in MACHINE_TYPES:
                 om = ray.machine(other_mt)
                 if not om.retiree and om.pos == parcel_rang:
-                    nxt = next_wooded_toward_border(ray, parcel_rang)
+                    nxt = next_wooded_toward_heart(ray, parcel_rang)
                     if nxt is None:
-                        nxt = next_wooded_toward_heart(ray, parcel_rang)
+                        nxt = next_wooded_toward_border(ray, parcel_rang)
                     assert nxt is not None
                     om.pos = nxt
+    return (arbres_perdus, souches_creees, souches_perdues, parcelle_videe)
 
 
 def _step3_process_machine_until_pause(
@@ -1052,8 +1148,18 @@ def _step3_process_machine_until_pause(
     if mach.track_col != col:
         return None
     if ray.est_rase:
+        bp_r = machine_piece(cfg.peuples[ms], mt)
         mach.track_col = 0
-        mach.jeton_boite = True
+        state.bag.append(bp_r)
+        _j_op(
+            state,
+            "P1_COEUR",
+            "SECTEUR_RASE_3B",
+            "rangement_arbitre",
+            "RETOUR_SAC_SECTEUR_RASE",
+            col=col,
+            detail=bp_r.label(),
+        )
         return None
 
     bp = machine_piece(cfg.peuples[ms], mt)
@@ -1067,7 +1173,7 @@ def _step3_process_machine_until_pause(
         state.bag.append(bp)
         _j_op(
             state,
-            "P2_FICHE",
+            "P2_PARAVENT",
             PEUPLE_ENTITES,
             "rangement_arbitre",
             "CONSOMMATION_ANNEAU",
@@ -1084,6 +1190,7 @@ def _step3_process_machine_until_pause(
             # #26 L'Esprit aux Pas Inversés : l'Avance devient un Recul d'autant de pas
             for _ in range(max(0, tac.avance)):
                 mach.pos = compute_recul_dest(ray, mach.pos)
+            state.record_tile_activation("#26")
             _j_op(
                 state,
                 "P3_CARTE",
@@ -1111,7 +1218,7 @@ def _step3_process_machine_until_pause(
                 flags.discard("PAS_INVERSES")
             _j_op(
                 state,
-                "P2_FICHE",
+                "P2_PARAVENT",
                 PEUPLE_REPTILES,
                 "rangement_arbitre",
                 "DECLENCHEMENT_PIEGE",
@@ -1193,7 +1300,7 @@ def _step3_process_machine_until_pause(
             detail=f"seat={ms},parcelle={p.rang}",
         )
 
-    # (e) Résolution de l'issue & suppression du jeton de Percée (0.1A)
+    # (e) Résolution de l'issue (0.1A)
     if defense >= force:
         # Parade : les Insectes retournent en réserve (sauf TOUS maintenus si #16 sur sa parcelle)
         ts16 = state.tiles.get("#16")
@@ -1204,6 +1311,7 @@ def _step3_process_machine_until_pause(
             and not cfg.is_tile_power_disabled("#16", etiquette=ETIQ_ASSAUT)
         )
         if keep_all_16 and p.insectes >= 1:
+            state.record_tile_activation("#16")
             _j_op(
                 state,
                 "P3_CARTE",
@@ -1231,6 +1339,7 @@ def _step3_process_machine_until_pause(
         if caiman_here:
             old_pos = mach.pos
             mach.pos = compute_recul_dest(ray, compute_recul_dest(ray, mach.pos))
+            state.record_tile_activation("#01")
             _j_op(
                 state,
                 "P3_CARTE",
@@ -1251,6 +1360,7 @@ def _step3_process_machine_until_pause(
             # #10 La Matamata : 0 dégât, pas une Parade, Patron conservé, retourne À construire
             state.candidat_matamata_pos = None
             state.tiles["#10"].status = STATUS_A_CONSTRUIRE
+            state.record_tile_activation("#10")
             if not state._fast_sim and cfg.track_metrics:
                 state.metrics.tile_demount_count["#10"] = (
                     state.metrics.tile_demount_count.get("#10", 0) + 1
@@ -1265,8 +1375,17 @@ def _step3_process_machine_until_pause(
                 detail=f"{bp.label()},parcelle={p.rang}",
             )
         else:
+            arbres_perdus = 0
+            souches_creees = 0
+            souches_perdues = 0
+            parcelle_videe = False
             if "NO_DAMAGE" not in flags:
-                _apply_percee_damage(state, ms, mt, p.rang, col=col)
+                (
+                    arbres_perdus,
+                    souches_creees,
+                    souches_perdues,
+                    parcelle_videe,
+                ) = _apply_percee_damage(state, ms, mt, p.rang, col=col)
             _j_op(
                 state,
                 "P1_COEUR",
@@ -1274,20 +1393,16 @@ def _step3_process_machine_until_pause(
                 "rangement_arbitre",
                 "PERCEE",
                 col=col,
-                detail=f"{bp.label()},parcelle={p.rang},force={force},defense={defense}",
+                detail=(
+                    f"{bp.label()},parcelle={p.rang},force={force},defense={defense},"
+                    f"arbres_perdus={arbres_perdus},souches_creees={souches_creees},"
+                    f"souches_perdues={souches_perdues},parcelle_videe={parcelle_videe}"
+                ),
             )
 
-    # #26 : la machine est remise droite après son Combat
-    if "PAS_INVERSES" in flags:
-        flags.discard("PAS_INVERSES")
-
-    # Retour immédiat (0.1A) : si le secteur n'est pas rasé, le jeton retourne au sac
-    if not ray.est_rase:
-        mach.track_col = 0
-        state.bag.append(bp)
-    elif mach.track_col > 0:
-        mach.track_col = 0
-        mach.jeton_boite = True
+    # Retour immédiat au sac (règle 3B : même si le secteur vient d'être rasé)
+    mach.track_col = 0
+    state.bag.append(bp)
     _assert_inv(state, invariant_hook, f"3B.combat.{col}")
     return None
 
@@ -1298,7 +1413,7 @@ def _step3_process_machine_until_pause(
 def candidat_list_accalmie_actions(
     state: GameState, seat: int
 ) -> tuple[Action, ...]:
-    """Actions légales d'Accalmie ordinaire (<= 1 action/siège, pions debout uniquement)."""
+    """Actions légales d'Accalmie ordinaire (<= 1 action/siège, pions debout, payeur canonique)."""
     cfg = state.config
     actions: list[Action] = [("PASSER",)]
     # 1) S'infiltrer (0.4A) : propre secteur uniquement, parcelle boisée portant >= 1 machine
@@ -1312,8 +1427,9 @@ def candidat_list_accalmie_actions(
         for p in ray.parcelles:
             if p.est_boisee and seat in p.defenseurs and p.rang in m_pos:
                 actions.append(("INFILTRER", seat, p.rang))
+                break
 
-    # 2) Enraciner un Gardien ou Nid En jeu dont on est le Protecteur
+    # 2) Enraciner un Gardien ou Nid En jeu dont on est le Protecteur (payeur canonique unique)
     for tid in cfg.active_tiles:
         td = CATALOG_30_TILES[tid]
         ts = state.tiles[tid]
@@ -1326,12 +1442,18 @@ def candidat_list_accalmie_actions(
             continue
         if seat in ts.occupants:
             actions.append(("ENRACINER", tid, "TUILE", 0, 0))
-        for r_s in (prot, vois):
+            continue
+        found_payer = False
+        for r_s in sorted((prot, vois), key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]):
             for p in state.rayons[r_s].parcelles:
                 if p.est_boisee and seat in p.defenseurs:
                     actions.append(("ENRACINER", tid, "FORET", r_s, p.rang))
+                    found_payer = True
+                    break
+            if found_payer:
+                break
 
-    # 3) Tendre un Piège (0.4A, Fiche Reptiles uniquement) : pion Reptiles debout en forêt
+    # 3) Tendre un Piège (0.4A, Fiche Reptiles uniquement) : payeur canonique unique
     if cfg.peuples[seat] == PEUPLE_REPTILES:
         src_parcels: list[tuple[int, int]] = []
         dst_no_trap: list[tuple[int, int]] = []
@@ -1346,7 +1468,8 @@ def candidat_list_accalmie_actions(
                     existing_traps.append((rs, p.rang))
                 else:
                     dst_no_trap.append((rs, p.rang))
-        for sr_s, sr_p in src_parcels:
+        if src_parcels:
+            sr_s, sr_p = src_parcels[0]
             if state.reserve_pieges > 0:
                 for dr_s, dr_p in dst_no_trap:
                     actions.append(
@@ -1364,7 +1487,7 @@ def candidat_list_accalmie_actions(
 def candidat_list_last_accalmie_enraciner(
     state: GameState, seat: int
 ) -> tuple[Action, ...]:
-    """Actions légales d'Enracinement en Dernière Accalmie (pions debout distincts, jamais couchés)."""
+    """Actions légales d'Enracinement en Dernière Accalmie (payeur canonique unique, hors surplus/couchés)."""
     cfg = state.config
     actions: list[Action] = [("PASSER",)]
     for tid in cfg.active_tiles:
@@ -1379,10 +1502,16 @@ def candidat_list_last_accalmie_enraciner(
             continue
         if seat in ts.occupants:
             actions.append(("ENRACINER", tid, "TUILE", 0, 0))
-        for r_s in (prot, vois):
+            continue
+        found_payer = False
+        for r_s in sorted((prot, vois), key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]):
             for p in state.rayons[r_s].parcelles:
                 if p.est_boisee and seat in p.defenseurs:
                     actions.append(("ENRACINER", tid, "FORET", r_s, p.rang))
+                    found_payer = True
+                    break
+            if found_payer:
+                break
     return tuple(actions)
 
 
@@ -1431,7 +1560,9 @@ def _apply_accalmie_action_candidat(
             ts.occupants.clear()
         if ts.nid_pos is not None:
             nr, np = ts.nid_pos
-            state.rayons[nr].parcel(np).nid_id = None
+            p_nid = state.rayons[nr].parcel(np)
+            if tid in p_nid.nids:
+                p_nid.nids.remove(tid)
             ts.nid_pos = None
         if not state._fast_sim and state.config.track_metrics:
             state.record_tile_rooted(tid, reason=motif)
@@ -1455,7 +1586,7 @@ def _apply_accalmie_action_candidat(
             state.rayons[dst_r].parcel(dst_p).piege = True
             _j_op(
                 state,
-                "P2_FICHE",
+                "P2_PARAVENT",
                 PEUPLE_REPTILES,
                 "rituel_joueur",
                 "TENDRE_PIEGE_RESERVE",
@@ -1467,7 +1598,7 @@ def _apply_accalmie_action_candidat(
             state.rayons[dst_r].parcel(dst_p).piege = True
             _j_op(
                 state,
-                "P2_FICHE",
+                "P2_PARAVENT",
                 PEUPLE_REPTILES,
                 "rituel_joueur",
                 "TENDRE_PIEGE_DEPLACER",
@@ -1483,7 +1614,7 @@ def _build_ready_tiles(state: GameState) -> tuple[str, ...]:
         ts = state.tiles[tid]
         if (
             ts.status == STATUS_A_CONSTRUIRE
-            and (len(ts.occupants) + (1 if ts.tambour else 0)) == 2
+            and (len(ts.occupants) + (1 if ts.tambour else 0)) >= 2
         ):
             out.append(tid)
     return tuple(sorted(out, key=lambda t: int(t[1:])))
@@ -1491,12 +1622,24 @@ def _build_ready_tiles(state: GameState) -> tuple[str, ...]:
 
 def _return_builders(state: GameState, tid: str) -> None:
     ts = state.tiles[tid]
+    nb_b = len(ts.occupants)
+    had_tamb = ts.tambour
+    surplus = max(0, nb_b + (1 if had_tamb else 0) - 2)
     for s in ts.occupants:
         state.hands[s] += 1
     ts.occupants.clear()
-    if ts.tambour:
+    if had_tamb:
         ts.tambour = False
         state.tambour_en_reserve = True
+    if nb_b > 0 or had_tamb:
+        _j_op(
+            state,
+            "P1_COEUR",
+            "CONSTRUCTION",
+            "rangement_arbitre",
+            "RETOUR_BATISSEURS",
+            detail=f"tile={tid},nb_batisseurs={nb_b},surplus={surplus}",
+        )
 
 
 def _compute_and_apply_final_decompte(
@@ -1566,31 +1709,65 @@ def _compute_and_apply_final_decompte(
             state.metrics_at_triomphe = state.metrics.clone()
             state.clause_counters_at_triomphe = dict(state.clause_counters)
     _j_summary(state, "ARRET_OFFICIEL", motif=outcome)
+    _j_turn(state)
     _assert_inv(state, invariant_hook, "4.decompte")
     state.turn_cursor = None
     return res
 
 
 def _candidat_menage(state: GameState) -> None:
-    """Clôture 4.4 : retour en main des pions debout (les couchés restent couchés !)."""
+    """Clôture 4.4 : retour en main des pions debout et du surplus (les couchés restent couchés)."""
+    n_def_ret = 0
+    n_surplus_ret = 0
+    duel_ret = False
+    tamb_ret = False
     for s in range(state.config.n_players):
+        if state.surplus_debout[s] > 0:
+            n_surplus_ret += state.surplus_debout[s]
+            state.hands[s] += state.surplus_debout[s]
+            state.surplus_debout[s] = 0
         for p in state.rayons[s].parcelles:
             for owner in p.defenseurs:
                 state.hands[owner] += 1
+                n_def_ret += 1
             p.defenseurs.clear()
             if p.duel:
                 p.duel = False
                 state.duel_en_reserve = True
+                duel_ret = True
     for ts in state.tiles.values():
         for owner in ts.occupants:
             state.hands[owner] += 1
+            n_def_ret += 1
         ts.occupants.clear()
         if ts.tambour:
             ts.tambour = False
             state.tambour_en_reserve = True
+            tamb_ret = True
+    if n_def_ret > 0 or n_surplus_ret > 0 or duel_ret or tamb_ret:
+        _j_op(
+            state,
+            "P1_COEUR",
+            "MENAGE",
+            "rangement_arbitre",
+            "MENAGE_RETOUR_DEFENSEURS",
+            detail=(
+                f"defenseurs={n_def_ret},surplus={n_surplus_ret},"
+                f"duel={duel_ret},tambour={tamb_ret}"
+            ),
+        )
     if state.patron_ray is not None:
+        old_patron = state.patron_ray
         state.patron_ray = None
         state.bag.append(PATRON_PIECE)
+        _j_op(
+            state,
+            "P1_COEUR",
+            "MENAGE",
+            "rangement_arbitre",
+            "MENAGE_RETOUR_PATRON",
+            detail=f"secteur={old_patron}",
+        )
     if state.candidat_anaconda_machine is not None:
         state.candidat_anaconda_machine = None
         _j_op(state, "P3_CARTE", "#09", "rangement_arbitre", "ANACONDA_RETOUR_MENAGE")
@@ -1600,8 +1777,18 @@ def _candidat_menage(state: GameState) -> None:
     for i in range(TRACK_LEN - 1, -1, -1):
         if not state.col_sombre[i]:
             state.col_sombre[i] = True
+            _j_op(
+                state,
+                "P1_COEUR",
+                "MENAGE",
+                "rangement_arbitre",
+                "MENAGE_ASSOMBRISSEMENT_HORLOGE",
+                col=i + 1,
+                detail=f"col={i + 1}",
+            )
             break
     _j_summary(state, "FIN_TOUR")
+    _j_turn(state)
     state.tour += 1
     state.etape = "1_ECOUTE"
     state.wave = 0
@@ -1768,7 +1955,7 @@ def candidat_advance_until_decision(
                         wave=2,
                     ),
                 )
-            # Pré-choix du dé des Oiseaux dès la 2e vague
+            # Pré-choix du dé des Oiseaux dès la 2e vague (auto-résolu sur double, sans fuite V2)
             o_seat = cfg.seat_of(PEUPLE_OISEAUX)
             if (
                 o_seat is not None
@@ -1778,6 +1965,12 @@ def candidat_advance_until_decision(
             ):
                 sd_o = state.seat_draws[o_seat]
                 assert sd_o.drawn_piece is not None
+                if sd_o.dice[0] == sd_o.dice[1]:
+                    sd_o.chosen_die_idx = 0
+                    sd_o.kept_die = sd_o.dice[0]
+                    sd_o.discarded_die = sd_o.dice[1]
+                    cur.stage = "CAND_STEP2_CONFIRM_INIT"
+                    continue
                 cur.stage = "CAND_STEP2_OIS_PRE"
                 return _issue_cand_req(
                     state,
@@ -1791,10 +1984,8 @@ def candidat_advance_until_decision(
                         moment="OISEAUX_DIE",
                         options=(0, 1),
                         wave=2,
-                        tentative_wave2=cur.w2_subs,
-                        wave2_locked_seats=tuple(
-                            s for s, lk in cur.w2_locked if lk
-                        ),
+                        tentative_wave2=(),
+                        wave2_locked_seats=(),
                         piece=sd_o.drawn_piece,
                         dice=sd_o.dice,
                     ),
@@ -1840,18 +2031,29 @@ def candidat_advance_until_decision(
                         wave2_locked_seats=locked_seats,
                     ),
                 )
-            # Ajustement éventuel du dé des Oiseaux si posé En réflexion
+            # Ajustement éventuel du dé des Oiseaux s'il y a au moins 1 pion En réflexion à la table
             o_seat = cfg.seat_of(PEUPLE_OISEAUX)
             if (
                 o_seat is not None
-                and o_seat in cur.refl_seats
+                and cur.refl_seats
                 and state.seat_draws[o_seat].drawn_piece is not None
                 and len(state.seat_draws[o_seat].dice) == 2
+                and state.seat_draws[o_seat].dice[0] != state.seat_draws[o_seat].dice[1]
                 and not cur.ois_confirm_pending
             ):
                 sd_o = state.seat_draws[o_seat]
                 assert sd_o.drawn_piece is not None
                 cur.ois_confirm_pending = True
+                w2_subs_d = dict(cur.w2_subs)
+                w2_fin_d = dict(cur.w2_final_subs)
+                locked_seats = tuple(
+                    k for k, lk in cur.w2_locked if lk
+                )
+                ois_view = tuple(
+                    (s, w2_fin_d[o_seat] if s == o_seat else w2_subs_d[s])
+                    for s in cfg.universal_seats
+                    if s in w2_subs_d
+                )
                 return _issue_cand_req(
                     state,
                     cur,
@@ -1864,7 +2066,8 @@ def candidat_advance_until_decision(
                         moment="OISEAUX_DIE_CONFIRM",
                         options=(0, 1),
                         wave=2,
-                        tentative_wave2=cur.w2_final_subs,
+                        tentative_wave2=ois_view,
+                        wave2_locked_seats=locked_seats,
                         piece=sd_o.drawn_piece,
                         dice=sd_o.dice,
                     ),
@@ -1880,11 +2083,35 @@ def candidat_advance_until_decision(
 
         if st == "CAND_STEP3_OUVERTURE":
             _candidat_ouverture(state)
-            cur.stage = "CAND_STEP3_OUVERTURE_EFFECTS"
-            cur.cand_effect_queue = get_registered_effects(ETIQ_OUVERTURE)
+            skim_q = tuple(
+                tid
+                for tid in sorted(cfg.active_tiles, key=lambda t: int(t[1:]))
+                if state.tiles[tid].status == STATUS_ACTIF
+                and len(state.tiles[tid].occupants) > 2
+                and not (
+                    candidat_ralliement_sans_plafond(tid)
+                    and not cfg.is_tile_power_disabled(tid, etiquette=ETIQ_OUVERTURE)
+                )
+            )
+            cur.cand_effect_queue = skim_q
             cur.cand_effect_idx = 0
             cur.cand_effect_sub = ()
+            cur.stage = "CAND_STEP3_OUVERTURE_SURPLUS"
             continue
+
+        if st == "CAND_STEP3_OUVERTURE_SURPLUS":
+            if cur.cand_effect_idx >= len(cur.cand_effect_queue):
+                cur.stage = "CAND_STEP3_OUVERTURE_EFFECTS"
+                cur.cand_effect_queue = get_registered_effects(ETIQ_OUVERTURE)
+                cur.cand_effect_idx = 0
+                cur.cand_effect_sub = ()
+                continue
+            tid_s = cur.cand_effect_queue[cur.cand_effect_idx]
+            req_s = skim_tile_or_request(state, tid_s)
+            if req_s is None:
+                cur.cand_effect_idx += 1
+                continue
+            return _issue_cand_req(state, cur, req_s)
 
         if st == "CAND_STEP3_OUVERTURE_EFFECTS":
             if cur.cand_effect_idx >= len(cur.cand_effect_queue):
@@ -1903,14 +2130,43 @@ def candidat_advance_until_decision(
 
         if st == "CAND_STEP3_ASSAUT":
             if cur.assaut_col > TRACK_LEN:
+                for mflags in state.candidat_machine_flags.values():
+                    mflags.discard("PAS_INVERSES")
                 _assert_inv(state, invariant_hook, "3.assaut")
                 cur.stage = "CAND_STEP4_CHECK_STOP"
                 continue
             col = cur.assaut_col
             if cur.assaut_sub == "T1":
-                _step3_reve_col(state, col, invariant_hook=invariant_hook)
+                req_r = _step3_reve_col(
+                    state, col, cur=cur, invariant_hook=invariant_hook
+                )
+                if req_r is not None:
+                    return req_r
                 cur.assaut_sub = "T2_INIT"
                 continue
+            if cur.assaut_sub == "T1_ANNEAU":
+                reve_tid, elig_tup, k_ann = cur.cand_effect_sub
+                e_seat = cfg.seat_of(PEUPLE_ENTITES)
+                assert e_seat is not None
+                opts_ann = tuple(
+                    ("ANNEAUX_OUBLI", *comb)
+                    for comb in combinations(elig_tup, int(k_ann))
+                )
+                return _issue_cand_req(
+                    state,
+                    cur,
+                    DecisionRequest(
+                        request_id=0,
+                        seat=e_seat,
+                        kind="CONCERTATION_OPTION",
+                        etape="3_OUVERTURE_ASSAUT",
+                        context="ENTITES_ANNEAU_PENURIE",
+                        tile_id=str(reve_tid),
+                        col=col,
+                        moment="ENTITES_ANNEAU_PENURIE",
+                        options=opts_ann,
+                    ),
+                )
             if cur.assaut_sub == "T2_INIT":
                 cur.assaut_remaining = _collect_machines_on_col(state, col)
                 cur.assaut_machine_idx = 0
@@ -2041,7 +2297,7 @@ def candidat_advance_until_decision(
             td = CATALOG_30_TILES[tid]
             if ts.status != STATUS_A_CONSTRUIRE or (
                 len(ts.occupants) + (1 if ts.tambour else 0)
-            ) != 2:
+            ) < 2:
                 cur.cand_build_idx += 1
                 continue
             if td.famille == FAMILLE_GARDIEN:
@@ -2049,6 +2305,14 @@ def candidat_advance_until_decision(
                 _return_builders(state, tid)
                 if not state._fast_sim and cfg.track_metrics:
                     state.record_tile_built(tid)
+                _j_op(
+                    state,
+                    "P1_COEUR",
+                    "CONSTRUCTION",
+                    "rangement_arbitre",
+                    "ENTREE_EN_JEU_CONSTRUCTION",
+                    detail=f"tile={tid}",
+                )
                 cur.cand_build_idx += 1
                 continue
             if td.famille == FAMILLE_REVE:
@@ -2067,15 +2331,23 @@ def candidat_advance_until_decision(
                     ts.reve_col = col_r
                     if not state._fast_sim and cfg.track_metrics:
                         state.record_tile_built(tid)
+                    _j_op(
+                        state,
+                        "P1_COEUR",
+                        "CONSTRUCTION",
+                        "rangement_arbitre",
+                        "ENTREE_EN_JEU_CONSTRUCTION",
+                        detail=f"tile={tid}",
+                    )
                 _return_builders(state, tid)
                 cur.cand_build_idx += 1
                 continue
-            # FAMILLE_NID : Insectes (Protecteur) choisit une parcelle boisée sans Nid de ce lien
+            # FAMILLE_NID (règle 4c) : jusqu'à 2 Nids cumulés sur une parcelle boisée du lien
             prot, vois = cfg.tile_lien_seats(tid)
             opts: list[Action] = []
             for r_s in (prot, vois):
                 for p in state.rayons[r_s].parcelles:
-                    if p.est_boisee and p.nid_id is None:
+                    if p.est_boisee:
                         opts.append(("PARCELLE", r_s, p.rang))
             if not opts:
                 _return_builders(state, tid)
@@ -2085,10 +2357,21 @@ def candidat_advance_until_decision(
                 _, nr, np = opts[0]
                 ts.status = STATUS_ACTIF
                 ts.nid_pos = (nr, np)
-                state.rayons[nr].parcel(np).nid_id = tid
+                p_dst = state.rayons[nr].parcel(np)
+                if tid not in p_dst.nids:
+                    p_dst.nids.append(tid)
+                    p_dst.nids.sort(key=lambda t: int(t[1:]))
                 _return_builders(state, tid)
                 if not state._fast_sim and cfg.track_metrics:
                     state.record_tile_built(tid)
+                _j_op(
+                    state,
+                    "P1_COEUR",
+                    "CONSTRUCTION",
+                    "rangement_arbitre",
+                    "ENTREE_EN_JEU_CONSTRUCTION",
+                    detail=f"tile={tid}",
+                )
                 cur.cand_build_idx += 1
                 continue
             return _issue_cand_req(
@@ -2136,6 +2419,7 @@ def candidat_advance_until_decision(
             state.etape = "4_DERNIERE_ACCALMIE"
             cur.cand_last_acc_seats = cfg.universal_seats
             cur.cand_last_acc_idx = 0
+            cur.cand_acc_subs = ()
             cur.stage = "CAND_STEP4_DERNIERE_ACCALMIE"
             continue
 
@@ -2144,6 +2428,9 @@ def candidat_advance_until_decision(
                 s = cur.cand_last_acc_seats[cur.cand_last_acc_idx]
                 legal = candidat_list_last_accalmie_enraciner(state, s)
                 if len(legal) <= 1:
+                    cur.cand_acc_subs = _dict_put(
+                        cur.cand_acc_subs, s, ("PASSER",)
+                    )
                     cur.cand_last_acc_idx += 1
                     continue
                 return _issue_cand_req(
@@ -2159,6 +2446,10 @@ def candidat_advance_until_decision(
                         options=legal,
                     ),
                 )
+            for s in cfg.universal_seats:
+                act = dict(cur.cand_acc_subs).get(s)
+                if act is not None and act[0] != "PASSER":
+                    _apply_accalmie_action_candidat(state, s, act, motif="dernier")
             state.candidat_decompte_bonus = 0
             cur.cand_effect_queue = get_registered_effects(ETIQ_DECOMPTE)
             cur.cand_effect_idx = 0
@@ -2208,7 +2499,7 @@ def candidat_apply_decision(
         req,
         choice,
         fenetre_simultanee=kind in ("WAVE1", "WAVE2", "WAVE2_LOCK", "WAVE2_CONFIRM", "OISEAUX_DIE")
-        or req.context == "CAND_ACCALMIE",
+        or req.context in ("CAND_ACCALMIE", "CAND_DERNIERE_ACCALMIE"),
     )
 
     if kind == "WAVE1":
@@ -2249,6 +2540,7 @@ def candidat_apply_decision(
             raise ValueError(f"Index de dé Oiseaux invalide : {choice!r}")
         sd_o = state.seat_draws[req.seat]
         idx = int(choice)
+        sd_o.chosen_die_idx = idx
         sd_o.kept_die = sd_o.dice[idx]
         sd_o.discarded_die = sd_o.dice[1 - idx]
         cur.pending_decision = None
@@ -2267,12 +2559,8 @@ def candidat_apply_decision(
             cur.cand_acc_subs = _dict_put(cur.cand_acc_subs, req.seat, choice)
             cur.cand_acc_idx += 1
         elif cur.stage == "CAND_STEP4_DERNIERE_ACCALMIE":
-            if choice[0] == "PASSER":
-                cur.cand_last_acc_idx += 1
-            else:
-                _apply_accalmie_action_candidat(
-                    state, req.seat, choice, motif="dernier"
-                )
+            cur.cand_acc_subs = _dict_put(cur.cand_acc_subs, req.seat, choice)
+            cur.cand_last_acc_idx += 1
         else:
             raise RuntimeError(f"Étape Accalmie inattendue : {cur.stage!r}")
         cur.pending_decision = None
@@ -2286,11 +2574,47 @@ def candidat_apply_decision(
             ts = state.tiles[tid]
             ts.status = STATUS_ACTIF
             ts.nid_pos = (int(nr), int(np))
-            state.rayons[int(nr)].parcel(int(np)).nid_id = tid
+            p_dst = state.rayons[int(nr)].parcel(int(np))
+            if tid not in p_dst.nids:
+                p_dst.nids.append(tid)
+                p_dst.nids.sort(key=lambda t: int(t[1:]))
             _return_builders(state, tid)
             if not state._fast_sim and state.config.track_metrics:
                 state.record_tile_built(tid)
+            _j_op(
+                state,
+                "P1_COEUR",
+                "CONSTRUCTION",
+                "rangement_arbitre",
+                "ENTREE_EN_JEU_CONSTRUCTION",
+                detail=f"tile={tid}",
+            )
             cur.cand_build_idx += 1
+        elif req.context == "SURPLUS_OUVERTURE":
+            _apply_skim_pair(state, req.tile_id, str(choice[1]), str(choice[2]))
+            if cur.stage == "CAND_STEP3_OUVERTURE_SURPLUS":
+                cur.cand_effect_idx += 1
+            elif cur.stage == "CAND_STEP3_OUVERTURE_EFFECTS":
+                cur.cand_effect_sub = ()
+                cur.cand_effect_idx += 1
+        elif req.context == "ENTITES_ANNEAU_PENURIE":
+            for ms, mt in choice[1:]:
+                mach = state.rayons[int(ms)].machine(str(mt))
+                mach.anneaux += 1
+                state.reserve_anneaux -= 1
+                bp = machine_piece(state.config.peuples[int(ms)], str(mt))
+                _j_op(
+                    state,
+                    "P2_PARAVENT",
+                    PEUPLE_ENTITES,
+                    "rangement_arbitre",
+                    "POSE_ANNEAU_OUBLI",
+                    col=req.col,
+                    detail=bp.label(),
+                )
+            _finish_reve_glide_and_return(state, req.tile_id, req.col)
+            cur.cand_effect_sub = ()
+            cur.assaut_sub = "T2_INIT"
         elif req.context in _EFFECT_APPLY_REGISTRY:
             prev_idx = cur.cand_effect_idx
             _EFFECT_APPLY_REGISTRY[req.context](state, req, choice)

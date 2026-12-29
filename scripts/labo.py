@@ -421,6 +421,34 @@ def build_parser() -> argparse.ArgumentParser:
     p_d3b.add_argument("--json", action="store_true", help="Affiche le constat complet en JSON.")
     p_d3b.add_argument("--sortie", type=Path, default=None, help="Écrit aussi le JSON dans ce fichier.")
 
+    p_ep = subs.add_parser(
+        "etalonnage-presages",
+        help="Marche 1 : étalonnage des seuils 3J/4J/5J/6J des 9 Présages (débits T1..T7 + vérification active).",
+    )
+    p_ep.add_argument(
+        "--profils",
+        default="B6_ROLLOUT,B4_EXPERT,B3_ATTENTIF",
+        help="Profils bots vérifiés en arrêt actif, séparés par des virgules.",
+    )
+    p_ep.add_argument(
+        "--profil-debit",
+        default="",
+        help="Profil juge utilisé pour le Volet A (débit naturel sur 7 tours). Défaut : premier de --profils.",
+    )
+    p_ep.add_argument("--graines-debit", type=int, default=1, help="Graines par départ forcé pour le débit.")
+    p_ep.add_argument("--graines-verif", type=int, default=1, help="Graines par départ pour la vérification active.")
+    p_ep.add_argument("--grille", default="", help="Chemin ou JSON d'une grille fixe {id: [s3,s4,s5,s6]}.")
+    p_ep.add_argument("--skip-debit", action="store_true", help="Ignore le Volet A (utile avec --grille).")
+    p_ep.add_argument("--mode-debit-seulement", action="store_true", help="Exécute uniquement les Volets A et B.")
+    p_ep.add_argument("--limite-cercles", type=int, default=0, help="Sous-ensemble stratifié pour smoke test.")
+    p_ep.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
+    p_ep.add_argument("--workers", type=int, default=2)
+    p_ep.add_argument("--graine", type=int, default=20261229)
+    p_ep.add_argument("--budget-s", type=float, default=120.0)
+    p_ep.add_argument("--vm", action="store_true")
+    p_ep.add_argument("--json", action="store_true")
+    p_ep.add_argument("--sortie", type=Path, default=None)
+
     p_pt = subs.add_parser(
         "pretir",
         help="Pré-tir : la campagne d'origine et toutes les mesures du labo, en un seul rapport (voir scripts/pre_tir.py).",
@@ -1058,6 +1086,37 @@ def _run_charge_table(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_etalonnage_presages(args: argparse.Namespace) -> int:
+    from campaigns.etalonnage_presages import (
+        executer_etalonnage_presages,
+        formater_constat_etalonnage,
+    )
+
+    profils = tuple(p.strip() for p in args.profils.split(",") if p.strip())
+    for p in profils:
+        if p not in AGENT_KINDS:
+            raise ValueError(f"Bot inconnu dans --profils : {p!r}")
+    pd = args.profil_debit.strip() or None
+    if pd is not None and pd not in AGENT_KINDS:
+        raise ValueError(f"Bot inconnu dans --profil-debit : {pd!r}")
+    limite = int(args.limite_cercles) if int(args.limite_cercles) > 0 else None
+    report = executer_etalonnage_presages(
+        profils=profils,
+        profil_debit=pd,
+        graines_debit=max(1, int(args.graines_debit)),
+        graines_verif=max(1, int(args.graines_verif)),
+        grille_fixe=args.grille.strip() or None,
+        skip_debit=bool(args.skip_debit),
+        mode_debit_seulement=bool(args.mode_debit_seulement),
+        limite_cercles=limite,
+        workers=max(1, int(args.workers)),
+        graine=int(args.graine),
+        question=str(args.question),
+    )
+    _emit_instrument(args, report, formater_constat_etalonnage(report))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     from scripts import verbes
 
@@ -1096,6 +1155,8 @@ def main(argv: list[str] | None = None) -> int:
             return _run_banc_d3a(args)
         if args.commande == "banc-d3b":
             return _run_banc_d3b(args)
+        if args.commande == "etalonnage-presages":
+            return _run_etalonnage_presages(args)
         if args.commande == "pretir":
             return _run_pretir(args)
         if args.commande == "ablation":

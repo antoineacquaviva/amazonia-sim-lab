@@ -32,6 +32,7 @@ class CandidatTileDef:
     places_en_jeu: int
     repousse_enracinee: int
     etiquettes: tuple[CandidatEffectDef, ...]
+    ralliement_sans_plafond: bool = False
 
     def has_etiquette(self, etiquette: str) -> bool:
         return any(eff.etiquette == etiquette for eff in self.etiquettes)
@@ -66,6 +67,7 @@ def load_tiles_catalog_candidat() -> dict[str, CandidatTileDef]:
             places_en_jeu=int(item["places_en_jeu"]),
             repousse_enracinee=int(item["repousse_enracinee"]),
             etiquettes=effs,
+            ralliement_sans_plafond=bool(item.get("ralliement_sans_plafond", False)),
         )
         out[tdef.tile_id] = tdef
     return dict(sorted(out.items(), key=lambda kv: kv[1].num))
@@ -77,3 +79,9 @@ CATALOG_CANDIDAT_30_TILES: dict[str, CandidatTileDef] = load_tiles_catalog_candi
 def candidat_places_en_jeu(tile_id: str) -> int:
     """Retourne le nombre de places de Défenseur `En jeu` (0 ou 2) sous `v1_0_candidat`."""
     return CATALOG_CANDIDAT_30_TILES[tile_id].places_en_jeu
+
+
+def candidat_ralliement_sans_plafond(tile_id: str) -> bool:
+    """Indique si la tuile conserve > 2 Défenseurs jusqu'à sa résolution à l'Ouverture."""
+    tdef = CATALOG_CANDIDAT_30_TILES.get(tile_id)
+    return bool(tdef is not None and tdef.ralliement_sans_plafond)

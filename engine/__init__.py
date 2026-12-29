@@ -57,6 +57,7 @@ from engine.catalog_candidat import (
     CandidatEffectDef,
     CandidatTileDef,
     candidat_places_en_jeu,
+    candidat_ralliement_sans_plafond,
     load_tiles_catalog_candidat,
 )
 from engine.core import (
@@ -341,6 +342,7 @@ __all__ = (
     "avancer_machine",
     "build_triomphe_result",
     "candidat_places_en_jeu",
+    "candidat_ralliement_sans_plafond",
     "check_central_stop",
     "check_triomphe_outcome",
     "compute_advance_dest",

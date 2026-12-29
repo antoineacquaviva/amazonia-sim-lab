@@ -46,7 +46,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "JAGUAR_SAC_OU_RETOUR",
-          "description": "Si >= 1 Défenseur présent : peut rendre les Défenseurs en main et mettre la Mini-Tuile au sac (flux RNG séparé). Si piochée à l'Écoute : revient En jeu et Oublie 1 jeton Machine de ce lien."
+          "description": "Si >= 1 Défenseur présent : vous pouvez rendre les Défenseurs en main et mettre la Mini-Tuile au sac (flux RNG séparé). Si piochée à l'Écoute : revient En jeu et Oublie impérativement 1 jeton Machine de la table."
         },
         {
           "etiquette": "ECOUTE",
@@ -69,7 +69,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "ATELE_DEPLOY_RANG_4_5_DUEL",
-          "description": "Avec >= 1 Défenseur présent : peut déployer ensemble tous ses Défenseurs sur une parcelle boisée de rang 4 ou 5 de ce lien, puis y amener le Duel (réserve ou ce lien)."
+          "description": "Avec >= 1 Défenseur présent : déploie ensemble tous ses Défenseurs sur une parcelle boisée de rang 4 ou 5 de ce lien ; puis vous pouvez y amener le Duel (réserve ou ce lien)."
         }
       ]
     },
@@ -87,7 +87,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "HARPIE_OUBLI_SEUL",
-          "description": "Par Défenseur présent : Oublie 1 jeton Machine de ce lien seul sur sa case (résolu séquentiellement si possible)."
+          "description": "Par Défenseur présent : vous pouvez Oublier 1 jeton Machine de la table seul sur sa case (résolu séquentiellement si possible)."
         }
       ]
     },
@@ -105,7 +105,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "TOUCAN_DECALAGE_ET_DEPLOY",
-          "description": "Par Défenseur présent : peut décaler d'1 case (gauche ou droite dans 1..6) 1 jeton Machine de ce lien, puis déployer ce Défenseur dans son secteur."
+          "description": "Par Défenseur présent : vous pouvez décaler d'1 case (gauche ou droite dans 1..6) 1 jeton Machine de ce lien, puis déployer un Défenseur choisi dans son secteur."
         }
       ]
     },
@@ -123,7 +123,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "IGUANE_RECUL_ET_DEPLOY",
-          "description": "Par Défenseur présent : peut faire Reculer d'1 parcelle boisée 1 machine de ce lien, puis déployer ce Défenseur dans son secteur."
+          "description": "Par Défenseur présent : fait Reculer d'1 parcelle boisée (même nul en parcelle 1) 1 machine de ce lien, puis déploie un Défenseur choisi sur le secteur de cette machine."
         }
       ]
     },
@@ -153,13 +153,18 @@
       "protecteur": "MAMMIFERES",
       "voisin": "ENTITES",
       "places_chantier": 2,
-      "places_en_jeu": 2,
+      "places_en_jeu": 0,
       "repousse_enracinee": 1,
       "etiquettes": [
         {
+          "etiquette": "ECOUTE",
+          "code": "BOTO_PIOCHE_SECRETE",
+          "description": "Qui la pioche la garde secrète sans dé et sans repiocher (publique seulement si #30 actif)."
+        },
+        {
           "etiquette": "OUVERTURE",
-          "code": "BOTO_POSER_ANNEAU",
-          "description": "Avec >= 1 Défenseur présent : peut poser 1 Anneau de la réserve sur 1 machine de ce lien sans Anneau."
+          "code": "BOTO_SAC_ET_ANNEAU",
+          "description": "Si piochée à l'Écoute : revient En jeu et termine sa résolution ce tour-ci. Sinon, si réserve d'Anneaux > 0 et 1 machine en forêt de ce lien sans Anneau : vous pouvez mettre #08 au sac pour poser 1 Anneau sur cette machine."
         }
       ]
     },
@@ -177,7 +182,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "ANACONDA_BLOQUER_AVANCE",
-          "description": "Avec >= 1 Défenseur présent : peut glisser l'Anaconda sous 1 machine de ce lien (0 pas d'Avance ce tour-ci) et y déployer tous ses Défenseurs."
+          "description": "Avec >= 1 Défenseur présent : vous pouvez glisser l'Anaconda sous 1 machine de ce lien (0 pas d'Avance ce tour-ci) et y déployer tous ses Défenseurs."
         }
       ]
     },
@@ -218,7 +223,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "ARA_DEPLOY_FORET_OU_REVE_HUMAINS",
-          "description": "Par Défenseur présent : déploie sur une parcelle boisée de ce lien OU sur une place sans vrai Défenseur d'un Rêve En jeu des Humains (#21..#25)."
+          "description": "Par Défenseur présent : déploie un Défenseur choisi sur une parcelle boisée de ce lien OU sur un Rêve En jeu des Humains (#21..#25 ; < 2 Défenseurs ou ralliement sans plafond)."
         }
       ]
     },
@@ -230,13 +235,13 @@
       "protecteur": "OISEAUX",
       "voisin": "ENTITES",
       "places_chantier": 2,
-      "places_en_jeu": 2,
+      "places_en_jeu": 0,
       "repousse_enracinee": 1,
       "etiquettes": [
         {
           "etiquette": "OUVERTURE",
-          "code": "IBIJAU_GLISSER_REVE_ENTITES",
-          "description": "Par Défenseur présent : peut Glisser d'1 case sans Rêve (gauche ou droite dans 1..6 ; au-delà de 1 -> Enracinement) un Rêve En jeu des Entités (#26..#30)."
+          "code": "IBIJAU_ECHANGER_JETONS",
+          "description": "Vous pouvez échanger de case 2 jetons Machine présents sur des cases différentes de la piste, dont au moins 1 appartient à ce lien."
         }
       ]
     },
@@ -248,13 +253,13 @@
       "protecteur": "MAMMIFERES",
       "voisin": "INSECTES",
       "places_chantier": 2,
-      "places_en_jeu": 2,
+      "places_en_jeu": 0,
       "repousse_enracinee": 1,
       "etiquettes": [
         {
           "etiquette": "OUVERTURE",
-          "code": "TAMANOIR_DEPLOY_ET_INSECTES",
-          "description": "Avec >= 1 Défenseur présent : déploie ensemble tous ses Défenseurs sur une parcelle boisée de ce lien et peut y rassembler jusqu'à 2 Insectes en forêt sur ce lien."
+          "code": "TAMANOIR_INSECTE_RECUL",
+          "description": "Avec >= 1 Insecte et >= 1 machine pouvant effectivement Reculer sur ce lien : vous pouvez renvoyer 1 Insecte de ce lien en réserve pour faire Reculer d'1 parcelle boisée 1 machine de ce lien."
         }
       ]
     },
@@ -272,7 +277,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "TEJU_DEPLOY_ET_PIEGE_INSECTES",
-          "description": "Avec >= 1 Défenseur présent : déploie ensemble tous ses Défenseurs sur une parcelle boisée de ce lien ; peut renvoyer 1 Piège de ce lien pour y ajouter 1 ou 2 Insectes de la réserve."
+          "description": "Avec >= 1 Défenseur présent : déploie ensemble tous ses Défenseurs sur une parcelle boisée de ce lien ; puis vous pouvez renvoyer 1 Piège de ce lien pour y ajouter 1 ou 2 Insectes de la réserve."
         }
       ]
     },
@@ -284,13 +289,13 @@
       "protecteur": "OISEAUX",
       "voisin": "INSECTES",
       "places_chantier": 2,
-      "places_en_jeu": 2,
+      "places_en_jeu": 0,
       "repousse_enracinee": 1,
       "etiquettes": [
         {
           "etiquette": "OUVERTURE",
-          "code": "COLIBRI_DEPLOY_SECTEURS_ET_INSECTE",
-          "description": "Par Défenseur présent (au plus 1 par secteur de ce lien) : déploie sur une parcelle boisée et peut y déplacer 1 Insecte en forêt sur ce lien."
+          "code": "COLIBRI_RASSEMBLER_INSECTES",
+          "description": "Vous pouvez rassembler sur une seule parcelle boisée de ce lien jusqu'à 2 Insectes déjà en forêt sur d'autres parcelles de ce lien."
         }
       ]
     },
@@ -336,7 +341,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "BIVOUAC_SACRIFICE_OUBLI_DEPLACE",
-          "description": "Peut renvoyer en réserve 2 Insectes de sa parcelle pour Oublier 1 jeton Machine de ce lien et déplacer ce Nid sous cette machine si sa parcelle est sans autre Nid."
+          "description": "Vous pouvez renvoyer en réserve 2 Insectes de sa parcelle pour Oublier 1 jeton Machine de la table et déplacer ce Nid sous cette machine (y compris hors de son lien et sur une parcelle portant déjà l'autre Nid)."
         }
       ]
     },
@@ -377,7 +382,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "RUCHE_SACRIFICE_OUBLI_SEUL",
-          "description": "Peut renvoyer en réserve 1 Insecte de sa parcelle pour Oublier 1 jeton Machine de ce lien seul sur sa case."
+          "description": "Vous pouvez renvoyer en réserve 1 Insecte de sa parcelle pour Oublier 1 jeton Machine de ce lien seul sur sa case."
         }
       ]
     },
@@ -400,7 +405,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "JARDINS_OUBLI_ANNEAU_OU_POSER_ANNEAU",
-          "description": "Au plus 1 action : renvoyer 1 Insecte d'ici pour Oublier 1 jeton Machine du lien portant un Anneau (Anneau laissé), OU 2 Insectes pour poser 1 Anneau sur 1 machine du lien sans Anneau."
+          "description": "Au plus 1 action : vous pouvez renvoyer 1 Insecte d'ici pour Oublier 1 jeton Machine du lien portant un Anneau (Anneau laissé), OU 2 Insectes pour poser 1 Anneau sur 1 machine du lien sans Anneau."
         }
       ]
     },
@@ -414,11 +419,12 @@
       "places_chantier": 2,
       "places_en_jeu": 2,
       "repousse_enracinee": 1,
+      "ralliement_sans_plafond": true,
       "etiquettes": [
         {
           "etiquette": "OUVERTURE",
           "code": "GUERRIERE_DEPLOY_ENSEMBLE",
-          "description": "Avec >= 1 vrai Défenseur présent : peut déployer ensemble tous ses Défenseurs sur une parcelle boisée de ce lien (Tambour éventuel en réserve)."
+          "description": "Conserve tous ses Défenseurs jusqu'au rang 21 de l'Ouverture : vous pouvez les déployer ensemble sur une parcelle boisée de la table (Tambour éventuel en réserve) ; sinon écrémage à 2 Défenseurs."
         }
       ]
     },
@@ -436,7 +442,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "ACTIVISTE_POSER_PIEGE",
-          "description": "Avec >= 1 vrai Défenseur présent : peut poser 1 Piège (réserve ou déplacé depuis ce lien) sur une parcelle boisée sans Piège de ce lien."
+          "description": "Avec >= 1 vrai Défenseur présent : vous pouvez poser 1 Piège (réserve ou déplacé depuis ce lien) sur une parcelle boisée sans Piège de ce lien."
         }
       ]
     },
@@ -453,8 +459,8 @@
       "etiquettes": [
         {
           "etiquette": "OUVERTURE",
-          "code": "CHEFFE_BATIR_TUILES_H_O",
-          "description": "Si ses 2 places sont prises (Tambour admis) : peut mettre En jeu 1 tuile À construire protégée par les Humains ou les Oiseaux (sans retour en arrière dans 01..30)."
+          "code": "CHEFFE_BATIR_TUILE_TABLE",
+          "description": "Si ses 2 places sont prises (Tambour admis) : vous pouvez mettre En jeu 1 tuile À construire de la table (ses bâtisseurs rentrent en main ; pose immédiate par le Protecteur pour un Nid, #01 ou #10)."
         }
       ]
     },
@@ -472,7 +478,7 @@
         {
           "etiquette": "OUVERTURE",
           "code": "CHAMANE_ATTIRER_MACHINE",
-          "description": "Avec >= 1 vrai Défenseur présent : peut déplacer sur la case de ce Rêve 1 jeton Machine de ce lien situé sur une autre case."
+          "description": "Avec >= 1 vrai Défenseur présent : vous pouvez déplacer sur la case de ce Rêve 1 jeton Machine d'une autre case de la table."
         }
       ]
     },
@@ -490,7 +496,7 @@
         {
           "etiquette": "DECOMPTE",
           "code": "PETITE_FILLE_REPOUSSE_INSECTES",
-          "description": "En jeu ou Enraciné : +1 Repousse par Insecte encore en forêt sur ce lien."
+          "description": "En jeu ou Enraciné : +1 Repousse par Insecte de la table encore en forêt."
         }
       ]
     },
@@ -508,12 +514,12 @@
         {
           "etiquette": "OUVERTURE",
           "code": "PAS_INVERSES_MARQUER",
-          "description": "Par vrai Défenseur présent : peut retourner vers la lisière 1 machine de ce lien (son Avance devient un Recul d'autant de parcelles boisées ce tour-ci)."
+          "description": "Par vrai Défenseur présent : vous pouvez retourner vers la lisière 1 machine de ce lien ayant un jeton sur la piste sous une Tactique d'Avance > 0."
         },
         {
           "etiquette": "ASSAUT",
           "code": "PAS_INVERSES_RECUL_AVANCE",
-          "description": "Pendant l'Assaut, remplace l'Avance de la machine marquée par un Recul d'autant de pas, puis remet la machine droite après son Combat."
+          "description": "Pendant l'Assaut, remplace l'Avance de la machine marquée par un Recul d'autant de pas ; marqueurs nettoyés après la case 6."
         }
       ]
     },

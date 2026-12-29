@@ -50,6 +50,7 @@ INSTRUMENTS: dict[str, str] = {
     "causes": "causes",
     "banc-d3a": "labo",
     "banc-d3b": "labo",
+    "etalonnage-presages": "etalonnage_presages",
     "pretir": "programme",
     "campagne": "runner_s5",
 }
@@ -124,7 +125,7 @@ def _condense(parts: Iterable[tuple[str, bytes]]) -> str:
 
 
 def empreinte_jeu(racine: Path) -> str | None:
-    """Le jeu, identifié par les parties témoins du moteur (son comportement, pas ses fichiers)."""
+    """Le jeu, identifié par les parties témoins du moteur (v1_0_rc + v1_0_candidat)."""
     chemin = racine / "tests" / "temoins_rc5.json"
     if not chemin.is_file():
         return None
@@ -134,7 +135,20 @@ def empreinte_jeu(racine: Path) -> str | None:
         return None
     if not isinstance(moteur, dict) or not moteur:
         return None
-    brut = json.dumps(moteur, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    cand_moteur: dict[str, Any] | None = None
+    cand_path = racine / "tests" / "temoins_v1_candidat.json"
+    if cand_path.is_file():
+        try:
+            cand_raw = json.loads(cand_path.read_text(encoding="utf-8"))
+            cand_moteur = cand_raw.get("moteur") or {
+                k: v
+                for k, v in (cand_raw.get("temoins") or {}).items()
+                if str(k).startswith("B0_UNIFORME|")
+            }
+        except (ValueError, AttributeError):
+            cand_moteur = None
+    cible: Any = {"moteur": moteur, "moteur_candidat": cand_moteur} if cand_moteur else moteur
+    brut = json.dumps(cible, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
     return hashlib.sha256(brut.encode("utf-8")).hexdigest()[:12]
 
 
@@ -168,14 +182,19 @@ def modules_de_mesure(racine: Path, entree: str) -> list[str]:
 
 
 def empreinte_outil(racine: Path, instrument: str) -> str | None:
-    """L'outil : fichiers du moteur, catalogue des tuiles, et modules de l'instrument."""
+    """L'outil : fichiers du moteur, catalogues contractuels, et modules de l'instrument."""
     entree = INSTRUMENTS.get(instrument)
     if entree is None or not (racine / "campaigns" / f"{entree}.py").is_file():
         return None
     parts = [(f"engine/{p.name}", p.read_bytes()) for p in sorted((racine / "engine").glob("*.py"))]
-    ssot = racine / "contracts" / "tiles_v1_0_rc1.json"
-    if ssot.is_file():
-        parts.append(("contracts/tiles_v1_0_rc1.json", ssot.read_bytes()))
+    for rel in (
+        "contracts/tiles_v1_0_rc1.json",
+        "contracts/tiles_v1_0_candidat.json",
+        "contracts/fin_alternative_v1.json",
+    ):
+        cp = racine / rel
+        if cp.is_file():
+            parts.append((rel, cp.read_bytes()))
     for module in modules_de_mesure(racine, entree):
         parts.append((f"campaigns/{module}.py", (racine / "campaigns" / f"{module}.py").read_bytes()))
     return _condense(parts)
@@ -756,6 +775,31 @@ def _de_banc_d3b(r: dict[str, Any]) -> Iterator[Mesure | None]:
         )
 
 
+def _d_etalonnage_presages(r: dict[str, Any]) -> Iterator[Mesure | None]:
+    verif = r.get("verification_active") or {}
+    for prof, vp in verif.items():
+        for plan in ("naturel_394", "force_1158"):
+            s = vp.get(plan) or {}
+            if not s.get("n"):
+                continue
+            yield _mesure(
+                f"Étalonnage Présages ({prof}, {plan}) — T5-T6",
+                (float(s["t5_t6_pct"]), None),
+                "%",
+                "niveau",
+                chemin=f"verification_active/{prof}/{plan}/t5_t6_pct",
+                bots=[prof],
+                mots=["Présages", "étalonnage", "Marche 1", plan, "TOU-3", "LR-O1"],
+                taille={"parties": s["n"]},
+                extra={
+                    "t1_t4_pct": s.get("t1_t4_pct"),
+                    "t7_pct": s.get("t7_pct"),
+                    "presage_pct": s.get("presage_pct"),
+                    "dnr": s.get("decisions_non_retrouvees"),
+                },
+            )
+
+
 _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "comparer": _de_comparaison,
     "examen": _d_examen,
@@ -769,6 +813,7 @@ _EXTRACTEURS: dict[str, Callable[[dict[str, Any]], Iterator[Mesure | None]]] = {
     "banc": _de_banc,
     "banc-d3a": _de_banc_d3a,
     "banc-d3b": _de_banc_d3b,
+    "etalonnage-presages": _d_etalonnage_presages,
     "campagne": _de_campagne,
 }
 

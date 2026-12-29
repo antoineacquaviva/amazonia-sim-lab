@@ -7,6 +7,8 @@ ordonnées `01 -> 30`, de Clôture 4.2 -> 4.3 et des parties complètes de bout 
 
 from __future__ import annotations
 
+from typing import Any
+
 from bots import make_agent
 from engine import (
     ALL_197_CIRCLES,
@@ -32,7 +34,6 @@ from engine import (
     RULESET_PROFILE_CANDIDAT,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
-    STATUS_EN_REPOUSSE,
     GameConfig,
     GameScenario,
     GameState,
@@ -153,7 +154,7 @@ def _run_assaut_col(st: GameState, col: int, pick=None) -> list:
 
 def test_contrat_30_cartes_candidat() -> None:
     assert len(CATALOG_CANDIDAT_30_TILES) == 30
-    zero_places = {"#01", "#07", "#10", "#16", "#17", "#18", "#19", "#20"}
+    zero_places = {"#01", "#07", "#08", "#10", "#12", "#13", "#15", "#16", "#17", "#18", "#19", "#20"}
     for i in range(1, 31):
         tid = f"#{i:02d}"
         td = CATALOG_CANDIDAT_30_TILES[tid]
@@ -288,12 +289,19 @@ def test_card_04_harpie_feroce() -> None:
     _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#04",))
     assert st.rayons[sm].abatteuse.track_col == 2
 
-    # Positif : machine seule -> Oubli automatique à 0 arrêt
+    # Positif : machine seule (portée table, facultatif -> PASSER inclus)
     _put_on_track(st, so, MACHINE_ABATTEUSE, 0)
-    reqs = _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#04",))
-    assert reqs == []
+    reqs = _run_stage(
+        st,
+        "3_OUVERTURE_ASSAUT",
+        ETIQ_OUVERTURE,
+        ("#04",),
+        pick=lambda r: ("OUBLIER", sm, MACHINE_ABATTEUSE),
+    )
+    assert len(reqs) == 1 and ("PASSER",) in reqs[0].options
     assert st.rayons[sm].abatteuse.track_col == 0
     assert _has_card_op(st, "#04", "OUBLI_MACHINE")
+    assert st.metrics.tile_activations.get("#04", 0) >= 1
     assert audit_invariants(st) == []
 
 
@@ -380,8 +388,6 @@ def test_card_08_boto() -> None:
     assert sm is not None and se is not None
     ts = st.tiles["#08"]
     ts.status = STATUS_ACTIF
-    _take_from_hand(st, sm, 1)
-    ts.occupants = [sm]
 
     # Négatif : réserve d'Anneaux vide
     old_res = st.reserve_anneaux
@@ -389,17 +395,29 @@ def test_card_08_boto() -> None:
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#08",)) == []
     st.reserve_anneaux = old_res
 
-    # Positif : pose 1 Anneau sur Bulldozer sans Anneau
+    # Positif : 0 place, entre au sac pour poser 1 Anneau sur Bulldozer sans Anneau
     st.rayons[se].bulldozer.anneaux = 0
     _run_stage(
         st,
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#08",),
-        pick=lambda r: ("ANNEAU", se, MACHINE_BULLDOZER),
+        pick=lambda r: ("POSER_ANNEAU", se, MACHINE_BULLDOZER),
     )
+    assert ts.in_bag is True
     assert st.rayons[se].bulldozer.anneaux == 1
     assert _has_card_op(st, "#08", "POSE_ANNEAU")
+    assert audit_invariants(st) == []
+
+    # Retour du sac à l'Ouverture : revient sur le lien et termine sa résolution sans redépart
+    from engine.rng import BOTO_BAG_PIECE
+
+    st.bag.remove(BOTO_BAG_PIECE)
+    ts.drawn_by_seat = sm
+    reqs_ret = _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#08",))
+    assert reqs_ret == []
+    assert ts.in_bag is False
+    assert _has_card_op(st, "#08", "RETOUR_BOTO_LIEN")
     assert audit_invariants(st) == []
 
 
@@ -467,7 +485,7 @@ def test_card_11_ara_rouge() -> None:
     # Négatif : pas de Défenseur
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#11",)) == []
 
-    # Positif : déploie sur #23 (Rêve Humains) en renvoyant le Tambour
+    # Positif : 1er Défenseur via #11 sur #23 (Tambour conservé sous C.1B), 2e Défenseur -> Tambour rendu
     _take_from_hand(st, so, 1)
     ts.occupants = [so]
     st.tiles["#23"].status = STATUS_ACTIF
@@ -482,6 +500,19 @@ def test_card_11_ara_rouge() -> None:
         pick=lambda r: ("REVE_HUMAINS", "#23"),
     )
     assert so in st.tiles["#23"].occupants
+    assert st.tiles["#23"].tambour is True
+    assert st.tambour_en_reserve is False
+    # 2e vrai Défenseur sur #23 -> Tambour retourné en réserve
+    _take_from_hand(st, so, 1)
+    ts.occupants = [so]
+    _run_stage(
+        st,
+        "3_OUVERTURE_ASSAUT",
+        ETIQ_OUVERTURE,
+        ("#11",),
+        pick=lambda r: ("REVE_HUMAINS", "#23"),
+    )
+    assert len(st.tiles["#23"].occupants) == 2
     assert st.tiles["#23"].tambour is False
     assert st.tambour_en_reserve is True
     assert _has_card_op(st, "#11", "ARA_DEPLOY_REVE")
@@ -491,28 +522,28 @@ def test_card_11_ara_rouge() -> None:
 def test_card_12_ibijau() -> None:
     st = _new_cand_state("#12", "#26")
     so = st.config.seat_of(PEUPLE_OISEAUX)
-    assert so is not None
+    se = st.config.seat_of(PEUPLE_ENTITES)
+    assert so is not None and se is not None
     ts = st.tiles["#12"]
     ts.status = STATUS_ACTIF
-    _take_from_hand(st, so, 1)
-    ts.occupants = [so]
 
-    # Négatif : aucun Rêve Entités actif
-    st.tiles["#26"].status = STATUS_A_CONSTRUIRE
+    # Négatif : 2 jetons sur la même case (ou 1 seul jeton) -> aucun échange
+    _put_on_track(st, so, MACHINE_ABATTEUSE, 3)
+    _put_on_track(st, se, MACHINE_ABATTEUSE, 3)
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#12",)) == []
 
-    # Positif : glisse #26 de la case 1 vers la gauche -> Enracinement
-    st.tiles["#26"].status = STATUS_ACTIF
-    st.tiles["#26"].reve_col = 1
+    # Positif : 0 place, échange de case entre 2 jetons (dont >= 1 de ce lien)
+    _put_on_track(st, se, MACHINE_ABATTEUSE, 5)
     _run_stage(
         st,
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#12",),
-        pick=lambda r: ("GLISSER", "#26", -1),
+        pick=lambda r: next(o for o in r.options if o[0] == "ECHANGER_JETONS"),
     )
-    assert st.tiles["#26"].status == STATUS_EN_REPOUSSE
-    assert _has_card_op(st, "#12", "GLISSE_ENRACINEMENT")
+    assert st.rayons[so].abatteuse.track_col == 5
+    assert st.rayons[se].abatteuse.track_col == 3
+    assert _has_card_op(st, "#12", "IBIJAU_ECHANGE_JETONS")
     assert audit_invariants(st) == []
 
 
@@ -523,26 +554,26 @@ def test_card_13_tamanoir() -> None:
     assert sm is not None and si is not None
     ts = st.tiles["#13"]
     ts.status = STATUS_ACTIF
-    # Négatif : aucun Défenseur
+    st.rayons[sm].abatteuse.pos = 3
+    # Négatif : 0 Insecte en forêt sur ce lien
+    for p in st.rayons[si].parcelles:
+        p.insectes = 0
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#13",)) == []
 
-    # Positif : déploie et rassemble 1 Insecte
-    _take_from_hand(st, sm, 1)
-    ts.occupants = [sm]
-    st.rayons[si].parcel(2).insectes += 1
-    st.reserve_insectes -= 1
+    # Positif : 0 place, rend 1 Insecte du lien en réserve pour Reculer effectivement d'1 parcelle
+    st.rayons[si].parcel(2).insectes = 1
+    st.reserve_insectes = 4
     _run_stage(
         st,
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#13",),
-        pick=lambda r: ("PARCELLE", sm, 3)
-        if r.context == "CAND_13_DEPLOY"
-        else (("INSECTE", si, 2) if ("INSECTE", si, 2) in r.options else ("PASSER",)),
+        pick=lambda r: ("RECULER", sm, MACHINE_ABATTEUSE),
     )
-    assert sm in st.rayons[sm].parcel(3).defenseurs
-    assert st.rayons[sm].parcel(3).insectes == 2
-    assert _has_card_op(st, "#13", "TAMANOIR_INSECTE")
+    assert st.rayons[sm].abatteuse.pos == 2
+    assert st.rayons[si].parcel(2).insectes == 0
+    assert st.reserve_insectes == 5
+    assert _has_card_op(st, "#13", "TAMANOIR_RECUL")
     assert audit_invariants(st) == []
 
 
@@ -583,24 +614,27 @@ def test_card_15_colibri() -> None:
     assert so is not None and si is not None
     ts = st.tiles["#15"]
     ts.status = STATUS_ACTIF
-    # Négatif : sans Défenseur
+    # Négatif : aucun Insecte en forêt sur ce lien
+    for r_s in (so, si):
+        for p in st.rayons[r_s].parcelles:
+            p.insectes = 0
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",)) == []
 
-    # Positif : 2 Défenseurs -> max 1 par secteur -> déploie et déplace 1 Insecte
-    _take_from_hand(st, so, 2)
-    ts.occupants = [so, so]
-    st.rayons[si].parcel(2).insectes += 1
-    st.reserve_insectes -= 1
+    # Positif : 0 place, rassemble 2 Insectes depuis d'autres parcelles du lien vers (so, 4)
+    st.rayons[si].parcel(2).insectes = 1
+    st.rayons[si].parcel(3).insectes = 1
+    st.reserve_insectes = 3
 
     def pick_15(req):
-        if req.context == "CAND_15_DEPLOY":
-            return req.options[0]
-        return ("INSECTE", si, 2) if ("INSECTE", si, 2) in req.options else ("PASSER",)
+        if req.context == "CAND_15_DEST":
+            return ("RASSEMBLER_SUR", so, 4)
+        return next(o for o in req.options if o[0] == "SRC_2")
 
     _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",), pick=pick_15)
-    assert not ts.occupants
-    assert so in [s for r in (so, si) for p in st.rayons[r].parcelles for s in p.defenseurs]
-    assert _has_card_op(st, "#15", "COLIBRI_DEPLOY")
+    assert st.rayons[so].parcel(4).insectes == 2
+    assert st.rayons[si].parcel(2).insectes == 0
+    assert st.rayons[si].parcel(3).insectes == 0
+    assert _has_card_op(st, "#15", "COLIBRI_RASSEMBLE")
     assert audit_invariants(st) == []
 
 
@@ -786,7 +820,7 @@ def test_card_21_reve_guerriere() -> None:
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#21",),
-        pick=lambda r: ("PARCELLE", sm, 3),
+        pick=lambda r: ("DEPLOYER_GROUPE", sm, 3),
     )
     assert sh in st.rayons[sm].parcel(3).defenseurs
     assert ts.tambour is False
@@ -837,7 +871,7 @@ def test_card_23_reve_cheffe() -> None:
     ts.occupants = [sh]
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#23",)) == []
 
-    # Positif : 2 places prises (1 vrai + Tambour) -> bâtit #11 (protégé Oiseaux)
+    # Positif : 2 places prises (1 vrai + Tambour) -> met en jeu #11 (portée globale table)
     ts.tambour = True
     st.tambour_en_reserve = False
     _run_stage(
@@ -845,7 +879,7 @@ def test_card_23_reve_cheffe() -> None:
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#23",),
-        pick=lambda r: ("BATIR", "#11"),
+        pick=lambda r: ("METTRE_EN_JEU", "#11"),
     )
     assert st.tiles["#11"].status == STATUS_ACTIF
     assert _has_card_op(st, "#23", "CHEFFE_BATIT_GARDIEN")
@@ -884,10 +918,14 @@ def test_card_24_reve_chamane() -> None:
 def test_card_25_reve_petite_fille() -> None:
     st = _new_cand_state("#25")
     sh = st.config.seat_of(PEUPLE_HUMAINS)
-    assert sh is not None
+    sm = st.config.seat_of(PEUPLE_MAMMIFERES)
+    assert sh is not None and sm is not None
     st.rayons[sh].parcel(2).insectes += 2
-    st.reserve_insectes -= 2
-    expected_ins = sum(px.insectes for rs in st.config.tile_lien_seats("#25") for px in st.rayons[rs].parcelles)
+    st.rayons[sm].parcel(3).insectes += 1  # hors lien #25 : compté sous C.3A !
+    st.reserve_insectes -= 3
+    expected_ins = sum(
+        px.insectes for rs in st.config.universal_seats for px in st.rayons[rs].parcelles
+    )
 
     # Négatif : À construire -> 0 bonus
     st.tiles["#25"].status = STATUS_A_CONSTRUIRE
@@ -895,7 +933,7 @@ def test_card_25_reve_petite_fille() -> None:
     _run_stage(st, "4_DERNIERE_ACCALMIE", ETIQ_DECOMPTE, ("#25",))
     assert st.candidat_decompte_bonus == 0
 
-    # Positif : En jeu -> +expected_ins Repousse (tous les Insectes en forêt sur ce lien)
+    # Positif : En jeu -> +expected_ins Repousse (tous les Insectes de la table en forêt)
     st.tiles["#25"].status = STATUS_ACTIF
     st.tiles["#25"].reve_col = 2
     _run_stage(st, "4_DERNIERE_ACCALMIE", ETIQ_DECOMPTE, ("#25",))
@@ -915,10 +953,14 @@ def test_card_26_esprit_pas_inverses() -> None:
     # Négatif : 0 vrai Défenseur
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#26",)) == []
 
-    # Positif : marque Bulldozer en case 3 (Devant, 1 pas) -> recule 3->2 et drapeau nettoyé après Combat
+    # Positif : marque Bulldozer en case 3 (Devant, 1 pas) -> recule 4->3 et drapeau nettoyé après Combat
     _take_from_hand(st, se, 1)
     ts.occupants = [se]
     st.rayons[sm].bulldozer.pos = 4
+    # Négatif C.2-Socle §6 : case 5 (Sur place, avance == 0) non proposée
+    _put_on_track(st, sm, MACHINE_BULLDOZER, 5)
+    assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#26",)) == []
+
     _put_on_track(st, sm, MACHINE_BULLDOZER, 3)
     _run_stage(
         st,
@@ -1081,7 +1123,7 @@ def test_interaction_11_ara_complete_23_cheffe_sans_retour_arriere() -> None:
         if req.context == "CAND_11_DEPLOY":
             return ("REVE_HUMAINS", "#23")
         if req.context == "CAND_23_CHEFFE":
-            return ("BATIR", build_target)
+            return ("METTRE_EN_JEU", build_target)
         return req.options[0]
 
     _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#11", "#23"), pick=pick_a)
@@ -1106,7 +1148,7 @@ def test_interaction_11_ara_complete_23_cheffe_sans_retour_arriere() -> None:
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#11", "#23"),
-        pick=lambda r: ("BATIR", "#11"),
+        pick=lambda r: ("METTRE_EN_JEU", "#11"),
     )
     assert st_b.tiles["#11"].status == STATUS_ACTIF
     assert not _has_card_op(st_b, "#11", "ARA_DEPLOY")
@@ -1165,7 +1207,9 @@ def test_interaction_24_chamane_attire_sur_reve_et_isolation_04_19() -> None:
         "3_OUVERTURE_ASSAUT",
         ETIQ_OUVERTURE,
         ("#02", "#04"),
-        pick=lambda r: ("OUBLIER", sr, MACHINE_ABATTEUSE),
+        pick=lambda r: ("OUBLIER", sr, MACHINE_ABATTEUSE)
+        if r.context == "CAND_02_OUBLI"
+        else next(o for o in r.options if o[0] == "OUBLIER"),
     )
     assert st2.rayons[sr].abatteuse.track_col == 0
     assert st2.rayons[sm].abatteuse.track_col == 0
@@ -1229,3 +1273,111 @@ def test_end_to_end_30_cards_coverage() -> None:
             assert res.tour_fin >= 1
             assert audit_invariants(st) == []
             assert_assaut_pauses_valid(st)
+
+
+def test_joint_color_choices_and_twist_21_and_relay_23() -> None:
+    # 1) #05 Toucan : 2 couleurs différentes -> choix conjoint PARCELLE_COULEUR
+    st = _new_cand_state("#05")
+    sr = st.config.seat_of(PEUPLE_REPTILES)
+    so = st.config.seat_of(PEUPLE_OISEAUX)
+    assert sr is not None and so is not None
+    st.tiles["#05"].status = STATUS_ACTIF
+    _take_from_hand(st, sr, 1)
+    _take_from_hand(st, so, 1)
+    st.tiles["#05"].occupants = [sr, so]
+    _put_on_track(st, sr, MACHINE_ABATTEUSE, 3)
+    seen_05: list[Any] = []
+
+    def pick_05(r: Any) -> Any:
+        seen_05.append((r.context, r.options))
+        if r.context == "CAND_05_SHIFT":
+            return ("DECALER", sr, MACHINE_ABATTEUSE, 1)
+        if r.context == "CAND_05_DEPLOY":
+            return next(o for o in r.options if o[0] == "PARCELLE_COULEUR" and o[1] == PEUPLE_OISEAUX) if any(o[0] == "PARCELLE_COULEUR" for o in r.options) else r.options[0]
+        return r.options[0]
+
+    _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#05",), pick=pick_05)
+    assert any(ctx == "CAND_05_DEPLOY" and any(o[0] == "PARCELLE_COULEUR" for o in opts) for ctx, opts in seen_05)
+    assert audit_invariants(st) == []
+
+    # 2) #21 La Guerrière : 3 occupants + PASSER
+    # 2a) Sans Entités sur un Rêve -> auto-résolution à 0 clic (invariant)
+    st2a = _new_cand_state("#21", "#05")
+    sm_a = st2a.config.seat_of(PEUPLE_MAMMIFERES)
+    sh_a = st2a.config.seat_of(PEUPLE_HUMAINS)
+    so_a = st2a.config.seat_of(PEUPLE_OISEAUX)
+    assert sm_a is not None and sh_a is not None and so_a is not None
+    st2a.tiles["#21"].status = STATUS_ACTIF
+    st2a.tiles["#21"].reve_col = 4
+    _take_from_hand(st2a, sm_a, 1)
+    _take_from_hand(st2a, sh_a, 1)
+    _take_from_hand(st2a, so_a, 1)
+    st2a.tiles["#21"].occupants = [sm_a, so_a, sh_a]
+    seen_21a: list[str] = []
+
+    def pick_21a(r: Any) -> Any:
+        seen_21a.append(r.context)
+        if r.context == "CAND_21_GUERRIERE":
+            return ("PASSER",)
+        return r.options[0]
+
+    _run_stage(st2a, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#21",), pick=pick_21a)
+    assert "SURPLUS_OUVERTURE" not in seen_21a
+    assert len(st2a.tiles["#21"].occupants) == 2
+    assert sum(st2a.surplus_debout) == 1
+    assert audit_invariants(st2a) == []
+
+    # 2b) Avec Entités parmi les 3 occupants -> déclenche SURPLUS_OUVERTURE
+    st2 = _new_cand_state("#21", "#24")
+    sm = st2.config.seat_of(PEUPLE_MAMMIFERES)
+    sh = st2.config.seat_of(PEUPLE_HUMAINS)
+    se2 = st2.config.seat_of(PEUPLE_ENTITES)
+    assert sm is not None and sh is not None and se2 is not None
+    st2.tiles["#21"].status = STATUS_ACTIF
+    st2.tiles["#21"].reve_col = 4
+    _take_from_hand(st2, sm, 1)
+    _take_from_hand(st2, sh, 1)
+    _take_from_hand(st2, se2, 1)
+    st2.tiles["#21"].occupants = [sm, se2, sh]
+    seen_21: list[str] = []
+
+    def pick_21(r: Any) -> Any:
+        seen_21.append(r.context)
+        if r.context == "CAND_21_GUERRIERE":
+            return ("PASSER",)
+        return r.options[0]
+
+    _run_stage(st2, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#21",), pick=pick_21)
+    assert "SURPLUS_OUVERTURE" in seen_21
+    assert len(st2.tiles["#21"].occupants) == 2
+    assert sum(st2.surplus_debout) == 1
+    assert audit_invariants(st2) == []
+
+    # 3) #23 La Cheffe : met en jeu un Nid #16 -> relais immédiat CAND_NID_VIA_23 par le Protecteur (Insectes)
+    st3 = _new_cand_state("#23", "#16")
+    sh3 = st3.config.seat_of(PEUPLE_HUMAINS)
+    si3 = st3.config.seat_of(PEUPLE_INSECTES)
+    assert sh3 is not None and si3 is not None
+    st3.tiles["#23"].status = STATUS_ACTIF
+    st3.tiles["#23"].reve_col = 5
+    _take_from_hand(st3, sh3, 1)
+    st3.tiles["#23"].occupants = [sh3]
+    st3.tiles["#23"].tambour = True
+    st3.tambour_en_reserve = False
+    st3.tiles["#16"].status = STATUS_A_CONSTRUIRE
+    seen_23: list[tuple[str, int]] = []
+
+    def pick_23(r: Any) -> Any:
+        seen_23.append((r.context, r.seat))
+        if r.context == "CAND_23_CHEFFE":
+            return ("METTRE_EN_JEU", "#16")
+        return r.options[0]
+
+    _run_stage(st3, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#23",), pick=pick_23)
+    assert ("CAND_NID_VIA_23", si3) in seen_23
+    assert st3.tiles["#16"].status == STATUS_ACTIF
+    assert st3.tiles["#16"].nid_pos is not None
+    nr, np = st3.tiles["#16"].nid_pos
+    assert "#16" in st3.rayons[nr].parcel(np).nids
+    assert audit_invariants(st3) == []
+

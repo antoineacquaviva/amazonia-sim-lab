@@ -2657,7 +2657,11 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
                 duel=po.duel,
                 piege=po.piege,
                 insectes=po.insectes,
-                nid_id=po.nid_id,
+                nids=(
+                    list(po.nids)
+                    if po.nids
+                    else ([po.nid_id] if po.nid_id is not None else [])
+                ),
                 matamata_couvre=po.matamata_couvre,
             )
             for po in ro.parcelles
@@ -2774,6 +2778,11 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.couches = (
         list(obs.couches_par_secteur)
         if obs.couches_par_secteur
+        else [0] * len(cfg.peuples)
+    )
+    st.surplus_debout = (
+        list(obs.surplus_debout)
+        if obs.surplus_debout
         else [0] * len(cfg.peuples)
     )
     if (

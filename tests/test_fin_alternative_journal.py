@@ -403,17 +403,34 @@ def test_fact_journal_json_jsonl_and_fast_sim_disabled() -> None:
     assert payload["operations"]
     assert payload["decisions"]
     assert payload["summaries"]
+    assert payload["turns"]
     assert any(s["kind"] == "ARRET_OFFICIEL" for s in payload["summaries"])
+    assert all("surplus_debout_par_secteur" in s for s in payload["summaries"])
+    for tr in payload["turns"]:
+        assert tr["type"] == "turn"
+        assert "arbres_par_secteur" in tr and "surplus_debout_par_secteur" in tr
+        assert "presage_restant" in tr and "tuiles_etat" in tr and "secteurs_rases" in tr
     for op in payload["operations"]:
         assert op["porteur"] in PORTEURS
         assert op["categorie_geste"] in CATEGORIES_GESTE
+        if op["action"] == "PERCEE":
+            assert "arbres_perdus=" in op["detail"]
+            assert "souches_creees=" in op["detail"]
+            assert "souches_perdues=" in op["detail"]
+            assert "parcelle_videe=" in op["detail"]
     for dec in payload["decisions"]:
         assert isinstance(dec["fenetre_simultanee"], bool)
         assert dec["nb_options_legales"] >= 1
+        if dec["moment"] == "VAGUE2_LOCK":
+            assert dec["nb_options_legales"] == 2
+        if dec["moment"] == "DERNIERE_ACCALMIE":
+            assert dec["fenetre_simultanee"] is True
 
-    # JSONL : chaque ligne doit être du JSON valide
+    # JSONL : chaque ligne doit être du JSON valide (header + ops + decs + summaries + turns)
     lines = fj.to_jsonl().splitlines()
-    assert len(lines) == 1 + len(fj.operations) + len(fj.decisions) + len(fj.summaries)
+    assert len(lines) == (
+        1 + len(fj.operations) + len(fj.decisions) + len(fj.summaries) + len(fj.turns)
+    )
     parsed = [json.loads(line) for line in lines]
     assert parsed[0]["type"] == "header"
     assert all("type" in row for row in parsed)

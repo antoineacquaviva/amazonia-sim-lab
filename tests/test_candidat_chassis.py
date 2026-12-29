@@ -133,6 +133,7 @@ def test_patron_and_infiltre_no_redraw_no_die_no_recul() -> None:
 
 
 def test_zero_jetons_percee_and_razed_sector_redraw() -> None:
+    """Règle 3B : aucune mise en boîte ni repioche — les jetons d'un secteur rasé retournent au sac."""
     peuples = _circle(3, require=(PEUPLE_MAMMIFERES,))
     cfg = GameConfig(
         peuples=peuples,
@@ -155,8 +156,11 @@ def test_zero_jetons_percee_and_razed_sector_redraw() -> None:
     ray0.abatteuse.pos = 5
     ray0.bulldozer.pos = 5
     ray0.abatteuse.track_col = 1
+    ray0.bulldozer.track_col = 3  # second jeton encore sur une case ultérieure
     ab_bp = machine_piece(cfg.peuples[0], MACHINE_ABATTEUSE)
+    bull_bp = machine_piece(cfg.peuples[0], MACHINE_BULLDOZER)
     st.bag.remove(ab_bp)
+    st.bag.remove(bull_bp)
     st.paravents_ouverts = True
     st.etape = "3_OUVERTURE_ASSAUT"
     st.turn_cursor = TurnCursor(stage="CAND_STEP3_ASSAUT", assaut_col=1, assaut_sub="T2_INIT")
@@ -166,15 +170,15 @@ def test_zero_jetons_percee_and_razed_sector_redraw() -> None:
     assert req is None
     assert ray0.est_rase is True
     assert not ray0.jetons_percee
-    assert ray0.abatteuse.retiree and ray0.bulldozer.retiree
-    assert ray0.abatteuse.jeton_boite is True
+    assert ray0.abatteuse.retiree is False and ray0.bulldozer.retiree is False
+    assert ray0.abatteuse.jeton_boite is False
     assert ray0.bulldozer.jeton_boite is False
-    bull_bp = machine_piece(cfg.peuples[0], MACHINE_BULLDOZER)
-    assert ab_bp not in st.bag
+    assert ab_bp in st.bag
     assert bull_bp in st.bag
+    assert ray0.bulldozer.track_col == 0
     assert audit_invariants(st) == []
 
-    # Écoute suivante : si le jeton caché du secteur rasé est tiré, il est rangé en boîte avec repioche
+    # Écoute suivante : si le jeton d'un secteur rasé est tiré, il retourne au sac sans dé ni repioche
     from types import MappingProxyType
 
     sc_next = GameScenario.generate(55099)
@@ -190,16 +194,15 @@ def test_zero_jetons_percee_and_razed_sector_redraw() -> None:
     )
     st.tour = 2
     candidat_run_ecoute(st, sc_next_mod)
-    assert ray0.bulldozer.jeton_boite is True
-    assert bull_bp not in st.bag
+    assert ray0.bulldozer.jeton_boite is False
+    assert bull_bp in st.bag
     first_draw_seat = cfg.seat_of(
         next(p for p in sc_next.draw_seat_order[2] if p in cfg.peuples)
     )
     assert first_draw_seat is not None
-    assert (
-        st.seat_draws[first_draw_seat].drawn_piece is not None
-        or st.seat_draws[first_draw_seat].patron_drawn_this_turn
-    )
+    assert st.seat_draws[first_draw_seat].drawn_piece is None
+    assert st.seat_draws[first_draw_seat].dice == ()
+    assert st.seat_draws[first_draw_seat].patron_drawn_this_turn is False
     assert audit_invariants(st) == []
 
 
@@ -345,6 +348,7 @@ def test_tenir_coute_que_coute_zero_one_two_lone_duel_and_standup() -> None:
 
 
 def test_derniere_accalmie_disputed_payment_m_r_o() -> None:
+    """Règle 1B : Dernière Accalmie simultanée à 1 action max par joueur et payeur canonique dédoublonné."""
     peuples = _circle(3, require=(PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX))
     cfg = GameConfig(
         peuples=peuples,
@@ -357,10 +361,6 @@ def test_derniere_accalmie_disputed_payment_m_r_o() -> None:
     so = cfg.seat_of(PEUPLE_OISEAUX)
     assert sm is not None and sr is not None and so is not None
 
-    # Sur M-R-O, Mammifères protège #03 (M->O, lien M+O) et #02 (M->R, lien M+R).
-    # 1 pion M partagé sur secteur M + 1 pion M non partagé sur secteur O :
-    # - payer #03 avec le pion sur O permet d'enraciner ensuite #02 avec le pion sur M (2 tuiles)
-    # - payer #03 avec le pion sur M ne laisse que le pion sur O, qui ne peut plus payer #02 (1 tuile)
     st_base = GameState(cfg)
     t_mo = next(
         tid for tid in cfg.active_tiles
@@ -378,38 +378,22 @@ def test_derniere_accalmie_disputed_payment_m_r_o() -> None:
     st_base.rayons[sm].parcel(1).defenseurs = [sm]
     st_base.rayons[so].parcel(1).defenseurs = [sm]
 
-    # Branche 1 : payer t_mo depuis O -> t_mr reste payable depuis M (2 tuiles)
-    s_two = st_base.clone()
-    s_two.turn_cursor = TurnCursor(stage="CAND_STEP4_DERNIERE_ACCALMIE_INIT")
-    r1 = advance_until_decision(s_two, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
+    s = st_base.clone()
+    s.turn_cursor = TurnCursor(stage="CAND_STEP4_DERNIERE_ACCALMIE_INIT")
+    r1 = advance_until_decision(s, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
     assert r1 is not None and r1.seat == sm
-    opt_o = ("ENRACINER", t_mo, "FORET", so, 1)
-    assert opt_o in r1.options
-    apply_decision(s_two, opt_o, actor_seat=sm, request_id=r1.request_id)
-    r2 = advance_until_decision(s_two, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
-    assert r2 is not None and r2.seat == sm
-    opt_m = ("ENRACINER", t_mr, "FORET", sm, 1)
-    assert opt_m in r2.options
-    apply_decision(s_two, opt_m, actor_seat=sm, request_id=r2.request_id)
-    r3 = advance_until_decision(s_two, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
-    assert r3 is None
-    assert s_two.tiles[t_mo].status == "EN_REPOUSSE"
-    assert s_two.tiles[t_mr].status == "EN_REPOUSSE"
-    assert audit_invariants(s_two) == []
-
-    # Branche 2 : payer t_mo depuis M -> seul le pion sur O reste, t_mr n'est plus payable (1 tuile)
-    s_one = st_base.clone()
-    s_one.turn_cursor = TurnCursor(stage="CAND_STEP4_DERNIERE_ACCALMIE_INIT")
-    r1b = advance_until_decision(s_one, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
-    assert r1b is not None and r1b.seat == sm
-    opt_shared = ("ENRACINER", t_mo, "FORET", sm, 1)
-    assert opt_shared in r1b.options
-    apply_decision(s_one, opt_shared, actor_seat=sm, request_id=r1b.request_id)
-    r2b = advance_until_decision(s_one, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
-    assert r2b is None
-    assert s_one.tiles[t_mo].status == "EN_REPOUSSE"
-    assert s_one.tiles[t_mr].status == STATUS_ACTIF
-    assert audit_invariants(s_one) == []
+    # Un seul représentant payeur canonique par tuile cible (dédoublonné)
+    enr_mo = [o for o in r1.options if o[0] == "ENRACINER" and o[1] == t_mo]
+    enr_mr = [o for o in r1.options if o[0] == "ENRACINER" and o[1] == t_mr]
+    assert len(enr_mo) == 1
+    assert len(enr_mr) == 1
+    apply_decision(s, enr_mo[0], actor_seat=sm, request_id=r1.request_id)
+    # 1 seule action maximum par joueur : plus de 2e demande pour sm
+    r2 = advance_until_decision(s, None, stop_at_stage="CAND_STEP4_DECOMPTE_EFFECTS")
+    assert r2 is None
+    assert s.tiles[t_mo].status == "EN_REPOUSSE"
+    assert s.tiles[t_mr].status == STATUS_ACTIF
+    assert audit_invariants(s) == []
 
 
 def test_nid_construction_lays_egg_same_cloture() -> None:
@@ -492,3 +476,224 @@ def test_random_and_stepwise_clone_resume_candidat_games() -> None:
     assert st_r.result is not None
     assert_assaut_pauses_valid(st_r)
     assert audit_invariants(st_r) == []
+
+
+def test_pose_muette_no_voluntary_pass_and_uncapped() -> None:
+    from engine.candidat import candidat_list_legal_wave_actions
+
+    cfg = GameConfig(
+        peuples=(PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX),
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    st = GameState(cfg)
+    st.tiles["#02"].status = STATUS_ACTIF
+    st.tiles["#02"].occupants = [0, 1]  # déjà 2 Défenseurs dessus
+    st.hands[2] = 1
+    acts_v1 = candidat_list_legal_wave_actions(st, 2, wave=1)
+    assert ("PASSER",) not in acts_v1
+    assert ("TUILE", "#02", False) in acts_v1  # sans plafond !
+    acts_v2 = candidat_list_legal_wave_actions(st, 2, wave=2)
+    assert ("PASSER",) not in acts_v2
+    assert ("TUILE", "#02", False) in acts_v2
+    # Main vide -> PASSER obligatoire
+    st.hands[2] = 0
+    assert candidat_list_legal_wave_actions(st, 2, wave=1) == (("PASSER",),)
+
+
+def test_oiseaux_die_double_and_v2_confidentiality() -> None:
+    cfg = GameConfig(
+        peuples=(PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX),
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    so = cfg.seat_of(PEUPLE_OISEAUX)
+    assert so is not None
+
+    # Cas 1 : double -> 0 DecisionRequest OISEAUX_DIE
+    st = GameState(cfg)
+    st.wave1_available = [True, True, True]
+    st.wave2_available = [True, True, True]
+    sd = st.seat_draws[so]
+    sd.drawn_piece = machine_piece(PEUPLE_OISEAUX, MACHINE_ABATTEUSE)
+    sd.dice = (4, 4)
+    st.turn_cursor = TurnCursor(
+        stage="CAND_STEP2_V2",
+        w2_active_seats=(0, 1, 2),
+        w2_idx=3,
+        w2_subs=((0, ("FORET", 0, 1, False)), (1, ("FORET", 1, 1, False)), (2, ("FORET", 2, 1, False))),
+        w2_locked=((0, True), (1, True), (2, True)),
+    )
+    req = advance_until_decision(st, None, stop_at_stage="CAND_STEP2_FINISH")
+    assert req is None
+    assert sd.kept_die == 4 and sd.discarded_die == 4 and sd.chosen_die_idx == 0
+
+    # Cas 2 : dés différents -> pas de fuite en V2, puis vue provisoire initiale en CONFIRM
+    st2 = GameState(cfg)
+    st2.wave1_available = [True, True, True]
+    st2.wave2_available = [True, True, True]
+    sd2 = st2.seat_draws[so]
+    sd2.drawn_piece = machine_piece(PEUPLE_OISEAUX, MACHINE_ABATTEUSE)
+    sd2.dice = (2, 5)
+    st2.turn_cursor = TurnCursor(
+        stage="CAND_STEP2_V2",
+        w2_active_seats=(0, 1, 2),
+        w2_idx=3,
+        w2_subs=((0, ("FORET", 0, 1, False)), (1, ("FORET", 1, 2, False)), (2, ("FORET", 2, 1, False))),
+        w2_locked=((0, False), (1, True), (2, True)),
+        w2_legal=(
+            (0, (("FORET", 0, 1, False), ("FORET", 0, 3, False))),
+            (1, (("FORET", 1, 2, False),)),
+            (2, (("FORET", 2, 1, False),)),
+        ),
+    )
+    r_pre = advance_until_decision(st2, None, stop_at_stage="CAND_STEP2_FINISH")
+    assert r_pre is not None and r_pre.context == "CAND_OISEAUX_DIE_V2"
+    assert r_pre.tentative_wave2 == ()
+    assert r_pre.wave2_locked_seats == ()
+    apply_decision(st2, 0, None, actor_seat=so, request_id=r_pre.request_id)
+    r_conf = advance_until_decision(st2, None, stop_at_stage="CAND_STEP2_FINISH")
+    assert r_conf is not None and r_conf.context == "CAND_VAGUE2_CONFIRM" and r_conf.seat == 0
+    # Le siège 0 révise vers (0, 3) ; Oiseaux doit voir la pose provisoire INITIALE (0, 1) du siège 0 !
+    apply_decision(st2, ("FORET", 0, 3, False), None, actor_seat=0, request_id=r_conf.request_id)
+    r_ois = advance_until_decision(st2, None, stop_at_stage="CAND_STEP2_FINISH")
+    assert r_ois is not None and r_ois.context == "CAND_OISEAUX_DIE_CONFIRM" and r_ois.seat == so
+    assert dict(r_ois.tentative_wave2)[0] == ("FORET", 0, 1, False)
+
+
+def test_c1b_surplus_ouverture_and_menage_return() -> None:
+    from engine.candidat import skim_tile_or_request
+
+    # Rêve #21 protégé par Humains, avec 3 Défenseurs sans Entités -> auto-résolu (invariant)
+    cfg = GameConfig(
+        peuples=(PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX, PEUPLE_HUMAINS),
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    st = GameState(cfg)
+    st.tiles["#21"].status = STATUS_ACTIF
+    st.tiles["#21"].reve_col = 4
+    st.hands[0] = 1
+    st.hands[1] = 1
+    st.hands[2] = 1
+    st.tiles["#21"].occupants = [0, 1, 2]
+    assert skim_tile_or_request(st, "#21") is None
+    assert len(st.tiles["#21"].occupants) == 2
+    assert sum(st.surplus_debout) == 1
+    assert audit_invariants(st) == []
+
+    # Gardien #02 avec 3 couleurs distinctes -> demande au Protecteur avec paires triées
+    st2 = GameState(cfg)
+    st2.tiles["#02"].status = STATUS_ACTIF
+    st2.hands[0] = 1
+    st2.hands[1] = 1
+    st2.hands[2] = 1
+    st2.tiles["#02"].occupants = [0, 1, 2]
+    st2.etape = "3_OUVERTURE_ASSAUT"
+    st2.paravents_ouverts = True
+    st2.turn_cursor = TurnCursor(
+        stage="CAND_STEP3_OUVERTURE_SURPLUS",
+        cand_effect_queue=("#02",),
+        cand_effect_idx=0,
+    )
+    req = advance_until_decision(st2, None, stop_at_stage="CAND_STEP3_OUVERTURE_EFFECTS")
+    assert req is not None and req.context == "SURPLUS_OUVERTURE"
+    assert len(req.options) == 3  # (M,R), (M,O), (R,O)
+    apply_decision(st2, req.options[0], None, actor_seat=req.seat, request_id=req.request_id)
+    assert advance_until_decision(st2, None, stop_at_stage="CAND_STEP3_OUVERTURE_EFFECTS") is None
+    assert st2.surplus_debout[2] == 1
+    assert audit_invariants(st2) == []
+
+    # Au Ménage, surplus_debout retourne en main
+    from engine.candidat import _candidat_menage
+
+    _candidat_menage(st2)
+    assert st2.surplus_debout == [0, 0, 0, 0]
+    assert st2.hands == [2, 2, 2, 2]
+
+
+def test_anneau_penurie_and_m1_relocation_and_cumul_2_nids() -> None:
+    from engine.candidat import _apply_percee_damage
+    from engine.state import PEUPLE_ENTITES
+
+    cfg = GameConfig(
+        peuples=(PEUPLE_MAMMIFERES, PEUPLE_ENTITES, PEUPLE_INSECTES, PEUPLE_REPTILES),
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+    )
+    st = GameState(cfg)
+    sm = cfg.seat_of(PEUPLE_MAMMIFERES)
+    se = cfg.seat_of(PEUPLE_ENTITES)
+    si = cfg.seat_of(PEUPLE_INSECTES)
+    assert sm is not None and se is not None and si is not None
+
+    # 1) Pénurie d'Anneaux Entités lors d'un Oubli de Rêve avec 2 machines non annelées
+    st.tiles["#26"].status = STATUS_ACTIF
+    st.tiles["#26"].reve_col = 3
+    st.hands[se] = 1
+    st.hands[sm] = 1
+    st.tiles["#26"].occupants = [sm, se]
+    st.rayons[se].abatteuse.anneaux = 1
+    st.rayons[se].bulldozer.anneaux = 1
+    st.reserve_anneaux = 1
+    st.rayons[sm].abatteuse.anneaux = 0
+    st.rayons[sm].bulldozer.anneaux = 0
+    st.rayons[sm].abatteuse.track_col = 3
+    st.rayons[sm].bulldozer.track_col = 3
+    st.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_ABATTEUSE))
+    st.bag.remove(machine_piece(PEUPLE_MAMMIFERES, MACHINE_BULLDOZER))
+    st.paravents_ouverts = True
+    st.etape = "3_OUVERTURE_ASSAUT"
+    st.turn_cursor = TurnCursor(stage="CAND_STEP3_ASSAUT", assaut_col=3, assaut_sub="T1")
+    req = advance_until_decision(st, None, stop_at_stage="CAND_STEP4_CHECK_STOP")
+    assert req is not None and req.context == "ENTITES_ANNEAU_PENURIE" and req.seat == se
+    assert len(req.options) == 2
+    apply_decision(st, req.options[1], None, actor_seat=se, request_id=req.request_id)
+    assert advance_until_decision(st, None, stop_at_stage="CAND_STEP4_CHECK_STOP") is None
+    assert st.rayons[sm].abatteuse.anneaux + st.rayons[sm].bulldozer.anneaux == 1
+    assert st.reserve_anneaux == 0
+    assert audit_invariants(st) == []
+
+    # 2) Cumul de 2 Nids (4c) + vidage parcelle + Option M1 (vers le Cœur)
+    st2 = GameState(cfg)
+    p2 = st2.rayons[si].parcel(2)
+    p2.arbres_debout = 1
+    p2.souches = 0
+    p2.nids = ["#17", "#20"]
+    st2.tiles["#17"].status = STATUS_ACTIF
+    st2.tiles["#17"].nid_pos = (si, 2)
+    st2.tiles["#20"].status = STATUS_ACTIF
+    st2.tiles["#20"].nid_pos = (si, 2)
+    st2.rayons[si].abatteuse.pos = 2
+    st2.rayons[si].bulldozer.pos = 2
+    _apply_percee_damage(st2, si, MACHINE_BULLDOZER, 2, col=1)
+    assert p2.nids == []
+    assert st2.tiles["#17"].status == STATUS_A_CONSTRUIRE
+    assert st2.tiles["#20"].status == STATUS_A_CONSTRUIRE
+    assert st2.rayons[si].abatteuse.pos == 3  # vers le Cœur (Option M1)
+    assert st2.rayons[si].bulldozer.pos == 3
+
+
+def test_etalonnage_presages_smoke() -> None:
+    from campaigns.etalonnage_presages import (
+        executer_etalonnage_presages,
+        formater_constat_etalonnage,
+    )
+
+    rep = executer_etalonnage_presages(
+        profils=("B3_ATTENTIF",),
+        graines_debit=1,
+        graines_verif=1,
+        limite_cercles=4,
+        workers=1,
+    )
+    assert rep["instrument"] == "etalonnage-presages"
+    assert len(rep["grille_proposee"]) == 9
+    assert "B3_ATTENTIF" in rep["verification_active"]
+    txt = formater_constat_etalonnage(rep)
+    assert "Étalonnage Marche 1" in txt
+

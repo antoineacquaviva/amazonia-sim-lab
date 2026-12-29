@@ -39,7 +39,7 @@ def _splitmix64(x: int) -> int:
     return (z ^ (z >> 31)) & _MASK64
 
 
-def derived_seed(tag: str, scenario_seed: int) -> int:
+def derived_seed(tag: str, scenario_seed: int = 0) -> int:
     """Dérive une graine 64 bits déterministe et indépendante du RNG `GameScenario`."""
     payload = f"{tag}:{int(scenario_seed)}".encode()
     digest = hashlib.sha256(payload).digest()

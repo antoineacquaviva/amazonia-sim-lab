@@ -295,16 +295,22 @@ def extract_game_sample(
 ) -> GameSample:
     """Extrait un GameSample compact depuis un GameState terminé."""
     cfg = state.config
-    res_t7 = state.result
-    assert res_t7 is not None
+    off_res = state.result
+    assert off_res is not None
     tri = state.triomphe_snapshot
-    off = tri if tri is not None else res_t7
+    off = tri if tri is not None else off_res
+    has_proj = state.projected_t7_result is not None
+    res_t7 = state.projected_t7_result if state.projected_t7_result is not None else off_res
     m_src: GameMetrics = (
         state.metrics
         if (use_t7_metrics or state.metrics_at_triomphe is None)
         else state.metrics_at_triomphe
     )
-    m_t7 = state.metrics
+    m_t7: GameMetrics = (
+        state.projected_t7_metrics
+        if (has_proj and state.projected_t7_metrics is not None)
+        else state.metrics
+    )
     clause_src = (
         state.clause_counters
         if (use_t7_metrics or state.clause_counters_at_triomphe is None)
@@ -318,13 +324,21 @@ def extract_game_sample(
     else:
         strict_pct = 100.0 * res_t7.ratio_score
 
-    ray_t7 = tuple(r.total_arbres() for r in state.rayons)
+    ray_t7 = (
+        state.projected_t7_ray_trees
+        if (has_proj and state.projected_t7_ray_trees is not None)
+        else tuple(r.total_arbres() for r in state.rayons)
+    )
     ray_off = (
         state.ray_trees_at_triomphe
         if (is_tri and state.ray_trees_at_triomphe is not None)
-        else ray_t7
+        else tuple(r.total_arbres() for r in state.rayons)
     )
-    ray_razed_t7 = tuple(r.est_rase for r in state.rayons)
+    ray_razed_t7 = (
+        state.projected_t7_ray_razed
+        if (has_proj and state.projected_t7_ray_razed is not None)
+        else tuple(r.est_rase for r in state.rayons)
+    )
     off_turns = max(1, off.tour_fin)
     ac = m_src.accalmie_counts
     fates = (

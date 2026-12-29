@@ -9,9 +9,9 @@ SCHEMA_VERSION: str = "fact-journal-v1"
 
 PORTEURS: tuple[str, ...] = (
     "P1_COEUR",
-    "P2_FICHE",
+    "P2_PARAVENT",
     "P3_CARTE",
-    "P3_CENTRALE",
+    "P3_PRESAGE",
 )
 
 CATEGORIES_GESTE: tuple[str, ...] = (
@@ -34,7 +34,7 @@ def _json_safe(value: Any) -> Any:
 
 
 class FactJournal:
-    """Journal factuel neutre enregistrant opérations, décisions et résumés d'état.
+    """Journal factuel neutre enregistrant opérations, décisions, tours et résumés d'état.
 
     Désactivé pendant `_fast_sim` et jamais recopié par `clone()` / `clone_fast()`.
     Ne contient aucun poids, coût ni tarif arbitraire (ex. pas de 3/5/7).
@@ -54,6 +54,7 @@ class FactJournal:
         self.operations: list[dict[str, Any]] = []
         self.decisions: list[dict[str, Any]] = []
         self.summaries: list[dict[str, Any]] = []
+        self.turns: list[dict[str, Any]] = []
 
     def record_operation(
         self,
@@ -125,6 +126,7 @@ class FactJournal:
             for tid, ts in sorted(state.tiles.items(), key=lambda kv: int(kv[0][1:]))
         }
         pions_couches = [int(c) for c in state.couches]
+        surplus_debout = [int(x) for x in state.surplus_debout]
         ct = state.central_track
         centrale_id = None if ct is None else str(ct.card_id)
         centrale_reste = None if ct is None else int(ct.remaining)
@@ -141,9 +143,35 @@ class FactJournal:
                 "coupes_rases_cumulees": int(state.candidat_coupes_rases),
                 "etats_tuiles": etats_tuiles,
                 "pions_couches_par_secteur": pions_couches,
+                "surplus_debout_par_secteur": surplus_debout,
                 "centrale_id": centrale_id,
                 "centrale_reste": centrale_reste,
                 "motif_arret": str(motif),
+            }
+        )
+
+    def record_turn(self, state: Any) -> None:
+        """Enregistre le résumé factuel de fin de tour (1 entrée par tour joué)."""
+        arbres_par_secteur = [int(r.total_arbres()) for r in state.rayons]
+        souches_par_secteur = [
+            int(sum(p.souches for p in r.parcelles)) for r in state.rayons
+        ]
+        tuiles_etat = {
+            str(tid): str(ts.status)
+            for tid, ts in sorted(state.tiles.items(), key=lambda kv: int(kv[0][1:]))
+        }
+        ct = state.central_track
+        self.turns.append(
+            {
+                "type": "turn",
+                "tour": int(state.tour),
+                "arbres_par_secteur": arbres_par_secteur,
+                "souches_par_secteur": souches_par_secteur,
+                "couches_par_secteur": [int(c) for c in state.couches],
+                "surplus_debout_par_secteur": [int(x) for x in state.surplus_debout],
+                "presage_restant": None if ct is None else int(ct.remaining),
+                "tuiles_etat": tuiles_etat,
+                "secteurs_rases": [bool(r.est_rase) for r in state.rayons],
             }
         )
 
@@ -156,6 +184,7 @@ class FactJournal:
             "operations": list(self.operations),
             "decisions": list(self.decisions),
             "summaries": list(self.summaries),
+            "turns": list(self.turns),
         }
 
     def to_json(self) -> str:
@@ -180,4 +209,6 @@ class FactJournal:
             lines.append(json.dumps(dec, ensure_ascii=False))
         for sm in self.summaries:
             lines.append(json.dumps(sm, ensure_ascii=False))
+        for tr in self.turns:
+            lines.append(json.dumps(tr, ensure_ascii=False))
         return "\n".join(lines)

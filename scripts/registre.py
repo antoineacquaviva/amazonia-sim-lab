@@ -43,7 +43,14 @@ BRANCHE = "registre"
 MARCHE_SANS_CLONE = "docs/REGISTRE_SANS_CLONE.md"
 DISTANT = "origin"
 ATTENTE_S = 3.0  # entre deux essais de dépôt, quand un autre calcul vient de pousser
-_CHEMINS_D_EMPREINTE = ("engine", "bots", "campaigns", "contracts", "tests/temoins_rc5.json")
+_CHEMINS_D_EMPREINTE = (
+    "engine",
+    "bots",
+    "campaigns",
+    "contracts",
+    "tests/temoins_rc5.json",
+    "tests/temoins_v1_candidat.json",
+)
 _LISEZ_MOI = """# Registre des mesures
 
 Cette branche est le sommaire de toutes les mesures du simulateur. Le code l'écrit ; personne ne la modifie à la main.

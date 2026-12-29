@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "regle": "4A.2D S-Qualitatif",
-  "note": "Valeurs provisoires de piste 3J/4J/5J/6J avant étalonnage Marche 1, surchargeables via GameConfig.central_track_overrides.",
+  "note": "9 cartes Présages (valeurs provisoires de piste 3J/4J/5J/6J avant validation auteur suite à l'étalonnage Marche 1), surchargeables via GameConfig.central_track_overrides.",
   "cartes": [
     {
       "card_id": "#01",

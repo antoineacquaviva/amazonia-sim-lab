@@ -585,18 +585,69 @@ class GameConfig:
         return self.tile_frontier_seats(tile_id)[1]
 
 
-@dataclass(slots=True)
 class ParcelState:
-    rang: int
-    chiffre_grave: int
-    arbres_debout: int
-    souches: int
-    defenseurs: list[int]
-    duel: bool = False
-    piege: bool = False
-    insectes: int = 0
-    nid_id: str | None = None
-    matamata_couvre: bool = False
+    __slots__ = (
+        "arbres_debout",
+        "chiffre_grave",
+        "defenseurs",
+        "duel",
+        "insectes",
+        "matamata_couvre",
+        "nids",
+        "piege",
+        "rang",
+        "souches",
+    )
+
+    def __init__(
+        self,
+        rang: int,
+        chiffre_grave: int,
+        arbres_debout: int,
+        souches: int,
+        defenseurs: list[int],
+        duel: bool = False,
+        piege: bool = False,
+        insectes: int = 0,
+        nid_id: str | None = None,
+        matamata_couvre: bool = False,
+        nids: list[str] | None = None,
+    ) -> None:
+        self.rang: int = rang
+        self.chiffre_grave: int = chiffre_grave
+        self.arbres_debout: int = arbres_debout
+        self.souches: int = souches
+        self.defenseurs: list[int] = defenseurs
+        self.duel: bool = duel
+        self.piege: bool = piege
+        self.insectes: int = insectes
+        self.matamata_couvre: bool = matamata_couvre
+        if nids is not None:
+            self.nids: list[str] = list(nids)
+        elif nid_id is not None:
+            self.nids = [nid_id]
+        else:
+            self.nids = []
+
+    @property
+    def nid_id(self) -> str | None:
+        return self.nids[0] if self.nids else None
+
+    @nid_id.setter
+    def nid_id(self, value: str | None) -> None:
+        if value is None:
+            self.nids.clear()
+        else:
+            self.nids = [value]
+
+    def __repr__(self) -> str:
+        return (
+            f"ParcelState(rang={self.rang}, chiffre_grave={self.chiffre_grave}, "
+            f"arbres_debout={self.arbres_debout}, souches={self.souches}, "
+            f"defenseurs={self.defenseurs!r}, duel={self.duel}, piege={self.piege}, "
+            f"insectes={self.insectes}, nids={self.nids!r}, "
+            f"matamata_couvre={self.matamata_couvre})"
+        )
 
     @property
     def est_boisee(self) -> bool:
@@ -607,18 +658,18 @@ class ParcelState:
         return self.est_boisee and not self.matamata_couvre
 
     def clone(self) -> ParcelState:
-        return ParcelState(
-            rang=self.rang,
-            chiffre_grave=self.chiffre_grave,
-            arbres_debout=self.arbres_debout,
-            souches=self.souches,
-            defenseurs=list(self.defenseurs),
-            duel=self.duel,
-            piege=self.piege,
-            insectes=self.insectes,
-            nid_id=self.nid_id,
-            matamata_couvre=self.matamata_couvre,
-        )
+        p = object.__new__(ParcelState)
+        p.rang = self.rang
+        p.chiffre_grave = self.chiffre_grave
+        p.arbres_debout = self.arbres_debout
+        p.souches = self.souches
+        p.defenseurs = self.defenseurs.copy()
+        p.duel = self.duel
+        p.piege = self.piege
+        p.insectes = self.insectes
+        p.matamata_couvre = self.matamata_couvre
+        p.nids = self.nids.copy()
+        return p
 
 
 @dataclass(slots=True)
@@ -743,6 +794,7 @@ class SeatDrawState:
     discarded_die: int = 0
     infiltre_returned_owner: int | None = None
     patron_drawn_this_turn: bool = False
+    chosen_die_idx: int | None = None
 
     def clone(self) -> SeatDrawState:
         return SeatDrawState(
@@ -752,6 +804,7 @@ class SeatDrawState:
             discarded_die=self.discarded_die,
             infiltre_returned_owner=self.infiltre_returned_owner,
             patron_drawn_this_turn=self.patron_drawn_this_turn,
+            chosen_die_idx=self.chosen_die_idx,
         )
 
 
@@ -1154,6 +1207,7 @@ class ParcelObs:
     insectes: int
     nid_id: str | None
     matamata_couvre: bool
+    nids: tuple[str, ...] = ()
 
     @property
     def est_boisee(self) -> bool:
@@ -1190,6 +1244,7 @@ class RayonObs:
     total_arbres: int
     total_souches: int
     couches: int = 0
+    surplus_debout: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -1275,6 +1330,7 @@ class PlayerObservation:
     candidat_turn_cursor: TurnCursor | None = None
     candidat_machine_flags: tuple[tuple[tuple[int, str], tuple[str, ...]], ...] = ()
     candidat_parcel_bonus: tuple[tuple[tuple[int, int], int], ...] = ()
+    surplus_debout: tuple[int, ...] = ()
 
     @property
     def secteurs(self) -> tuple[RayonObs, ...]:
@@ -1327,6 +1383,7 @@ class GameState:
         # La Clairière aux Racines : la Veillée était-elle formée au Bilan de ce tour ? C'est ce
         # verdict, et non l'état du plateau au Ménage, qui range les Mini-Tuiles occupées.
         self.veillee_au_bilan: bool = False
+        self.surplus_debout: list[int] = [0] * config.n_players
         if _empty:
             return
 
@@ -1432,6 +1489,7 @@ class GameState:
         self.turn_cursor: TurnCursor | None = None
         # État spécifique au châssis candidat v1_0_candidat
         self.couches: list[int] = [0] * n
+        self.surplus_debout: list[int] = [0] * n
         self.central_track: Any = None
         self.fact_journal: Any = None
         self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
@@ -1658,6 +1716,15 @@ class GameState:
         )
 
     def is_tile_eligible_for_defender(self, tile_id: str) -> bool:
+        if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            ts = self.tiles[tile_id]
+            if ts.status == STATUS_EN_REPOUSSE or ts.in_bag:
+                return False
+            if ts.status == STATUS_A_CONSTRUIRE:
+                return True
+            from engine.catalog_candidat import candidat_places_en_jeu
+
+            return candidat_places_en_jeu(tile_id) == 2
         return self.tile_free_places(tile_id) >= 1
 
     def reve_at(self, col_1_6: int) -> str | None:
@@ -1747,6 +1814,7 @@ class GameState:
                         insectes=p.insectes,
                         nid_id=p.nid_id,
                         matamata_couvre=p.matamata_couvre,
+                        nids=tuple(p.nids),
                     )
                 )
             ab = r.abatteuse
@@ -1784,6 +1852,7 @@ class GameState:
                     total_arbres=tot_a,
                     total_souches=tot_s,
                     couches=self.couches[r.seat],
+                    surplus_debout=self.surplus_debout[r.seat],
                 )
             )
         rayons_tup = tuple(rayons_list)
@@ -1933,6 +2002,12 @@ class GameState:
                     )
                     cand_cur_obs.cand_acc_idx = 0
                     cand_cur_obs.cand_acc_subs = ()
+                elif cand_cur_obs.stage == "CAND_STEP4_DERNIERE_ACCALMIE":
+                    cand_cur_obs.cand_last_acc_seats = (observer_seat,) + tuple(
+                        s for s in cand_cur_obs.cand_last_acc_seats if s != observer_seat
+                    )
+                    cand_cur_obs.cand_last_acc_idx = 0
+                    cand_cur_obs.cand_acc_subs = ()
             out[observer_seat] = PlayerObservation(
                 observer_seat=observer_seat,
                 observer_peuple=peuples[observer_seat],
@@ -1991,6 +2066,7 @@ class GameState:
                 candidat_turn_cursor=cand_cur_obs,
                 candidat_machine_flags=cand_flags_tup,
                 candidat_parcel_bonus=cand_bonus_tup,
+                surplus_debout=tuple(self.surplus_debout),
             )
         return out
 
@@ -2033,6 +2109,7 @@ class GameState:
         st.concertation_cursor = self.concertation_cursor
         st.turn_cursor = None if self.turn_cursor is None else self.turn_cursor.clone()
         st.couches = list(self.couches)
+        st.surplus_debout = list(self.surplus_debout)
         st.central_track = (
             None if self.central_track is None else self.central_track.clone()
         )
@@ -2082,21 +2159,22 @@ class GameState:
 
     def clone_fast(self) -> GameState:
         """Clone ultra-léger réservé aux simulations internes (désactive journaux, clauses et métriques)."""
-        st = GameState(self.config, _empty=True)
+        st = object.__new__(GameState)
+        st.config = self.config
         st._fast_sim = True
         st.tour = self.tour
         st.etape = self.etape
         st.wave = self.wave
         st.paravents_ouverts = self.paravents_ouverts
         st.tisseur_actif_debut_tour = self.tisseur_actif_debut_tour
-        st.col_sombre = list(self.col_sombre)
+        st.col_sombre = self.col_sombre.copy()
         st.rayons = [r.clone() for r in self.rayons]
         st.tiles = {tid: ts.clone() for tid, ts in self.tiles.items()}
-        st.bag = list(self.bag)
-        st.hands = list(self.hands)
-        st.infiltre_in_bag = list(self.infiltre_in_bag)
-        st.wave1_available = list(self.wave1_available)
-        st.wave2_available = list(self.wave2_available)
+        st.bag = self.bag.copy()
+        st.hands = self.hands.copy()
+        st.infiltre_in_bag = self.infiltre_in_bag.copy()
+        st.wave1_available = self.wave1_available.copy()
+        st.wave2_available = self.wave2_available.copy()
         st.patron_ray = self.patron_ray
         st.duel_en_reserve = self.duel_en_reserve
         st.tambour_en_reserve = self.tambour_en_reserve
@@ -2115,15 +2193,20 @@ class GameState:
         st.ray_razed_at_triomphe = self.ray_razed_at_triomphe
         st.concertation_cursor = self.concertation_cursor
         st.turn_cursor = None if self.turn_cursor is None else self.turn_cursor.clone()
-        st.couches = list(self.couches)
+        st.couches = self.couches.copy()
+        st.surplus_debout = self.surplus_debout.copy()
         st.central_track = (
             None if self.central_track is None else self.central_track.clone()
         )
         st.fact_journal = None
-        st.candidat_machine_flags = {
-            k: set(v) for k, v in self.candidat_machine_flags.items()
-        }
-        st.candidat_parcel_bonus = dict(self.candidat_parcel_bonus)
+        st.candidat_machine_flags = (
+            {k: set(v) for k, v in self.candidat_machine_flags.items()}
+            if self.candidat_machine_flags
+            else {}
+        )
+        st.candidat_parcel_bonus = (
+            self.candidat_parcel_bonus.copy() if self.candidat_parcel_bonus else {}
+        )
         st.candidat_coupes_rases = self.candidat_coupes_rases
         st.caiman_pos = self.caiman_pos
         st.candidat_matamata_pos = self.candidat_matamata_pos
@@ -2146,6 +2229,7 @@ class GameState:
     def fast_board_key(self) -> tuple[Any, ...]:
         """Clé immuable rapide du plateau mécanique et du curseur pour déduplication en recherche."""
         tiles = self.tiles
+        is_cand = self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
         return (
             self.tour,
             self.etape,
@@ -2154,6 +2238,7 @@ class GameState:
             *(
                 (
                     tuple(self.couches),
+                    tuple(self.surplus_debout),
                     None if self.central_track is None else self.central_track.as_key(),
                     tuple(
                         sorted(
@@ -2167,7 +2252,7 @@ class GameState:
                     self.candidat_matamata_pos,
                     self.candidat_anaconda_machine,
                 )
-                if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                if is_cand
                 else ()
             ),
             tuple(self.hands),
@@ -2204,7 +2289,7 @@ class GameState:
                             p.duel,
                             p.piege,
                             p.insectes,
-                            p.nid_id,
+                            tuple(sorted(p.nids)) if is_cand else p.nid_id,
                             p.matamata_couvre,
                         )
                         for p in r.parcelles
@@ -2240,6 +2325,7 @@ class GameState:
 
     def canonical_snapshot(self) -> tuple[Any, ...]:
         """Représentation immuable complète pour comparaison stricte bit-à-bit."""
+        is_cand = self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
         return (
             self.tour,
             self.etape,
@@ -2277,7 +2363,7 @@ class GameState:
                             p.duel,
                             p.piege,
                             p.insectes,
-                            p.nid_id,
+                            tuple(sorted(p.nids)) if is_cand else p.nid_id,
                             p.matamata_couvre,
                         )
                         for p in r.parcelles
@@ -2349,6 +2435,7 @@ class GameState:
             *(
                 (
                     tuple(self.couches),
+                    tuple(self.surplus_debout),
                     None if self.central_track is None else self.central_track.as_key(),
                     tuple(
                         sorted(
@@ -2362,7 +2449,7 @@ class GameState:
                     self.candidat_matamata_pos,
                     self.candidat_anaconda_machine,
                 )
-                if self.config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                if is_cand
                 else ()
             ),
             tuple(sorted(self.clause_counters.items())),
@@ -2469,7 +2556,7 @@ def audit_invariants(state: GameState) -> list[str]:
             p_duel = p.duel
             p_piege = p.piege
             p_ins = p.insectes
-            p_nid = p.nid_id
+            p_nids = p.nids
             p_mat = p.matamata_couvre
             if p_def:
                 for owner in p_def:
@@ -2484,16 +2571,32 @@ def audit_invariants(state: GameState) -> list[str]:
                 boisee_count += 1
                 if not p_mat:
                     non_couverte_count += 1
-            elif p_def or p_duel or p_piege or p_ins != 0 or p_nid is not None or p_mat:
+            elif p_def or p_duel or p_piege or p_ins != 0 or p_nids or p_mat:
                 errs.append(f"Élément sur parcelle vide ({r_peuple}, {p.rang})")
             if p_mat:
-                if p_def or p_duel or p_piege or p_ins != 0 or p_nid is not None:
+                if p_def or p_duel or p_piege or p_ins != 0 or p_nids:
                     errs.append(
                         f"Élément sur parcelle couverte par Matamata ({r_peuple}, {p.rang})"
                     )
                 if not mat_active or mat_pos != (r_seat, p.rang):
                     errs.append(f"Matamata fantôme sur ({r_peuple},{p.rang})")
-            if p_nid is not None:
+            if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+                if len(p_nids) > 2:
+                    errs.append(f"Plus de 2 Nids sur ({r_peuple},{p.rang}): {p_nids!r}")
+                if len(set(p_nids)) != len(p_nids):
+                    errs.append(f"Nid dupliqué sur ({r_peuple},{p.rang}): {p_nids!r}")
+                for nid_t in p_nids:
+                    ts_n = tiles.get(nid_t)
+                    if (
+                        ts_n is None
+                        or ts_n.status != STATUS_ACTIF
+                        or ts_n.nid_pos != (r_seat, p.rang)
+                    ):
+                        errs.append(
+                            f"Parcelle ({r_peuple},{p.rang}) pointe Nid invalide {nid_t}"
+                        )
+            elif p_nids:
+                p_nid = p_nids[0]
                 ts_n = tiles.get(p_nid)
                 if (
                     ts_n is None
@@ -2518,12 +2621,19 @@ def audit_invariants(state: GameState) -> list[str]:
                 errs.append(
                     f"Machine couchée sur piste {m.peuple}/{m.mtype} col={m.track_col}"
                 )
-            if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT and m.couchee:
-                errs.append(f"Machine couchée interdite sous v1_0_candidat {m.peuple}/{m.mtype}")
+            if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+                if m.couchee:
+                    errs.append(f"Machine couchée interdite sous v1_0_candidat {m.peuple}/{m.mtype}")
+                if m.anneaux > 1:
+                    errs.append(f"Plafond 1 Anneau violé sur {m.peuple}/{m.mtype} : {m.anneaux}")
+                if m.jeton_boite:
+                    errs.append(f"jeton_boite interdit sous v1_0_candidat (3B) sur {m.peuple}/{m.mtype}")
+                if m.retiree:
+                    errs.append(f"machine.retiree interdit sous v1_0_candidat (3B) sur {m.peuple}/{m.mtype}")
         if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT and r.jetons_percee:
             errs.append(f"Jeton de Percée interdit sous v1_0_candidat sur {r_peuple}")
         if r.est_rase:
-            if not ab.retiree or not bu.retiree:
+            if cfg.ruleset_profile != RULESET_PROFILE_CANDIDAT and (not ab.retiree or not bu.retiree):
                 errs.append(f"Machine non retirée sur rayon rasé {r_peuple}")
         else:
             if non_couverte_count == 0:
@@ -2574,6 +2684,12 @@ def audit_invariants(state: GameState) -> list[str]:
     piege_anaconda = 0
     tamb_tiles = 0
     extra_board_defs = [0] * n
+    is_cand = cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT
+    cand_stage = state.turn_cursor.stage if state.turn_cursor is not None else ""
+    cand_post_skim = is_cand and (
+        state.etape in ("4_CLOTURE", "4_DERNIERE_ACCALMIE")
+        or cand_stage == "CAND_STEP3_ASSAUT"
+    )
     for tid, ts in tiles.items():
         if tid not in active_tiles_set:
             errs.append("Ensemble des tuiles actives incohérent")
@@ -2584,7 +2700,16 @@ def audit_invariants(state: GameState) -> list[str]:
         ts_tamb = ts.tambour
         if ts_tamb:
             tamb_tiles += 1
-        if len(occ) + (1 if ts_tamb else 0) > 2:
+        if is_cand:
+            if ts_tamb and len(occ) >= 2:
+                errs.append(f"Tambour présent avec >= 2 Défenseurs sur {tid}")
+            if (
+                cand_post_skim
+                and ts.status == STATUS_ACTIF
+                and len(occ) > 2
+            ):
+                errs.append(f"Capacité dépassée après écrémage sur {tid}")
+        elif len(occ) + (1 if ts_tamb else 0) > 2:
             errs.append(f"Capacité dépassée sur {tid}")
         if ts.anaconda_has_piege:
             piege_anaconda += 1
@@ -2696,14 +2821,17 @@ def audit_invariants(state: GameState) -> list[str]:
                     errs.append(f"Nid actif {tid} sans nid_pos")
                 else:
                     nr, np = ts.nid_pos
-                    if rayons[nr].parcelles[np - 1].nid_id != tid:
+                    if is_cand:
+                        if tid not in rayons[nr].parcelles[np - 1].nids:
+                            errs.append(f"Nid actif {tid} désynchronisé de la parcelle")
+                    elif rayons[nr].parcelles[np - 1].nid_id != tid:
                         errs.append(f"Nid actif {tid} désynchronisé de la parcelle")
             elif ts.nid_pos is not None:
                 errs.append(f"Nid inactif {tid} avec nid_pos={ts.nid_pos}")
         else:
             if ts_tamb:
                 errs.append(f"Tambour interdit sur Gardien {tid}")
-            if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+            if is_cand:
                 from engine.catalog_candidat import candidat_places_en_jeu
 
                 if st_tile == STATUS_ACTIF and candidat_places_en_jeu(tid) == 0 and occ:
@@ -2722,7 +2850,7 @@ def audit_invariants(state: GameState) -> list[str]:
                         errs.append(f"Capacité de veille dépassée sur Gardien {tid}")
 
     # 3) Vérifications de conservation des Défenseurs, machines, PATRON, infiltrés et Jaguar/Boto
-    if cfg.ruleset_profile == RULESET_PROFILE_CANDIDAT:
+    if is_cand:
         for tid_c, ts_c in tiles.items():
             if ts_c.vigil_pawn:
                 errs.append(f"vigil_pawn interdit sous v1_0_candidat sur {tid_c}")
@@ -2769,11 +2897,16 @@ def audit_invariants(state: GameState) -> list[str]:
     exp_defs = 0 if cfg.no_defenders_mode else 2
     for s in range(n):
         c_s = state.couches[s]
+        sd_s = state.surplus_debout[s]
         if cfg.ruleset_profile == RULESET_PROFILE_RC and c_s != 0:
             errs.append(f"Défenseurs couchés interdits sous v1_0_rc siège {s} : {c_s}")
+        if cfg.ruleset_profile == RULESET_PROFILE_RC and sd_s != 0:
+            errs.append(f"surplus_debout interdit sous v1_0_rc siège {s} : {sd_s}")
         if c_s < 0:
             errs.append(f"Nombre négatif de Défenseurs couchés siège {s} : {c_s}")
-        def_counts[s] += c_s
+        if sd_s < 0:
+            errs.append(f"Nombre négatif de surplus_debout siège {s} : {sd_s}")
+        def_counts[s] += c_s + sd_s
         expected_s = exp_defs + extra_board_defs[s]
         if def_counts[s] != expected_s:
             errs.append(
