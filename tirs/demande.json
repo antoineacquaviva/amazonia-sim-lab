@@ -1,0 +1,11 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "p3-cooperation",
+    "--profils",
+    "B6_ROLLOUT",
+    "--graine",
+    "20261229"
+  ]
+}
