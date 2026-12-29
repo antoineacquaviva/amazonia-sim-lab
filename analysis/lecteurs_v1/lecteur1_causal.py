@@ -76,7 +76,7 @@ def _ratio_score(tj: TypedJournal) -> float | None:
         return None
     if tj.validation.ratio_exact is not None:
         return tj.validation.ratio_exact
-    m = 11 * tj.n_players
+    m = tj.palets_par_secteur * tj.n_players
     y = tj.result.get("score_final")
     if isinstance(y, int) and not isinstance(y, bool) and m > 0:
         return y / m
@@ -470,13 +470,14 @@ def _calculer_m1(ctx: _ContexteModules) -> dict[str, Any]:
 
         # LR-02 : arrêt T1-T4 ou effondrement brutal > 50 % du stock en 1 tour
         if tj.turns:
-            prev_v = 22 * tj.n_players
+            v0_init = 2 * tj.palets_par_secteur * tj.n_players
+            prev_v = v0_init
             brutal = False
             for t_obj in tj.turns:
                 a_t = t_obj.get("arbres_par_secteur") or ()
                 s_t = t_obj.get("souches_par_secteur") or ()
                 vt = _demi_palets_vect(a_t, s_t)
-                if prev_v - vt > 0.5 * (22 * tj.n_players):
+                if prev_v - vt > 0.5 * v0_init:
                     brutal = True
                 prev_v = vt
             if brutal:
@@ -539,7 +540,7 @@ def _calculer_m2(ctx: _ContexteModules) -> dict[str, Any]:
             }
         return out
 
-    # Pertes en demi-palets V_t = sum(2*arbres + souches), V_0 = 22N
+    # Pertes en demi-palets V_t = sum(2*arbres + souches), V_0 = 2*palets_par_secteur*N
     conc_max_tours: list[float] = []
     tours_creux = 0
     tours_tot = 0
@@ -548,7 +549,7 @@ def _calculer_m2(ctx: _ContexteModules) -> dict[str, Any]:
     ecarts_projection_t7: list[float] = []
 
     for tj in comp:
-        v0 = 22 * tj.n_players
+        v0 = 2 * tj.palets_par_secteur * tj.n_players
         prev_v = v0
         pertes: list[int] = []
         for idx, t_obj in enumerate(tj.turns):

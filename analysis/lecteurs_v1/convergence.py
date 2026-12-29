@@ -42,7 +42,7 @@ def _ratio_journal(tj: TypedJournal) -> float | None:
         return None
     if tj.validation.ratio_exact is not None:
         return tj.validation.ratio_exact
-    m = 11 * tj.n_players
+    m = tj.palets_par_secteur * tj.n_players
     y = tj.result.get("score_final")
     return (y / m) if (isinstance(y, int) and not isinstance(y, bool) and m > 0) else None
 

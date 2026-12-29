@@ -312,6 +312,15 @@ def canonical_json_key(obj: Any) -> str:
 # --- Modèle typé & validation comptable d'un FactJournal ---
 
 
+def palets_init_par_secteur(meta: Mapping[str, Any] | None) -> int:
+    """Retourne le stock initial d'Arbres par secteur consigné dans `meta` (11 par défaut)."""
+    if isinstance(meta, Mapping):
+        val = meta.get("arbres_init_par_secteur")
+        if _is_strict_int(val) and 5 <= int(val) <= 20:
+            return int(val)
+    return 11
+
+
 @dataclass(frozen=True, slots=True)
 class ValidationReport:
     ok_contrat: bool
@@ -342,6 +351,10 @@ class TypedJournal:
     validation: ValidationReport
     weight: float
     parsed_details: tuple[dict[str, str], ...] = field(default_factory=tuple)
+
+    @property
+    def palets_par_secteur(self) -> int:
+        return palets_init_par_secteur(self.meta)
 
     @property
     def n_players(self) -> int:
@@ -444,6 +457,7 @@ def validate_fact_journal(
     tour_fiable = False
     score_certifiable = False
     t_fin: int | None = None
+    p_secteur = palets_init_par_secteur(meta)
 
     if not isinstance(res, Mapping):
         ok_contrat = False
@@ -466,7 +480,7 @@ def validate_fact_journal(
         c_eff = res.get("conversions_effectives")
         y_fin = res.get("score_final")
         r_fin = res.get("ratio_score")
-        m_stock = 11 * n
+        m_stock = p_secteur * n
 
         req_ints = (
             isinstance(a_av, (list, tuple))
@@ -493,9 +507,9 @@ def validate_fact_journal(
             if any(int(x) < 0 for x in a_av) or any(int(x) < 0 for x in s_av):
                 ok_comptable = False
                 anomalies.append("palets_negatifs")
-            if any(int(a_av[i]) + int(s_av[i]) > 11 for i in range(n)):
+            if any(int(a_av[i]) + int(s_av[i]) > p_secteur for i in range(n)):
                 ok_comptable = False
-                anomalies.append("palets_depassent_11")
+                anomalies.append(f"palets_depassent_{p_secteur}")
             if b_i < 0:
                 ok_comptable = False
                 anomalies.append(f"symboles_negatifs:{b_i}")
@@ -572,7 +586,7 @@ def validate_fact_journal(
                     anomalies.append("turn_valeurs_non_entieres")
                     break
                 ai, si = int(a_t[i]), int(s_t[i])
-                if ai < 0 or si < 0 or ai + si > 11:
+                if ai < 0 or si < 0 or ai + si > p_secteur:
                     ok_tours = False
                     anomalies.append(f"turn_palets_hors_bornes:T={t_obj.get('tour')}:s={i}")
                 if (

@@ -267,6 +267,32 @@ def record_central_oubli(
     return delta
 
 
+def advance_eligible_presages_parade(
+    counters: dict[str, int], *, tactic_name: str, parcel_rang: int, mtype: str
+) -> None:
+    """Fait progresser le compteur de chacun des Présages d'Éveil éligibles présents dans `counters`."""
+    for cid in list(counters.keys()):
+        cdef = FIN_ALTERNATIVE_CARDS.get(cid)
+        if cdef is not None and cdef.famille == FAMILLE_EVEIL:
+            is_double = _matches_eveil_qualitatif(
+                cid, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
+            )
+            counters[cid] += 2 if is_double else 1
+
+
+def advance_eligible_presages_oubli(
+    counters: dict[str, int], *, mtype: str, was_alone_on_col: bool
+) -> None:
+    """Fait progresser le compteur de chacun des Présages de Sommeil éligibles présents dans `counters`."""
+    for cid in list(counters.keys()):
+        cdef = FIN_ALTERNATIVE_CARDS.get(cid)
+        if cdef is not None and cdef.famille == FAMILLE_SOMMEIL:
+            is_double = _matches_sommeil_qualitatif(
+                cid, mtype=mtype, was_alone_on_col=was_alone_on_col
+            )
+            counters[cid] += 2 if is_double else 1
+
+
 def check_central_stop(state: GameState) -> tuple[bool, str, str]:
     """Vérifie la condition d'arrêt centrale en fin d'Assaut (après la case 6).
 

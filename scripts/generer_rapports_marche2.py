@@ -54,6 +54,8 @@ def assemble_and_read(
     parallel: bool = False,
     step: str = "all",
     work_dir: Path | None = None,
+    report_prefix: str = "RAPPORT_MARCHE2",
+    synthese_name: str = "synthese_marche2.json",
 ) -> dict[str, Any]:
     """Assemble tous les tirs d'un dossier, vérifie les invariants et produit les 4 rapports."""
     t_start = time.perf_counter()
@@ -414,7 +416,14 @@ def assemble_and_read(
             titre_lot=titre_lot,
         )
 
-    syn = _finalize_outputs(out, meta_bundle, docs_dir=docs_dir, data_dir=data_dir)
+    syn = _finalize_outputs(
+        out,
+        meta_bundle,
+        docs_dir=docs_dir,
+        data_dir=data_dir,
+        report_prefix=report_prefix,
+        synthese_name=synthese_name,
+    )
     print(f"[total] finished in {time.perf_counter() - t_start:.1f}s", flush=True)
     return syn
 
@@ -425,6 +434,8 @@ def _finalize_outputs(
     *,
     docs_dir: Path,
     data_dir: Path,
+    report_prefix: str = "RAPPORT_MARCHE2",
+    synthese_name: str = "synthese_marche2.json",
 ) -> dict[str, Any]:
     m0 = out["lecteur1"]["modules"]["M0"]
     if (
@@ -441,10 +452,10 @@ def _finalize_outputs(
 
     docs_dir.mkdir(parents=True, exist_ok=True)
     files_md = {
-        "RAPPORT_MARCHE2_CONVERGENCE.md": out["convergence"]["markdown"],
-        "RAPPORT_MARCHE2_LECTEUR1.md": out["lecteur1"]["markdown"],
-        "RAPPORT_MARCHE2_LECTEUR2.md": out["lecteur2"]["markdown"],
-        "RAPPORT_MARCHE2_LECTEUR3.md": out["lecteur3"]["markdown"],
+        f"{report_prefix}_CONVERGENCE.md": out["convergence"]["markdown"],
+        f"{report_prefix}_LECTEUR1.md": out["lecteur1"]["markdown"],
+        f"{report_prefix}_LECTEUR2.md": out["lecteur2"]["markdown"],
+        f"{report_prefix}_LECTEUR3.md": out["lecteur3"]["markdown"],
     }
     for fname, content in files_md.items():
         valider_hygiene_markdown(content, exiger_colonnes_tailles=True, contexte=fname)
@@ -488,7 +499,7 @@ def _finalize_outputs(
         },
     }
     verifier_sans_nan(synthese_globale)
-    (data_dir / "synthese_marche2.json").write_text(
+    (data_dir / synthese_name).write_text(
         json.dumps(synthese_globale, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
         newline="\n",
@@ -502,6 +513,8 @@ def _run_convergence_from_cache(
     docs_dir: Path,
     data_dir: Path,
     titre_lot: str,
+    report_prefix: str = "RAPPORT_MARCHE2",
+    synthese_name: str = "synthese_marche2.json",
 ) -> dict[str, Any]:
     meta_bundle: dict[str, Any] = json.loads((work_dir / "meta.json").read_text(encoding="utf-8"))
     r1: dict[str, Any] = json.loads((work_dir / "lecteur1.json").read_text(encoding="utf-8"))
@@ -516,12 +529,19 @@ def _run_convergence_from_cache(
     )
     out = {"lecteur1": r1, "lecteur2": r2, "lecteur3": r3, "convergence": page}
     verifier_sans_nan(out)
-    return _finalize_outputs(out, meta_bundle, docs_dir=docs_dir, data_dir=data_dir)
+    return _finalize_outputs(
+        out,
+        meta_bundle,
+        docs_dir=docs_dir,
+        data_dir=data_dir,
+        report_prefix=report_prefix,
+        synthese_name=synthese_name,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Assemble les artefacts Marche 2 et génère les 4 rapports Markdown."
+        description="Assemble les artefacts Marche 2 / Marche 3 et génère les 4 rapports Markdown."
     )
     parser.add_argument("--artifacts-dir", type=Path, required=True)
     parser.add_argument("--docs-dir", type=Path, default=ROOT / "docs")
@@ -541,6 +561,16 @@ def main(argv: list[str] | None = None) -> int:
         default="Marche 2 — Mode Normal (197/579) & Sonde 1-2 vs 2-3",
     )
     parser.add_argument(
+        "--report-prefix",
+        default="RAPPORT_MARCHE2",
+        help="Préfixe des 4 rapports Markdown (ex. RAPPORT_MARCHE3_F1).",
+    )
+    parser.add_argument(
+        "--synthese-name",
+        default="synthese_marche2.json",
+        help="Nom du fichier JSON de synthèse dans --data-dir.",
+    )
+    parser.add_argument(
         "--parallel",
         action="store_true",
         help="Exécute les 3 Lecteurs cloisonnés en parallèle via os.fork (POSIX).",
@@ -552,6 +582,8 @@ def main(argv: list[str] | None = None) -> int:
             docs_dir=args.docs_dir,
             data_dir=args.data_dir,
             titre_lot=str(args.titre),
+            report_prefix=str(args.report_prefix),
+            synthese_name=str(args.synthese_name),
         )
     else:
         syn = assemble_and_read(
@@ -562,12 +594,14 @@ def main(argv: list[str] | None = None) -> int:
             parallel=bool(args.parallel),
             step=str(args.step),
             work_dir=args.work_dir,
+            report_prefix=str(args.report_prefix),
+            synthese_name=str(args.synthese_name),
         )
     if args.step in ("lecteur1", "lecteur2", "lecteur3"):
         print(f"Étape {args.step} terminée en {syn['total_s']} s -> {args.work_dir / (args.step + '.json')}")
     else:
         print(
-            f"Rapports Marche 2 générés : {syn['nb_tirs']} tir(s), {syn['parties_totales']} partie(s), "
+            f"Rapports générés ({args.report_prefix}) : {syn['nb_tirs']} tir(s), {syn['parties_totales']} partie(s), "
             f"P1={syn['nb_trios_p1']}, P2={syn['nb_rejeux_p2']}, P3={syn['nb_paires_p3']}, "
             f"convergence={syn['convergence_nb_lignes']} lignes, dnr={syn['decisions_non_retrouvees_total']}"
         )

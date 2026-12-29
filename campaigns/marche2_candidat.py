@@ -53,6 +53,11 @@ from engine.core import (
 from engine.fin_alternative import derived_seed
 from engine.rng import GameScenario
 from engine.state import (
+    DEFAULT_CHIFFRES_GRAVES,
+    HORLOGE_H0,
+    HORLOGE_H1_ALTERNEE,
+    HORLOGE_H2_EQUILIBREE_222,
+    HORLOGES_PISTE_TACTIQUES,
     RULESET_PROFILE_CANDIDAT,
     GameConfig,
     GameState,
@@ -70,6 +75,177 @@ BOT_ALIASES: dict[str, str] = {"B0_ALEATOIRE": "B0_UNIFORME"}
 P2_ETAPES_CIBLES: tuple[str, ...] = ("2_POSE", "3_OUVERTURE_ASSAUT", "4_CLOTURE")
 _SIZES: tuple[int, ...] = (3, 4, 5, 6)
 _CIRCLES_BY_ID: dict[int, CircleSpec] = {c.circle_id: c for c in ALL_197_CIRCLES}
+
+REGLAGES_MARCHE3: dict[str, dict[str, Any]] = {
+    "C0_TEMOIN_M2": {
+        "chiffres_graves": (1, 1, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 1,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (2, 3),
+    },
+    "C1_POS_22": {
+        "chiffres_graves": (1, 1, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (3, 4),
+    },
+    "C2_POS_23": {
+        "chiffres_graves": (1, 1, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 3,
+        "parcelle_init_piege_reptiles": 4,
+        "parcelles_init_insectes": (3, 4),
+    },
+    "C3_POS_22_INS1": {
+        "chiffres_graves": (1, 1, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (3,),
+    },
+    "C4_FORET_11233_D22": {
+        "chiffres_graves": (1, 1, 2, 3, 3),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (3, 4),
+    },
+    "C5_FORET_12224_D12": {
+        "chiffres_graves": (1, 2, 2, 2, 4),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 1,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (2, 3),
+    },
+    "C6_FORET_12233_D23": {
+        "chiffres_graves": (1, 2, 2, 3, 3),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 3,
+        "parcelle_init_piege_reptiles": 4,
+        "parcelles_init_insectes": (3, 4),
+    },
+    "C7_FORET_12234_D22": {
+        "chiffres_graves": (1, 2, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H0,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (3, 4),
+    },
+    "C8_HORLOGE_H1_D22": {
+        "chiffres_graves": (1, 1, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H1_ALTERNEE,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (3, 4),
+    },
+    "C9_CROISE_12234_H2_D22": {
+        "chiffres_graves": (1, 2, 2, 3, 4),
+        "piste_tactiques": HORLOGE_H2_EQUILIBREE_222,
+        "parcelle_init_bulldozer": 2,
+        "parcelle_init_abatteuse": 2,
+        "parcelle_init_piege_reptiles": 3,
+        "parcelles_init_insectes": (3, 4),
+    },
+}
+
+REGLAGE_ALIASES: dict[str, str] = {
+    k.split("_", 1)[0]: k for k in REGLAGES_MARCHE3
+}
+
+
+def resolve_reglage_marche3(name: str | None) -> tuple[str | None, dict[str, Any]]:
+    """Résout un identifiant de réglage Marche 3 (`C0..C9` ou nom complet) en overrides `GameConfig`."""
+    if name is None or not str(name).strip():
+        return (None, {})
+    raw = str(name).strip().upper()
+    canon = REGLAGE_ALIASES.get(raw, raw)
+    if canon not in REGLAGES_MARCHE3:
+        raise ValueError(
+            f"Réglage Marche 3 inconnu : {name!r} (attendu dans {sorted(REGLAGES_MARCHE3)})"
+        )
+    return (canon, dict(REGLAGES_MARCHE3[canon]))
+
+
+def sonde_difficile_marche3_overrides(base_overrides: dict[str, Any]) -> dict[str, Any]:
+    """Construit le cran de mise en place Mode Difficile associé à un finaliste Marche 3."""
+    out = dict(base_overrides)
+    sb = int(out.get("parcelle_init_bulldozer", 1))
+    sa = int(out.get("parcelle_init_abatteuse", 2))
+    base_ins = tuple(out.get("parcelles_init_insectes", (2, 3)))
+    if (sb, sa) == (1, 2):
+        out["parcelle_init_bulldozer"] = 2
+        out["parcelle_init_abatteuse"] = 3
+        out["parcelle_init_piege_reptiles"] = 4
+        out["parcelles_init_insectes"] = (3, 4)
+    elif (sb, sa) == (2, 2):
+        out["parcelle_init_bulldozer"] = 2
+        out["parcelle_init_abatteuse"] = 3
+        out["parcelle_init_piege_reptiles"] = 4
+        out["parcelles_init_insectes"] = (4,) if len(base_ins) == 1 else (3, 4)
+    elif (sb, sa) == (2, 3):
+        out["parcelle_init_bulldozer"] = 3
+        out["parcelle_init_abatteuse"] = 3
+        out["parcelle_init_piege_reptiles"] = 4
+        out["parcelles_init_insectes"] = (4,)
+    else:
+        out["parcelle_init_bulldozer"] = min(3, sb + 1)
+        out["parcelle_init_abatteuse"] = min(3, sa + 1)
+        out["parcelle_init_piege_reptiles"] = 4
+        out["parcelles_init_insectes"] = (4,)
+    return out
+
+
+def parse_extra_config_json(
+    *,
+    reglage: str | None = None,
+    sans_arret_presage: bool = False,
+    presage_seuils_json: str | None = None,
+    config_json: str | None = None,
+    is_v2_difficile: bool = False,
+) -> tuple[str | None, dict[str, Any]]:
+    """Assemble proprement les options `GameConfig` optionnelles d'un tir Marche 3."""
+    canon_reg, overrides = resolve_reglage_marche3(reglage)
+    if config_json and config_json.strip():
+        extra = json.loads(config_json)
+        if not isinstance(extra, dict):
+            raise ValueError("--config-json doit être un objet JSON.")
+        for k, v in extra.items():
+            if k == "chiffres_graves":
+                overrides[k] = tuple(int(x) for x in v)
+            elif k == "parcelles_init_insectes":
+                overrides[k] = None if v is None else tuple(int(x) for x in v)
+            elif k == "piste_tactiques":
+                if isinstance(v, str) and v.strip().upper() in HORLOGES_PISTE_TACTIQUES:
+                    overrides[k] = HORLOGES_PISTE_TACTIQUES[v.strip().upper()]
+                else:
+                    overrides[k] = tuple((str(a), str(b)) for a, b in v)
+            else:
+                overrides[k] = v
+    if is_v2_difficile and (canon_reg is not None or bool(overrides)):
+        if "chiffres_graves" not in overrides:
+            overrides["chiffres_graves"] = DEFAULT_CHIFFRES_GRAVES
+        overrides = sonde_difficile_marche3_overrides(overrides)
+    if sans_arret_presage:
+        overrides["sans_arret_presage"] = True
+    if presage_seuils_json and presage_seuils_json.strip():
+        raw_ps = json.loads(presage_seuils_json)
+        if not isinstance(raw_ps, dict):
+            raise ValueError("--presage-seuils-json doit être un objet JSON {id: [s3,s4,s5,s6]}.")
+        overrides["presage_seuils_override"] = {
+            str(k): tuple(int(x) for x in vals) for k, vals in raw_ps.items()
+        }
+    return (canon_reg, overrides)
 
 
 def resolve_marche2_bot(name: str) -> str:
@@ -194,6 +370,7 @@ def _play_journal_with_dnr(
     hidden_neutralized_tiles: frozenset[str] = frozenset(),
     neutralize_nid_ponte: bool = True,
     continue_after_triomphe: bool = True,
+    config_overrides: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], int]:
     if is_holdout_seed_m4(scenario_seed):
         raise ValueError(f"Graine scellée M4 interdite : {scenario_seed}")
@@ -205,6 +382,9 @@ def _play_journal_with_dnr(
         convention_entraide=convention_entraide,
         seat_configs=seat_configs,
     )
+    extra = dict(config_overrides or {})
+    if extra.get("sans_arret_presage"):
+        continue_after_triomphe = False
     cfg = GameConfig(
         peuples=peuples,
         difficulty=difficulty,
@@ -214,6 +394,7 @@ def _play_journal_with_dnr(
         continue_after_triomphe=continue_after_triomphe,
         ruleset_profile=RULESET_PROFILE_CANDIDAT,
         central_card_override=centrale_id,
+        **extra,
     )
     st = GameState(cfg, record_journal=True)
     assert st.fact_journal is not None
@@ -275,6 +456,7 @@ def _worker_standard_game(task: tuple[Any, ...]) -> dict[str, Any]:
         weight,
         sc_seed,
         bot_seed,
+        cfg_ov,
     ) = task
     j, dnr = _play_journal_with_dnr(
         peuples,
@@ -284,6 +466,7 @@ def _worker_standard_game(task: tuple[Any, ...]) -> dict[str, Any]:
         scenario_seed=sc_seed,
         bot_seed=bot_seed,
         convention_entraide=conv_override,
+        config_overrides=cfg_ov,
     )
     return {
         "volet": volet,
@@ -298,7 +481,7 @@ def _worker_standard_game(task: tuple[Any, ...]) -> dict[str, Any]:
 
 
 def _worker_p1_active(task: tuple[Any, ...]) -> dict[str, Any]:
-    profil_label, bot_kind, circle_id, peuples, sc_seed, bot_seed = task
+    profil_label, bot_kind, circle_id, peuples, sc_seed, bot_seed, cfg_ov = task
     j, dnr = _play_journal_with_dnr(
         peuples,
         "NORMAL",
@@ -306,6 +489,7 @@ def _worker_p1_active(task: tuple[Any, ...]) -> dict[str, Any]:
         centrale_id="AUTO",
         scenario_seed=sc_seed,
         bot_seed=bot_seed,
+        config_overrides=cfg_ov,
     )
     return {
         "profil": profil_label,
@@ -317,7 +501,7 @@ def _worker_p1_active(task: tuple[Any, ...]) -> dict[str, Any]:
 
 
 def _worker_p1_pair_muted(task: tuple[Any, ...]) -> dict[str, Any]:
-    profil_label, bot_kind, tile_id, circle_id, peuples, sc_seed, bot_seed = task
+    profil_label, bot_kind, tile_id, circle_id, peuples, sc_seed, bot_seed, cfg_ov = task
     nid_mode = NID_MODE_TEXTE_ENTIER
     neut_ponte = True
     j_mc, dnr_mc = _play_journal_with_dnr(
@@ -329,6 +513,7 @@ def _worker_p1_pair_muted(task: tuple[Any, ...]) -> dict[str, Any]:
         bot_seed=bot_seed,
         neutralized_tiles=frozenset({tile_id}),
         neutralize_nid_ponte=neut_ponte,
+        config_overrides=cfg_ov,
     )
     j_mi, dnr_mi = _play_journal_with_dnr(
         peuples,
@@ -339,6 +524,7 @@ def _worker_p1_pair_muted(task: tuple[Any, ...]) -> dict[str, Any]:
         bot_seed=bot_seed,
         hidden_neutralized_tiles=frozenset({tile_id}),
         neutralize_nid_ponte=neut_ponte,
+        config_overrides=cfg_ov,
     )
     return {
         "profil": profil_label,
@@ -364,13 +550,17 @@ def _worker_p2_decision(task: tuple[Any, ...]) -> dict[str, Any]:
         slot_ordinal,
         future_seeds,
         max_opts,
+        cfg_ov,
     ) = task
+    extra = dict(cfg_ov or {})
+    cont_tri = not bool(extra.get("sans_arret_presage"))
     cfg = GameConfig(
         peuples=peuples,
         difficulty="NORMAL",
-        continue_after_triomphe=True,
+        continue_after_triomphe=cont_tri,
         ruleset_profile=RULESET_PROFILE_CANDIDAT,
         central_card_override="AUTO",
+        **extra,
     )
     st = GameState(cfg, record_journal=True)
     assert st.fact_journal is not None
@@ -486,6 +676,7 @@ def _worker_p3_mixte(task: tuple[Any, ...]) -> dict[str, Any]:
         peuples,
         sc_seed,
         bot_seed,
+        cfg_ov,
     ) = task
     j, dnr = _play_journal_with_dnr(
         peuples,
@@ -495,6 +686,7 @@ def _worker_p3_mixte(task: tuple[Any, ...]) -> dict[str, Any]:
         scenario_seed=sc_seed,
         bot_seed=bot_seed,
         seat_configs=seat_configs,
+        config_overrides=cfg_ov,
     )
     return {
         "contraste": contraste_name,
@@ -547,16 +739,47 @@ def executer_marche2(
     workers: int = 2,
     graine: int = 20261229,
     question: str = "",
+    reglage: str | None = None,
+    sans_arret_presage: bool = False,
+    presage_seuils_json: str | None = None,
+    config_json: str | None = None,
+    profils_graines: str | None = None,
 ) -> dict[str, Any]:
-    """Exécute un volet de la Marche 2 en exportant les `FactJournal` en streaming gzip."""
+    """Exécute un volet de la Marche 2 / Marche 3 en exportant les `FactJournal` en streaming gzip."""
     if volet not in VOLETS_MARCHE2:
         raise ValueError(f"Volet inconnu : {volet!r} (attendu dans {VOLETS_MARCHE2!r})")
     t0 = time.monotonic()
-    resolved_profils: list[tuple[str, str]] = [
-        (p.strip(), resolve_marche2_bot(p)) for p in profils if p.strip()
-    ]
+    seeds_per_prof: dict[str, int] = {}
+    if profils_graines and profils_graines.strip():
+        resolved_profils: list[tuple[str, str]] = []
+        for item in profils_graines.split(","):
+            tok = item.strip()
+            if not tok:
+                continue
+            p_raw, sep, g_raw = tok.partition(":")
+            p_lbl = p_raw.strip()
+            b_k = resolve_marche2_bot(p_lbl)
+            n_g = max(1, int(g_raw.strip())) if sep and g_raw.strip() else max(1, int(graines))
+            resolved_profils.append((p_lbl, b_k))
+            seeds_per_prof[p_lbl] = n_g
+    else:
+        resolved_profils = [
+            (p.strip(), resolve_marche2_bot(p)) for p in profils if p.strip()
+        ]
+        for p_lbl, _ in resolved_profils:
+            seeds_per_prof[p_lbl] = max(1, int(graines))
     if not resolved_profils:
         raise ValueError("Aucun profil fourni.")
+
+    is_v2 = volet == "v2-difficile"
+    canon_reg, eff_cfg_ov = parse_extra_config_json(
+        reglage=reglage,
+        sans_arret_presage=bool(sans_arret_presage),
+        presage_seuils_json=presage_seuils_json,
+        config_json=config_json,
+        is_v2_difficile=is_v2,
+    )
+
     circle_filter = _select_circle_ids(limite_cercles)
     nat_all = enumerate_394_natural_starts()
     nat_normal = [ns for ns in nat_all if ns.difficulty == "NORMAL"]
@@ -574,11 +797,11 @@ def executer_marche2(
 
     with _open_jsonl_gz_writer(journals_gz) as writer:
         if volet in ("v1a-socle", "v2-difficile"):
-            is_v2 = volet == "v2-difficile"
             eff_plans = ("naturel",) if is_v2 else tuple(p.strip() for p in plans if p.strip())
             tasks: list[tuple[Any, ...]] = []
             for label, bot_kind in resolved_profils:
-                for rep_idx in range(max(1, int(graines))):
+                n_rep_prof = seeds_per_prof.get(label, max(1, int(graines)))
+                for rep_idx in range(n_rep_prof):
                     if "naturel" in eff_plans:
                         src_nat = nat_difficile if is_v2 else nat_normal
                         for ns in src_nat:
@@ -597,6 +820,7 @@ def executer_marche2(
                                     1.0,
                                     sc_s,
                                     bt_s,
+                                    eff_cfg_ov,
                                 )
                             )
                     if "force" in eff_plans and not is_v2:
@@ -617,6 +841,7 @@ def executer_marche2(
                                     fs.weight,
                                     sc_s,
                                     bt_s,
+                                    eff_cfg_ov,
                                 )
                             )
             rows = _run_pool(_worker_standard_game, tasks, workers)
@@ -667,7 +892,7 @@ def executer_marche2(
             for label, bot_kind in resolved_profils:
                 for ns in nat_normal:
                     sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
-                    act_tasks.append((label, bot_kind, ns.circle_id, ns.peuples, sc_s, bt_s))
+                    act_tasks.append((label, bot_kind, ns.circle_id, ns.peuples, sc_s, bt_s, eff_cfg_ov))
             act_rows = _run_pool(_worker_p1_active, act_tasks, workers)
             act_map: dict[tuple[str, int], dict[str, Any]] = {}
             for row in act_rows:
@@ -693,7 +918,7 @@ def executer_marche2(
                         if tid not in c.active_tiles:
                             continue
                         sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
-                        pair_tasks.append((label, bot_kind, tid, ns.circle_id, ns.peuples, sc_s, bt_s))
+                        pair_tasks.append((label, bot_kind, tid, ns.circle_id, ns.peuples, sc_s, bt_s, eff_cfg_ov))
             pair_rows = _run_pool(_worker_p1_pair_muted, pair_tasks, workers)
             by_prof_tile: dict[tuple[str, str], list[tuple[int, int, int]]] = {}
             for row in pair_rows:
@@ -766,6 +991,7 @@ def executer_marche2(
                             slot_ord,
                             fseeds,
                             max(2, int(max_options_p2)),
+                            eff_cfg_ov,
                         )
                     )
             rows = _run_pool(_worker_p2_decision, p2_tasks, workers)
@@ -824,17 +1050,17 @@ def executer_marche2(
             for ns in nat_normal:
                 sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
                 ref_tasks.append(
-                    ("p3_ref", "naturel", "B1_DEBUTANT", "B1_DEBUTANT", None, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s)
+                    ("p3_ref", "naturel", "B1_DEBUTANT", "B1_DEBUTANT", None, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s, eff_cfg_ov)
                 )
             for label, bot_kind in resolved_profils:
                 for ns in nat_normal:
                     sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
                     ref_tasks.append(
-                        ("p3_ref", "naturel", label, bot_kind, True, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s)
+                        ("p3_ref", "naturel", label, bot_kind, True, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s, eff_cfg_ov)
                     )
                     if bot_kind == "B6_ROLLOUT":
                         ref_tasks.append(
-                            ("p3_ref", "naturel", "B6_SANS_CONVENTION", bot_kind, False, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s)
+                            ("p3_ref", "naturel", "B6_SANS_CONVENTION", bot_kind, False, ns.circle_id, ns.peuples, "NORMAL", "AUTO", 1.0, sc_s, bt_s, eff_cfg_ov)
                         )
             ref_rows = _run_pool(_worker_standard_game, ref_tasks, workers)
             ref_map: dict[tuple[str, int], float] = {}
@@ -867,8 +1093,8 @@ def executer_marche2(
                             (bot_kind, True) if i == seat_s else ("B1_DEBUTANT", None)
                             for i in range(n)
                         )
-                        mix_tasks.append((f"ablation_1b1:{label}:s{seat_s}", label, cfgs_1b1, ns.circle_id, ns.peuples, sc_s, bt_s))
-                        mix_tasks.append((f"heros_1expert:{label}:s{seat_s}", label, cfgs_1exp, ns.circle_id, ns.peuples, sc_s, bt_s))
+                        mix_tasks.append((f"ablation_1b1:{label}:s{seat_s}", label, cfgs_1b1, ns.circle_id, ns.peuples, sc_s, bt_s, eff_cfg_ov))
+                        mix_tasks.append((f"heros_1expert:{label}:s{seat_s}", label, cfgs_1exp, ns.circle_id, ns.peuples, sc_s, bt_s, eff_cfg_ov))
             mix_rows = _run_pool(_worker_p3_mixte, mix_tasks, workers)
             deltas_acc: dict[str, list[float]] = {}
             for row in mix_rows:
@@ -912,6 +1138,14 @@ def executer_marche2(
             }
 
     duree_s = round(time.monotonic() - t0, 2)
+    json_cfg_ov = {
+        k: (
+            {str(pk): list(pv) for pk, pv in v.items()}
+            if isinstance(v, dict)
+            else ([list(x) if isinstance(x, tuple) else x for x in v] if isinstance(v, tuple) else v)
+        )
+        for k, v in sorted(eff_cfg_ov.items())
+    }
     return {
         "schema": SCHEMA_MARCHE2,
         "instrument": "marche2-candidat",
@@ -920,6 +1154,7 @@ def executer_marche2(
         "duree_s": duree_s,
         "parametres": {
             "profils": [p for p, _ in resolved_profils],
+            "profils_graines": seeds_per_prof,
             "plans": list(plans),
             "tuiles": tuiles,
             "graines": int(graines),
@@ -928,6 +1163,9 @@ def executer_marche2(
             "max_options_p2": int(max_options_p2),
             "limite_cercles": limite_cercles,
             "graine": int(graine),
+            "reglage": canon_reg,
+            "sans_arret_presage": bool(eff_cfg_ov.get("sans_arret_presage", False)),
+            "config_overrides": json_cfg_ov,
             "journals_gz": str(journals_gz) if journals_gz is not None else None,
         },
         "synthese": synthese,
@@ -948,8 +1186,11 @@ def executer_marche2(
 def formater_constat_marche2(res: dict[str, Any]) -> str:
     """Constat texte compact pour `scripts/tir.py lire` et le résumé GitHub Actions."""
     tr = res["tracabilite"]
+    prm = res.get("parametres") or {}
+    reg_tag = f", reglage={prm['reglage']}" if prm.get("reglage") else ""
+    sap_tag = ", 7T_pleins" if prm.get("sans_arret_presage") else ""
     lines = [
-        f"Marche 2 [{res['volet']}] : {tr['parties']} partie(s) en {res['duree_s']} s | dnr={res['decisions_non_retrouvees_total']} | holdout_violations={res['holdout_violations']}",
+        f"Marche 2/3 [{res['volet']}{reg_tag}{sap_tag}] : {tr['parties']} partie(s) en {res['duree_s']} s | dnr={res['decisions_non_retrouvees_total']} | holdout_violations={res['holdout_violations']}",
     ]
     syn = res.get("synthese") or {}
     if "cellules" in syn:
@@ -974,6 +1215,8 @@ def formater_constat_marche2(res: dict[str, Any]) -> str:
 
 __all__ = (
     "BOT_ALIASES",
+    "REGLAGES_MARCHE3",
+    "REGLAGE_ALIASES",
     "SCHEMA_MARCHE2",
     "VOLETS_MARCHE2",
     "count_agent_dnr",
@@ -981,5 +1224,8 @@ __all__ = (
     "executer_marche2",
     "formater_constat_marche2",
     "is_holdout_seed_m4",
+    "parse_extra_config_json",
     "resolve_marche2_bot",
+    "resolve_reglage_marche3",
+    "sonde_difficile_marche3_overrides",
 )

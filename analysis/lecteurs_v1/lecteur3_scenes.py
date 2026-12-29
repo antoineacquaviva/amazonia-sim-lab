@@ -102,10 +102,11 @@ def enumerer_cercles_2_3() -> dict[str, Any]:
     }
 
 
-def faits_lr_o1(n: int, tour: int, score: int) -> dict[str, bool]:
+def faits_lr_o1(
+    n: int, tour: int, score: int, *, palets_par_secteur: int = 11
+) -> dict[str, bool]:
     """§2.4 : bornes entières exactes LR-O1 (aucun arrondi flottant)."""
-    m = 11 * n
-    # score / (11n) < 0.15 <=> 20*score < 33*n ; score / (11n) > 0.95 <=> 20*score > 209*n
+    m = palets_par_secteur * n
     return {
         "avant_t5": tour <= 4,
         "sous_15": 20 * score < 3 * m,
@@ -124,9 +125,10 @@ def decomposer_decompte_2_4(
     *,
     repousse_base_b0: int = 0,
     tour_fiable: bool = True,
+    palets_par_secteur: int = 11,
 ) -> dict[str, Any]:
     """§2.4 : `M - Y = (M - A - S) + (S - C)` et isolement des comptes discordants (§2.16)."""
-    m = 11 * n
+    m = palets_par_secteur * n
     y_calcule = arbres + conversions_c
     conv_attendu = min(symboles_b, souches)
     compte_juste = (
@@ -379,7 +381,7 @@ def _ratio_of(tj: TypedJournal) -> float | None:
         return None
     if tj.validation.ratio_exact is not None:
         return tj.validation.ratio_exact
-    m = 11 * tj.n_players
+    m = tj.palets_par_secteur * tj.n_players
     y = tj.result.get("score_final")
     return (y / m) if (isinstance(y, int) and m > 0) else None
 
@@ -578,6 +580,7 @@ def lire(
                     c_eff,
                     y_fin,
                     tour_fiable=tj.validation.tour_fiable,
+                    palets_par_secteur=tj.palets_par_secteur,
                 )
                 decompositions.append({"ref": tj.ref_dict, **dec})
         sec = suivre_secrets_2_13(tj)

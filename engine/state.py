@@ -146,6 +146,32 @@ DEFAULT_PISTE_TACTIQUES: tuple[tuple[str, str], ...] = tuple(
     (PISTE_TACTIQUES_HORLOGE[c][0].name, PISTE_TACTIQUES_HORLOGE[c][1].name)
     for c in range(1, TRACK_LEN + 1)
 )
+HORLOGE_H0: tuple[tuple[str, str], ...] = DEFAULT_PISTE_TACTIQUES
+HORLOGE_H1_ALTERNEE: tuple[tuple[str, str], ...] = (
+    (TAC_DEVANT, TAC_SUR_PLACE),
+    (TAC_AU_LOIN, TAC_SUR_PLACE),
+    (TAC_SUR_PLACE, TAC_DEVANT),
+    (TAC_DEVANT, TAC_SUR_PLACE),
+    (TAC_AU_LOIN, TAC_SUR_PLACE),
+    (TAC_SUR_PLACE, TAC_DEVANT),
+)
+HORLOGE_H2_EQUILIBREE_222: tuple[tuple[str, str], ...] = (
+    (TAC_SUR_PLACE, TAC_DEVANT),
+    (TAC_DEVANT, TAC_SUR_PLACE),
+    (TAC_AU_LOIN, TAC_DEVANT),
+    (TAC_SUR_PLACE, TAC_AU_LOIN),
+    (TAC_DEVANT, TAC_AU_LOIN),
+    (TAC_AU_LOIN, TAC_SUR_PLACE),
+)
+HORLOGES_PISTE_TACTIQUES: MappingProxyType[str, tuple[tuple[str, str], ...]] = (
+    MappingProxyType(
+        {
+            "H0": HORLOGE_H0,
+            "H1_ALTERNEE": HORLOGE_H1_ALTERNEE,
+            "H2_EQUILIBREE_222": HORLOGE_H2_EQUILIBREE_222,
+        }
+    )
+)
 DEFAULT_TACTIQUES_PARAMS: tuple[tuple[str, int, int], ...] = (
     (TAC_AU_LOIN, 2, -1),
     (TAC_DEVANT, 1, 0),
@@ -226,6 +252,13 @@ class GameConfig:
     # Paramètres des cartes centrales « Fin alternative » (v1_0_candidat)
     central_card_override: str | None = "AUTO"
     central_track_overrides: tuple[tuple[str, tuple[int, int, int, int]], ...] = ()
+    # Leviers matériels optionnels Marche 3 (défauts None/False = jeu actuel strictement inchangé)
+    parcelle_init_bulldozer: int | None = None
+    parcelle_init_abatteuse: int | None = None
+    parcelle_init_piege_reptiles: int | None = None
+    parcelles_init_insectes: tuple[int, ...] | None = None
+    sans_arret_presage: bool = False
+    presage_seuils_override: Any = None
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -348,18 +381,68 @@ class GameConfig:
                 "Dotation de départ hors bornes (Pièges 0..2, anneaux 0..3, Insectes 0..5)"
             )
         sb_def, sa_def = DIFFICULTY_POSITIONS[self.difficulty]
-        sb = (
-            sb_def
-            if self.start_bulldozer_override is None
-            else self.start_bulldozer_override
-        )
-        sa = (
-            sa_def
-            if self.start_abatteuse_override is None
-            else self.start_abatteuse_override
-        )
+        if self.parcelle_init_bulldozer is not None:
+            if (
+                not isinstance(self.parcelle_init_bulldozer, int)
+                or isinstance(self.parcelle_init_bulldozer, bool)
+                or not (1 <= self.parcelle_init_bulldozer <= 3)
+            ):
+                raise ValueError(
+                    f"parcelle_init_bulldozer invalide : {self.parcelle_init_bulldozer!r} (attendu 1..3)"
+                )
+            sb = self.parcelle_init_bulldozer
+        else:
+            sb = (
+                sb_def
+                if self.start_bulldozer_override is None
+                else self.start_bulldozer_override
+            )
+        if self.parcelle_init_abatteuse is not None:
+            if (
+                not isinstance(self.parcelle_init_abatteuse, int)
+                or isinstance(self.parcelle_init_abatteuse, bool)
+                or not (1 <= self.parcelle_init_abatteuse <= 3)
+            ):
+                raise ValueError(
+                    f"parcelle_init_abatteuse invalide : {self.parcelle_init_abatteuse!r} (attendu 1..3)"
+                )
+            sa = self.parcelle_init_abatteuse
+        else:
+            sa = (
+                sa_def
+                if self.start_abatteuse_override is None
+                else self.start_abatteuse_override
+            )
         if not (1 <= sb <= 5 and 1 <= sa <= 5):
             raise ValueError(f"Positions initiales hors 1..5 : ({sb}, {sa})")
+        if self.parcelle_init_piege_reptiles is not None and (
+            not isinstance(self.parcelle_init_piege_reptiles, int)
+            or isinstance(self.parcelle_init_piege_reptiles, bool)
+            or not (1 <= self.parcelle_init_piege_reptiles <= 5)
+        ):
+            raise ValueError(
+                f"parcelle_init_piege_reptiles invalide : {self.parcelle_init_piege_reptiles!r} (attendu 1..5)"
+            )
+        pii_norm: tuple[int, ...] | None = None
+        if self.parcelles_init_insectes is not None:
+            if isinstance(self.parcelles_init_insectes, (str, bytes)) or not isinstance(
+                self.parcelles_init_insectes, (tuple, list)
+            ):
+                raise ValueError(
+                    f"parcelles_init_insectes invalide : {self.parcelles_init_insectes!r}"
+                )
+            raw_pii: list[int] = []
+            for x in self.parcelles_init_insectes:
+                if not isinstance(x, int) or isinstance(x, bool) or not (1 <= x <= 5):
+                    raise ValueError(
+                        f"parcelles_init_insectes hors 1..5 : {self.parcelles_init_insectes!r}"
+                    )
+                raw_pii.append(int(x))
+            if len(raw_pii) > 5 or len(set(raw_pii)) != len(raw_pii):
+                raise ValueError(
+                    f"parcelles_init_insectes attend au plus 5 parcelles distinctes : {self.parcelles_init_insectes!r}"
+                )
+            pii_norm = tuple(raw_pii)
         piste_trees = PROFILS_PISTE[self.profil_piste]
         raw_grav = tuple(int(x) for x in self.chiffres_graves)
         if self.profil_piste != "1-1-2-3-4":
@@ -443,7 +526,7 @@ class GameConfig:
             cto_items = list(cto_raw.items())
         else:
             cto_items = list(cto_raw)
-        cto_norm_list: list[tuple[str, tuple[int, int, int, int]]] = []
+        cto_map: dict[str, tuple[int, int, int, int]] = {}
         for k, vals in cto_items:
             cid = str(k)
             if cid not in valid_central:
@@ -453,8 +536,49 @@ class GameConfig:
                 raise ValueError(
                     f"Piste centrale invalide pour {cid} : {vals!r} (attendu 4 entiers >= 1)"
                 )
-            cto_norm_list.append((cid, (vtup[0], vtup[1], vtup[2], vtup[3])))
-        cto_norm = tuple(sorted(cto_norm_list))
+            cto_map[cid] = (vtup[0], vtup[1], vtup[2], vtup[3])
+
+        pso_norm: tuple[tuple[str, tuple[int, int, int, int]], ...] | None = None
+        if self.presage_seuils_override is not None:
+            pso_raw = self.presage_seuils_override
+            if isinstance(pso_raw, dict):
+                pso_items = list(pso_raw.items())
+            elif isinstance(pso_raw, (list, tuple)):
+                pso_items = list(pso_raw)
+            else:
+                raise ValueError(
+                    f"presage_seuils_override invalide : {pso_raw!r}"
+                )
+            pso_list: list[tuple[str, tuple[int, int, int, int]]] = []
+            for k, vals in pso_items:
+                if isinstance(k, int) and not isinstance(k, bool):
+                    cid = f"#{k:02d}"
+                else:
+                    ks = str(k).strip()
+                    cid = f"#{int(ks):02d}" if ks.isdigit() else ks
+                if cid not in valid_central:
+                    raise ValueError(
+                        f"Présage inconnu dans presage_seuils_override : {k!r} (-> {cid!r})"
+                    )
+                if isinstance(vals, (str, bytes)) or not isinstance(vals, (list, tuple)):
+                    raise TypeError(
+                        f"Seuils invalides pour {cid} : {vals!r} (attendu 4 entiers >= 1)"
+                    )
+                if any(not isinstance(x, int) or isinstance(x, bool) for x in vals):
+                    raise ValueError(
+                        f"Seuils non entiers pour {cid} : {vals!r}"
+                    )
+                vtup = tuple(int(x) for x in vals)
+                if len(vtup) != 4 or any(x < 1 for x in vtup):
+                    raise ValueError(
+                        f"Grille Présage invalide pour {cid} : {vals!r} (attendu [3J, 4J, 5J, 6J] >= 1)"
+                    )
+                tup4 = (vtup[0], vtup[1], vtup[2], vtup[3])
+                pso_list.append((cid, tup4))
+                cto_map[cid] = tup4
+            pso_norm = tuple(sorted(pso_list))
+
+        cto_norm = tuple(sorted(cto_map.items()))
 
         object.__setattr__(self, "peuples", norm)
         object.__setattr__(self, "chiffres_graves", grav)
@@ -463,6 +587,9 @@ class GameConfig:
         object.__setattr__(self, "neutralize_nid_ponte", bool(self.neutralize_nid_ponte))
         object.__setattr__(self, "central_card_override", cc_norm)
         object.__setattr__(self, "central_track_overrides", cto_norm)
+        object.__setattr__(self, "parcelles_init_insectes", pii_norm)
+        object.__setattr__(self, "sans_arret_presage", bool(self.sans_arret_presage))
+        object.__setattr__(self, "presage_seuils_override", pso_norm)
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
@@ -1387,6 +1514,8 @@ class GameState:
         self.candidat_presage_atteint_tour7: bool = False
         self.candidat_arbres_avant_repousse: tuple[int, ...] | None = None
         self.candidat_souches_avant_repousse: tuple[int, ...] | None = None
+        self.candidat_elig_presages_counters: dict[str, int] = {}
+        self.candidat_assaut_presages_history: list[dict[str, dict[str, Any]]] = []
         if _empty:
             return
 
@@ -1460,23 +1589,34 @@ class GameState:
         # Dotations et fondations initiales (§1.6 — zéro Tour 0)
         sr = config.seat_of(PEUPLE_REPTILES)
         if sr is not None:
-            for k in range(config.dotation_pieges_poses):
-                p_trap = self.rayons[sr].parcel(min(5, config.start_abatteuse + 1 + k))
+            if config.parcelle_init_piege_reptiles is not None:
+                p_trap = self.rayons[sr].parcel(config.parcelle_init_piege_reptiles)
                 if not p_trap.piege:
                     p_trap.piege = True
                     self.reserve_pieges -= 1
+            else:
+                for k in range(config.dotation_pieges_poses):
+                    p_trap = self.rayons[sr].parcel(min(5, config.start_abatteuse + 1 + k))
+                    if not p_trap.piege:
+                        p_trap.piege = True
+                        self.reserve_pieges -= 1
         se = config.seat_of(PEUPLE_ENTITES)
         if se is not None:
             self.rayons[se].abatteuse.anneaux = config.dotation_anneaux_poses
             self.reserve_anneaux -= config.dotation_anneaux_poses
         si = config.seat_of(PEUPLE_INSECTES)
         if si is not None:
-            nb_ins_poses = (
-                2 if config.insectes_depart_2 else config.dotation_insectes_poses
-            )
-            for k in range(nb_ins_poses):
-                self.rayons[si].parcel(min(5, config.start_abatteuse + k)).insectes += 1
-                self.reserve_insectes -= 1
+            if config.parcelles_init_insectes is not None:
+                for p_rang_ins in config.parcelles_init_insectes:
+                    self.rayons[si].parcel(p_rang_ins).insectes += 1
+                    self.reserve_insectes -= 1
+            else:
+                nb_ins_poses = (
+                    2 if config.insectes_depart_2 else config.dotation_insectes_poses
+                )
+                for k in range(nb_ins_poses):
+                    self.rayons[si].parcel(min(5, config.start_abatteuse + k)).insectes += 1
+                    self.reserve_insectes -= 1
 
         self.seat_draws: list[SeatDrawState] = [SeatDrawState() for _ in range(n)]
         self.palets_retires: int = 0
@@ -2055,17 +2195,17 @@ class GameState:
                 couches_par_secteur=tuple(self.couches),
                 central_card_id=(
                     self.central_track.card_id
-                    if self.central_track is not None
+                    if (self.central_track is not None and not cfg.sans_arret_presage)
                     else None
                 ),
                 central_remaining=(
                     self.central_track.remaining
-                    if self.central_track is not None
+                    if (self.central_track is not None and not cfg.sans_arret_presage)
                     else None
                 ),
                 central_initial_steps=(
                     self.central_track.initial_steps
-                    if self.central_track is not None
+                    if (self.central_track is not None and not cfg.sans_arret_presage)
                     else None
                 ),
                 caiman_pos=self.caiman_pos,
@@ -2144,6 +2284,14 @@ class GameState:
         st.candidat_presage_atteint_tour7 = self.candidat_presage_atteint_tour7
         st.candidat_arbres_avant_repousse = self.candidat_arbres_avant_repousse
         st.candidat_souches_avant_repousse = self.candidat_souches_avant_repousse
+        st.candidat_elig_presages_counters = (
+            dict(self.candidat_elig_presages_counters) if not self._fast_sim else {}
+        )
+        st.candidat_assaut_presages_history = (
+            [dict(x) for x in self.candidat_assaut_presages_history]
+            if not self._fast_sim
+            else []
+        )
         if self._fast_sim:
             st.metrics = _INERT_METRICS
             st.metrics_at_triomphe = None
@@ -2232,6 +2380,8 @@ class GameState:
         st.candidat_presage_atteint_tour7 = self.candidat_presage_atteint_tour7
         st.candidat_arbres_avant_repousse = self.candidat_arbres_avant_repousse
         st.candidat_souches_avant_repousse = self.candidat_souches_avant_repousse
+        st.candidat_elig_presages_counters = _EMPTY_DICT_STR_INT
+        st.candidat_assaut_presages_history = []
         st.metrics = _INERT_METRICS
         st.metrics_at_triomphe = None
         st.clause_counters_at_triomphe = None

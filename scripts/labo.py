@@ -459,6 +459,11 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("v1a-socle", "p1-ablation", "p2-rejeux", "p3-cooperation", "v2-difficile"),
     )
     p_m2.add_argument("--profils", default="B3_ATTENTIF", help="Profils bots séparés par des virgules.")
+    p_m2.add_argument(
+        "--profils-graines",
+        default="",
+        help="Profils et nombres de graines par profil (ex. B1_DEBUTANT:2,B6_ROLLOUT_X4:1).",
+    )
     p_m2.add_argument("--plans", default="naturel,force", help="Plans pour v1a-socle (naturel,force).")
     p_m2.add_argument("--tuiles", default="toutes", help="Tuiles pour p1-ablation (toutes, 01-15, #01,#02).")
     p_m2.add_argument("--graines", type=int, default=1, help="Répétitions par départ.")
@@ -466,6 +471,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_m2.add_argument("--k-avenirs", type=int, default=6, help="Avenirs communs P2.")
     p_m2.add_argument("--max-options-p2", type=int, default=24, help="Plafond d'options légales pour P2.")
     p_m2.add_argument("--limite-cercles", type=int, default=0, help="Sous-ensemble stratifié pour essai local.")
+    p_m2.add_argument("--reglage", default="", help="Réglage Marche 3 optionnel (C0..C9 ou nom complet).")
+    p_m2.add_argument(
+        "--sans-arret-presage",
+        action="store_true",
+        help="Joue 7 tours pleins sans arrêt anticipé par Présage (trace fin d'Assaut t=1..7).",
+    )
+    p_m2.add_argument(
+        "--presage-seuils-json",
+        default="",
+        help="Grille optionnelle JSON {id: [s3,s4,s5,s6]} passée à presage_seuils_override.",
+    )
+    p_m2.add_argument(
+        "--config-json",
+        default="",
+        help="Objet JSON d'options supplémentaires passées à GameConfig.",
+    )
     p_m2.add_argument("--journals-gz", type=Path, default=None, help="Chemin du fichier .journals.jsonl.gz.")
     p_m2.add_argument("--question", default="", help="Question de conception, recopiée dans le constat.")
     p_m2.add_argument("--workers", type=int, default=2)
@@ -1162,14 +1183,20 @@ def _run_marche2_candidat(args: argparse.Namespace) -> int:
         tuiles=str(args.tuiles),
         graines=max(1, int(args.graines)),
         decisions_par_profil=max(1, int(args.decisions_par_profil)),
-        k_avenirs=max(1, int(args.k_avenirs)),
+        k_avenirs=max(1, int(k_avenirs := args.k_avenirs)),
         max_options_p2=max(2, int(args.max_options_p2)),
         limite_cercles=limite,
         journals_gz=journals_gz,
         workers=max(1, int(args.workers)),
         graine=int(args.graine),
         question=str(args.question),
+        reglage=str(args.reglage) if args.reglage else None,
+        sans_arret_presage=bool(args.sans_arret_presage),
+        presage_seuils_json=str(args.presage_seuils_json) if args.presage_seuils_json else None,
+        config_json=str(args.config_json) if args.config_json else None,
+        profils_graines=str(args.profils_graines) if args.profils_graines else None,
     )
+    del k_avenirs
     _emit_instrument(args, report, formater_constat_marche2(report))
     return 0
 

@@ -113,6 +113,12 @@ MOTS_DES_OPTIONS: dict[str, str] = {
     "central_track_overrides": "longueurs de pistes centrales surchargées par carte et taille de table 3J..6J",
     "hidden_neutralized_tiles": "tuile neutralisée à l'insu des bots (bras muette_a_l_insu sonde 3 bras)",
     "neutralize_nid_ponte": "couper la ponte de base d'un Nid neutralisé (true=texte_entier_coupe, false=ponte_seule_conservee)",
+    "parcelle_init_bulldozer": "parcelle initiale du Bulldozer (1..3, dissociée de l'Abatteuse)",
+    "parcelle_init_abatteuse": "parcelle initiale de l'Abatteuse (1..3, dissociée du Bulldozer)",
+    "parcelle_init_piege_reptiles": "parcelle initiale du Piège Reptiles (1 posé, 2 en réserve, total 3)",
+    "parcelles_init_insectes": "parcelles initiales des Insectes posés en forêt (reste en réserve sur 5)",
+    "sans_arret_presage": "mode 7 tours pleins sans arrêt anticipé par Présage aux Tours 1 à 6",
+    "presage_seuils_override": "grille de seuils [3J, 4J, 5J, 6J] des 9 Présages injectée par tir",
 }
 
 
@@ -831,7 +837,12 @@ def _de_sonde_3_bras(r: dict[str, Any]) -> Iterator[Mesure | None]:
 def _de_marche2_candidat(r: dict[str, Any]) -> Iterator[Mesure | None]:
     volet = str(r.get("volet") or "")
     syn = r.get("synthese") or {}
+    prm = r.get("parametres") or {}
     mots_base = ["marche2-candidat", "Marche 2", volet, "v1_0_candidat"]
+    if prm.get("reglage"):
+        mots_base.extend(["Marche 3", str(prm["reglage"])])
+    if prm.get("sans_arret_presage"):
+        mots_base.append("7T_pleins")
     dnr = r.get("decisions_non_retrouvees_total")
     for cle, c in sorted((syn.get("cellules") or {}).items()):
         val = c.get("score_pct_moy")

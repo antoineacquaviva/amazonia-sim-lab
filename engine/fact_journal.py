@@ -106,7 +106,10 @@ class FactJournal:
     def sync_state_meta(
         self, state: Any, *, scenario_seed: int | None = None
     ) -> None:
-        """Synchronise les métadonnées de Présage et la graine scénario depuis l'état moteur."""
+        """Synchronise les métadonnées de Présage, d'Arbres initiaux et la graine scénario depuis l'état moteur."""
+        cfg = getattr(state, "config", None)
+        if cfg is not None:
+            self.meta["arbres_init_par_secteur"] = int(cfg.palets_per_ray)
         ct = getattr(state, "central_track", None)
         if ct is not None:
             self.meta["presage_id"] = str(ct.card_id)
@@ -279,19 +282,21 @@ class FactJournal:
             for tid, ts in sorted(state.tiles.items(), key=lambda kv: int(kv[0][1:]))
         }
         ct = state.central_track
-        self.turns.append(
-            {
-                "type": "turn",
-                "tour": int(state.tour),
-                "arbres_par_secteur": arbres_par_secteur,
-                "souches_par_secteur": souches_par_secteur,
-                "couches_par_secteur": [int(c) for c in state.couches],
-                "surplus_debout_par_secteur": [int(x) for x in state.surplus_debout],
-                "presage_restant": None if ct is None else int(ct.remaining),
-                "tuiles_etat": tuiles_etat,
-                "secteurs_rases": [bool(r.est_rase) for r in state.rayons],
-            }
-        )
+        turn_entry: dict[str, Any] = {
+            "type": "turn",
+            "tour": int(state.tour),
+            "arbres_par_secteur": arbres_par_secteur,
+            "souches_par_secteur": souches_par_secteur,
+            "couches_par_secteur": [int(c) for c in state.couches],
+            "surplus_debout_par_secteur": [int(x) for x in state.surplus_debout],
+            "presage_restant": None if ct is None else int(ct.remaining),
+            "tuiles_etat": tuiles_etat,
+            "secteurs_rases": [bool(r.est_rase) for r in state.rayons],
+        }
+        hist = getattr(state, "candidat_assaut_presages_history", None)
+        if isinstance(hist, list) and 1 <= int(state.tour) <= len(hist):
+            turn_entry["presages_fin_assaut"] = hist[int(state.tour) - 1]
+        self.turns.append(turn_entry)
 
     def record_result(
         self,

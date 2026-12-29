@@ -33,8 +33,11 @@ from engine.catalog_candidat import (
     candidat_ralliement_sans_plafond,
 )
 from engine.fin_alternative import (
+    advance_eligible_presages_oubli,
+    advance_eligible_presages_parade,
     check_central_stop,
     derived_seed,
+    eligible_central_cards,
     init_central_track,
     record_central_oubli,
     record_central_parade,
@@ -332,7 +335,13 @@ _install_baseline_effects()
 
 
 def _init_central_track_if_available(state: GameState, scenario_seed: int) -> None:
+    if state.tour == 1 and not state._fast_sim and not state.candidat_elig_presages_counters:
+        state.candidat_elig_presages_counters = {
+            cid: 0 for cid in eligible_central_cards(state.config.active_tiles)
+        }
     if state.tour != 1 or state.central_track is not None:
+        return
+    if state._fast_sim and state.config.sans_arret_presage:
         return
     state.central_track = init_central_track(state.config, scenario_seed)
     if state.fact_journal is not None and not state._fast_sim:
@@ -356,8 +365,17 @@ def _central_record_parade(
     mtype: str,
     jeton_id: str = "",
 ) -> None:
+    if state.candidat_suppress_central_stop:
+        return
+    if not state._fast_sim and state.candidat_elig_presages_counters:
+        advance_eligible_presages_parade(
+            state.candidat_elig_presages_counters,
+            tactic_name=tactic_name,
+            parcel_rang=parcel_rang,
+            mtype=mtype,
+        )
     ct = state.central_track
-    if ct is None or state.candidat_suppress_central_stop:
+    if ct is None:
         return
     delta = record_central_parade(
         state, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
@@ -384,8 +402,16 @@ def _central_record_oubli(
     jeton_id: str = "",
     col: int = 0,
 ) -> None:
+    if state.candidat_suppress_central_stop:
+        return
+    if not state._fast_sim and state.candidat_elig_presages_counters:
+        advance_eligible_presages_oubli(
+            state.candidat_elig_presages_counters,
+            mtype=mtype,
+            was_alone_on_col=was_alone_on_col,
+        )
     ct = state.central_track
-    if ct is None or state.candidat_suppress_central_stop:
+    if ct is None:
         return
     delta = record_central_oubli(
         state, mtype=mtype, was_alone_on_col=was_alone_on_col
@@ -406,7 +432,11 @@ def _central_record_oubli(
 
 
 def _central_check_stop(state: GameState) -> tuple[bool, str, str]:
-    if state.candidat_suppress_central_stop or state.central_track is None:
+    if (
+        state.candidat_suppress_central_stop
+        or state.config.sans_arret_presage
+        or state.central_track is None
+    ):
         return (False, "", "")
     return check_central_stop(state)
 
@@ -2398,9 +2428,30 @@ def candidat_advance_until_decision(
             raise RuntimeError(f"Sous-étape 3 Assaut candidat inconnue : {cur.assaut_sub!r}")
 
         if st == "CAND_STEP4_CHECK_STOP":
+            if not state._fast_sim and not state.candidat_suppress_central_stop:
+                snap_pres = {
+                    cid: {
+                        "compteur": int(cnt),
+                        "jumelle_enracinee": bool(
+                            cid in state.tiles
+                            and state.tiles[cid].status == STATUS_EN_REPOUSSE
+                        ),
+                    }
+                    for cid, cnt in state.candidat_elig_presages_counters.items()
+                }
+                if len(state.candidat_assaut_presages_history) < state.tour:
+                    state.candidat_assaut_presages_history.append(snap_pres)
             stopped, outcome, _motif = _central_check_stop(state)
             if all(state.col_sombre):
-                state.candidat_presage_atteint_tour7 = bool(stopped)
+                raw_t7_hit = (
+                    False
+                    if (
+                        state.candidat_suppress_central_stop
+                        or state.central_track is None
+                    )
+                    else check_central_stop(state)[0]
+                )
+                state.candidat_presage_atteint_tour7 = bool(raw_t7_hit)
                 _j_turn(state)
                 cur.cand_stop_outcome = OUTCOME_DECOMPTE_FINAL
                 cur.stage = "CAND_STEP4_DERNIERE_ACCALMIE_INIT"

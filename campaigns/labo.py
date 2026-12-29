@@ -42,6 +42,7 @@ from engine.core import play_game
 from engine.regles import PARADE_COUCHE_MODES, PROFILS_PISTE
 from engine.rng import GameScenario
 from engine.state import (
+    HORLOGES_PISTE_TACTIQUES,
     OUTCOME_DECOMPTE_FINAL,
     OUTCOME_TRIOMPHE_DOUBLE,
     OUTCOME_TRIOMPHE_EVEIL,
@@ -111,6 +112,12 @@ CONFIG_KEYS: tuple[str, ...] = (
     "ruleset_profile",
     "central_card_override",
     "central_track_overrides",
+    "parcelle_init_bulldozer",
+    "parcelle_init_abatteuse",
+    "parcelle_init_piege_reptiles",
+    "parcelles_init_insectes",
+    "sans_arret_presage",
+    "presage_seuils_override",
 )
 
 # Les trois valeurs d'une fin anticipée demandées par l'auteur (décision 13)
@@ -265,6 +272,40 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
                 for item in value
             )
         )
+    if key == "presage_seuils_override":
+        if value is None:
+            return None
+        if isinstance(value, dict):
+            return tuple(
+                sorted(
+                    (
+                        f"#{int(str(k).strip()):02d}"
+                        if str(k).strip().isdigit()
+                        else str(k).strip(),
+                        tuple(int(x) for x in v),
+                    )
+                    for k, v in value.items()
+                )
+            )
+        if isinstance(value, (list, tuple)):
+            return tuple(
+                sorted(
+                    (
+                        f"#{int(str(item[0]).strip()):02d}"
+                        if str(item[0]).strip().isdigit()
+                        else str(item[0]).strip(),
+                        tuple(int(x) for x in item[1]),
+                    )
+                    for item in value
+                )
+            )
+        raise ValueError(f"presage_seuils_override invalide : {raw!r}")
+    if key == "parcelles_init_insectes":
+        if value is None:
+            return None
+        if not isinstance(value, (list, tuple)) or not all(_is_int(v) for v in value):
+            raise bad
+        return tuple(int(v) for v in value)
     if isinstance(default, bool):
         if value is not True and value is not False:
             raise ValueError(f"{key} attend true ou false, pas {raw!r}")
@@ -278,6 +319,8 @@ def _coerce(key: str, value: Any, raw: str) -> Any:
             raise bad
         return tuple(value)
     if key == "piste_tactiques":
+        if isinstance(value, str) and value.strip().upper() in HORLOGES_PISTE_TACTIQUES:
+            return HORLOGES_PISTE_TACTIQUES[value.strip().upper()]
         ok = isinstance(value, list) and all(
             isinstance(v, list) and len(v) == 2 and all(isinstance(x, str) for x in v) for v in value
         )
@@ -299,7 +342,7 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
     """Convertit des « clé=valeur » (valeur au format JSON) en options de GameConfig triées.
 
     Le texte brut n'est accepté que pour une difficulté, un identifiant de tuile ou les options
-    chaînes (`parade_couche`, `profil_piste`, `ruleset_profile`).
+    chaînes (`parade_couche`, `profil_piste`, `ruleset_profile`, `piste_tactiques`).
     """
     out: dict[str, Any] = {}
     for item in items:
@@ -320,6 +363,7 @@ def parse_overrides(items: Sequence[str]) -> ConfigItems:
                 "profil_piste",
                 "ruleset_profile",
                 "central_card_override",
+                "piste_tactiques",
             ):
                 raise ValueError(
                     f"Valeur illisible pour {key} : {raw!r} (format JSON attendu, par exemple true ou [1,1,2])"
