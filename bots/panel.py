@@ -15,6 +15,7 @@ from bots.agents import (
 )
 from bots.automates import AUTOMATE_KINDS, make_automate_agent
 from bots.famille3 import FAMILLE3_KINDS, PRIME_EQUILIBRE_PCT, make_famille3_agent
+from bots.routines_externes import ROUTINE_KINDS, make_routine
 from bots.search import SearchReferenceAgent
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
 from engine.assises import UNIVERSAL_RANK, normalize_peuple
@@ -59,6 +60,8 @@ AGENT_KINDS: tuple[str, ...] = (
     "STYLE_CLAIRIERE",
     # Bibliothèque des 6 routines réflexes Marche 3bis (A1..A6)
     *AUTOMATE_KINDS,
+    # Recettes des deux études externes de robustesse (R00..R41, E1_*)
+    *ROUTINE_KINDS,
     # 3e famille indépendante (déroulement moteur sans barème)
     *FAMILLE3_KINDS,
 )
@@ -447,6 +450,9 @@ def make_agent(
 
     if kind in AUTOMATE_KINDS:
         return make_automate_agent(kind, bot_seed=bot_seed)
+
+    if kind in ROUTINE_KINDS:
+        return make_routine(kind, bot_seed=bot_seed)
 
     raise ValueError(f"Profil d'agent inconnu : {kind!r}")
 

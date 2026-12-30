@@ -17,7 +17,8 @@ consultations externes ont trouvées, pour les rejouer sur le candidat scellé a
 Loyauté : chaque automate ne décide qu'à partir de sa `PlayerObservation` et des actions légales. Aucune
 lecture de `GameState`, de `GameScenario` ni des tirages des autres paravents, aucun déroulement, aucun
 appel à `valuation.py`. La mémoire se limite, par siège et par tour, à ce que le joueur a décidé plus tôt
-dans le même tour. Une variante à un geste changé s'écrit `R33+tenir=JAMAIS`.
+dans le même tour. Une variante à un geste changé s'écrit `R33+tenir=JAMAIS` ; celle-là est aussi inscrite
+sous le nom `R33_SANS_TENIR`, pour pouvoir être mesurée par les instruments de campagne.
 """
 
 from __future__ import annotations
@@ -918,6 +919,9 @@ ROUTINES.update(
         )
     }
 )
+
+# Sonde nommée : la routine principale privée du geste que les deux études désignent comme point d'appui.
+ROUTINES["R33_SANS_TENIR"] = ROUTINES["R33"].avec(code="R33_SANS_TENIR", nom="R33 sans jamais Tenir", tenir="JAMAIS")
 
 ROUTINE_KINDS: tuple[str, ...] = tuple(ROUTINES)
 # Les recettes que les deux études placent dans leur cadran d'alerte : simples, et au niveau d'une table attentive.

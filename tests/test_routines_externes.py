@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from analysis.lecteurs_v1.journal_io import validate_fact_journal
-from bots import MixedTeamAgent, make_agent
+from bots import AGENT_KINDS, MixedTeamAgent, make_agent
 from bots.famille3 import RolloutAgent
 from bots.routines_externes import (
     _GARDIEN_BONUS_DEFENSE,
@@ -78,9 +78,11 @@ def test_hygiene_ast_et_etancheite_routines_externes() -> None:
 
 def test_registre_des_routines() -> None:
     """Les seize routines reprises de la seconde étude, les six recettes de la première, et rien d'autre."""
-    etude2 = {k for k in ROUTINE_KINDS if k.startswith("R")}
+    etude2 = {k for k in ROUTINE_KINDS if re.fullmatch(r"R\d\d", k)}
     etude1 = {k for k in ROUTINE_KINDS if k.startswith("E1_")}
-    assert len(etude2) == 16 and len(etude1) == 6 and len(ROUTINE_KINDS) == 22
+    sondes = set(ROUTINE_KINDS) - etude2 - etude1
+    assert len(etude2) == 16 and len(etude1) == 6 and sondes == {"R33_SANS_TENIR"}
+    assert get_spec("R33_SANS_TENIR") == get_spec("R33").avec(code="R33_SANS_TENIR", nom="R33 sans jamais Tenir", tenir="JAMAIS")
     assert "R42" not in ROUTINES, "Le chantier tournant dépend de la numérotation des sièges : non repris"
     assert set(ROUTINES_ALERTE) <= set(ROUTINE_KINDS)
     assert all(ROUTINES[k].code == k and ROUTINES[k].nom for k in ROUTINE_KINDS)
@@ -97,6 +99,14 @@ def test_registre_des_routines() -> None:
         "PREMIER",
         "GARDEE",
     )
+
+
+def test_routines_inscrites_au_panel() -> None:
+    """Toute routine externe se construit par `make_agent`, comme un profil ordinaire du panel."""
+    assert set(ROUTINE_KINDS) <= set(AGENT_KINDS)
+    for code in ROUTINE_KINDS:
+        ag = make_agent(code, bot_seed=7)
+        assert isinstance(ag, RoutineAgent) and ag.spec == get_spec(code)
 
 
 def test_variante_a_un_geste() -> None:
