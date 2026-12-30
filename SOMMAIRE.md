@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4168 mesures, 229 calculs. 6 à jour, 0 à rejouer, 4162 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4170 mesures, 230 calculs. 6 à jour, 0 à rejouer, 4164 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -21,6 +21,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 54.68 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 61.81 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 61.26 %, descriptif | 394 parties |
+
+## tir-tir-m3bis-v1a-b6-x1
+
+30 déc. 2026 · historique · commit `c712948` · `labo.py marche2-candidat --volet v1a-socle --profils-graines B6_ROLLOUT:1 --plans naturel,force --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT | 69.48 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 69.30 %, descriptif | 197 parties |
 
 ## tir-tir-m3bis-v1a-b4
 
