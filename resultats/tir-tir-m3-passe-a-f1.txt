@@ -1,0 +1,5 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans force --reglage C3_POS_22_INS1 --sans-arret-presage --profils B4_EXPERT,B6_ROLLOUT --graines 2 --workers 4
+Marche 2/3 [v1a-socle, reglage=C3_POS_22_INS1, 7T_pleins] : 2316 partie(s) en 2463.54 s | dnr=0 | holdout_violations=0
+  B4_EXPERT|force (n=1158, NORMAL) : score=62.70% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B6_ROLLOUT|force (n=1158, NORMAL) : score=69.11% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+Machine : PyPy 3.11.17, 4 cœurs, 2464 s, code 0
