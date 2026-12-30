@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4206 mesures, 240 calculs. 6 à jour, 0 à rejouer, 4200 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4216 mesures, 241 calculs. 6 à jour, 0 à rejouer, 4210 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -129,6 +129,23 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 P1 #18 : V = active - muette connue | B4_EXPERT | +0.03 arbres, sans marge | 64 trios |
 | Marche 2 P1 #15 : V = active - muette connue | B6_ROLLOUT | -0.30 arbres, sans marge | 64 trios |
 | Marche 2 P1 #18 : V = active - muette connue | B6_ROLLOUT | -0.56 arbres, sans marge | 64 trios |
+
+## tir-tir-m3bis-externes-sans-arret
+
+30 déc. 2026 · historique · commit `904e9a6` · `labo.py marche2-candidat --volet v1a-socle --profils R33,R12,E1_SECRET_EQUIPE,A3_SENTINELLE_SECRET,B3_ATTENTIF --plans naturel,force --graines 2 --sans-arret-presage --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A3_SENTINELLE_SECRET | 44.55 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A3_SENTINELLE_SECRET | 44.51 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 62.74 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 61.88 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_SECRET_EQUIPE | 53.75 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_SECRET_EQUIPE | 54.67 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R12 | 51.23 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R12 | 51.15 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R33 | 57.81 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R33 | 57.59 %, descriptif | 394 parties |
 
 ## tir-tir-m3bis-clandestin-a6
 
