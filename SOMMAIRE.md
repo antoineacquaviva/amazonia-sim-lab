@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4148 mesures, 226 calculs. 6 à jour, 0 à rejouer, 4142 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4160 mesures, 227 calculs. 6 à jour, 0 à rejouer, 4154 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -21,6 +21,25 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 54.68 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 61.81 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 61.26 %, descriptif | 394 parties |
+
+## tir-tir-m3bis-recette-a1-a6
+
+30 déc. 2026 · historique · commit `6e92e43` · `labo.py marche2-candidat --volet v1a-socle --profils A1_GARDIEN_COEUR,A2_BLOQUEUR_CONTACT,A3_SENTINELLE_SECRET,A4_BATISSEUR_MECANIQUE,A5_OBSEDE_REVES,A6_COIN_DE_NAPPE --plans naturel,force --graines 2 --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A1_GARDIEN_COEUR | 30.56 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A1_GARDIEN_COEUR | 31.38 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A2_BLOQUEUR_CONTACT | 36.41 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A2_BLOQUEUR_CONTACT | 36.30 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A3_SENTINELLE_SECRET | 56.37 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A3_SENTINELLE_SECRET | 55.85 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A4_BATISSEUR_MECANIQUE | 41.03 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A4_BATISSEUR_MECANIQUE | 41.08 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A5_OBSEDE_REVES | 42.69 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A5_OBSEDE_REVES | 43.14 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A6_COIN_DE_NAPPE | 54.44 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A6_COIN_DE_NAPPE | 54.12 %, descriptif | 394 parties |
 
 ## tir-tir-m3-passe-b-f2
 
