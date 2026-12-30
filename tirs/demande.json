@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "p3-clandestin",
+    "--profils",
+    "A4_BATISSEUR_MECANIQUE",
+    "--partenaire",
+    "B6_ROLLOUT",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
