@@ -1,0 +1,13 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils R33,R12,E1_SECRET_EQUIPE,A3_SENTINELLE_SECRET,B3_ATTENTIF --plans naturel,force --graines 2 --sans-arret-presage --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle, 7T_pleins] : 7760 partie(s) en 54.98 s | dnr=0 | holdout_violations=0
+  A3_SENTINELLE_SECRET|force (n=1158, NORMAL) : score=44.55% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  A3_SENTINELLE_SECRET|naturel (n=394, NORMAL) : score=44.51% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B3_ATTENTIF|force (n=1158, NORMAL) : score=62.74% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B3_ATTENTIF|naturel (n=394, NORMAL) : score=61.88% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  E1_SECRET_EQUIPE|force (n=1158, NORMAL) : score=53.75% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  E1_SECRET_EQUIPE|naturel (n=394, NORMAL) : score=54.67% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  R12|force (n=1158, NORMAL) : score=51.23% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  R12|naturel (n=394, NORMAL) : score=51.15% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  R33|force (n=1158, NORMAL) : score=57.81% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  R33|naturel (n=394, NORMAL) : score=57.59% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+Machine : PyPy 3.11.17, 4 cœurs, 55 s, code 0
