@@ -1,0 +1,11 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel,force --reglage C6_FORET_12233_D23 --presage-seuils-json '{"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]}' --profils B3_ATTENTIF,B3_SANS_APPARIEMENT,B1_DEBUTANT,B0_ALEATOIRE --workers 4
+Marche 2/3 [v1a-socle, reglage=C6_FORET_12233_D23] : 3104 partie(s) en 30.01 s | dnr=0 | holdout_violations=0
+  B0_ALEATOIRE|force (n=579, NORMAL) : score=36.55% | T1-T4=0.00% | T5-T6=0.23% | T7=99.77%
+  B0_ALEATOIRE|naturel (n=197, NORMAL) : score=36.56% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B1_DEBUTANT|force (n=579, NORMAL) : score=57.43% | T1-T4=3.65% | T5-T6=16.19% | T7=80.15%
+  B1_DEBUTANT|naturel (n=197, NORMAL) : score=57.27% | T1-T4=5.08% | T5-T6=16.24% | T7=78.68%
+  B3_ATTENTIF|force (n=579, NORMAL) : score=64.11% | T1-T4=2.57% | T5-T6=15.89% | T7=81.54%
+  B3_ATTENTIF|naturel (n=197, NORMAL) : score=63.33% | T1-T4=3.55% | T5-T6=10.66% | T7=85.79%
+  B3_SANS_APPARIEMENT|force (n=579, NORMAL) : score=64.78% | T1-T4=2.74% | T5-T6=16.65% | T7=80.61%
+  B3_SANS_APPARIEMENT|naturel (n=197, NORMAL) : score=64.41% | T1-T4=3.55% | T5-T6=12.18% | T7=84.26%
+Machine : PyPy 3.11.17, 4 cœurs, 30 s, code 0

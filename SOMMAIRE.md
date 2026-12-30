@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4097 mesures, 210 calculs. 6 à jour, 0 à rejouer, 4091 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4105 mesures, 211 calculs. 6 à jour, 0 à rejouer, 4099 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -44,6 +44,21 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 62.70 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT | 69.11 %, descriptif | 1158 parties |
+
+## tir-tir-m3-f2-v1a-rapides
+
+30 déc. 2026 · historique · commit `51b1395` · `labo.py marche2-candidat --volet v1a-socle --plans naturel,force --reglage C6_FORET_12233_D23 --presage-seuils-json {"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]} --profils B3_ATTENTIF,B3_SANS_APPARIEMENT,B1_DEBUTANT,B0_ALEATOIRE --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B0_ALEATOIRE | 36.55 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B0_ALEATOIRE | 36.56 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B1_DEBUTANT | 57.43 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 57.27 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 64.11 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 63.33 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_SANS_APPARIEMENT | 64.78 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_SANS_APPARIEMENT | 64.41 %, descriptif | 197 parties |
 
 ## tir-tir-m3-f1-v1a-rapides
 
