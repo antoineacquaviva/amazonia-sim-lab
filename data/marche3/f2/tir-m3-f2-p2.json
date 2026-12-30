@@ -1,0 +1,165 @@
+{
+  "schema": "marche2-candidat-v1",
+  "instrument": "marche2-candidat",
+  "volet": "p2-rejeux",
+  "question": "",
+  "duree_s": 1331.28,
+  "parametres": {
+    "profils": [
+      "B3_ATTENTIF",
+      "B4_EXPERT",
+      "B6_ROLLOUT"
+    ],
+    "profils_graines": {
+      "B3_ATTENTIF": 1,
+      "B4_EXPERT": 1,
+      "B6_ROLLOUT": 1
+    },
+    "plans": [
+      "naturel",
+      "force"
+    ],
+    "tuiles": "toutes",
+    "graines": 1,
+    "decisions_par_profil": 36,
+    "k_avenirs": 6,
+    "max_options_p2": 24,
+    "limite_cercles": null,
+    "graine": 20261229,
+    "reglage": "C6_FORET_12233_D23",
+    "sans_arret_presage": false,
+    "config_overrides": {
+      "chiffres_graves": [
+        1,
+        2,
+        2,
+        3,
+        3
+      ],
+      "parcelle_init_abatteuse": 3,
+      "parcelle_init_bulldozer": 2,
+      "parcelle_init_piege_reptiles": 4,
+      "parcelles_init_insectes": [
+        3,
+        4
+      ],
+      "piste_tactiques": [
+        [
+          "AU_LOIN",
+          "SUR_PLACE"
+        ],
+        [
+          "AU_LOIN",
+          "SUR_PLACE"
+        ],
+        [
+          "DEVANT",
+          "SUR_PLACE"
+        ],
+        [
+          "DEVANT",
+          "SUR_PLACE"
+        ],
+        [
+          "SUR_PLACE",
+          "DEVANT"
+        ],
+        [
+          "SUR_PLACE",
+          "DEVANT"
+        ]
+      ],
+      "presage_seuils_override": {
+        "#01": [
+          8,
+          9,
+          11,
+          11
+        ],
+        "#03": [
+          14,
+          14,
+          15,
+          17
+        ],
+        "#05": [
+          9,
+          13,
+          13,
+          14
+        ],
+        "#13": [
+          13,
+          14,
+          16,
+          17
+        ],
+        "#14": [
+          8,
+          13,
+          14,
+          19
+        ],
+        "#15": [
+          11,
+          14,
+          16,
+          16
+        ],
+        "#19": [
+          5,
+          8,
+          9,
+          11
+        ],
+        "#20": [
+          5,
+          7,
+          10,
+          11
+        ],
+        "#29": [
+          6,
+          8,
+          11,
+          13
+        ]
+      }
+    },
+    "journals_gz": "/home/runner/work/amazonia-sim-lab/amazonia-sim-lab/tirs/resultat.journals.jsonl.gz"
+  },
+  "synthese": {
+    "n_rejeux_ok": 108,
+    "n_rejeux_demandes": 108,
+    "k_avenirs": 6,
+    "n_b1_top": 33,
+    "par_profil": {
+      "B3_ATTENTIF": {
+        "n_rejeux": 36,
+        "n_b1_top": 13,
+        "impact_arbres_moy": 1.5139
+      },
+      "B4_EXPERT": {
+        "n_rejeux": 36,
+        "n_b1_top": 13,
+        "impact_arbres_moy": 1.9352
+      },
+      "B6_ROLLOUT": {
+        "n_rejeux": 36,
+        "n_b1_top": 7,
+        "impact_arbres_moy": 2.2407
+      }
+    }
+  },
+  "decisions_non_retrouvees_total": 0,
+  "holdout_violations": 0,
+  "tracabilite": {
+    "commit": "d673f7b",
+    "engine_bots_sha256": "45adf0403887dce5",
+    "python": "PyPy 3.11.17",
+    "workers": 4,
+    "graine": 20261229,
+    "parties": 3522,
+    "secondes": 1331.28
+  }
+}

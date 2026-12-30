@@ -6,7 +6,7 @@
 
 ## STATUT_GLOBAL
 
-`SOUS_LOT_2B_TERMINE_PRET_POUR_REVUE_AUTEUR`
+`MARCHE3_TERMINEE_PRETE_POUR_ARBITRAGE_AUTEUR`
 
 ## MISSION_1
 
@@ -141,6 +141,34 @@
 - **Total & intégrité :** `30 638` parties PyPy 3.11 (`7 969` journaux de lots, `5 760` trios P1, `108` rejeux P2 `K=6`, `5 957` paires P3 explicites + `1 552` auto-appariées `B3/B4` = `7 509` paires lues), `decisions_non_retrouvees_total = 0`, `holdout_violations = 0`, `M0.1 = {contrat: 0, comptables: 0, details: 0}`, `incomplets = []`, hygiène éditoriale `0` violation sur les 4 rapports.
 - **Livrables :** `docs/RAPPORT_MARCHE2_CONVERGENCE.md` (`66` lignes), `docs/RAPPORT_MARCHE2_LECTEUR1.md`, `docs/RAPPORT_MARCHE2_LECTEUR2.md`, `docs/RAPPORT_MARCHE2_LECTEUR3.md`, `data/marche2/*.json` (`synthese_marche2.json` + 13 résumés de tirs).
 
+## MARCHE_3
+
+- **Statut :** `VERT`
+- **Périmètre :** Trajectoire A complète en 3 étapes (`M3-1 → M3-2 → M3-3`) à valeurs par défaut de `GameConfig` strictement intangibles (`bots/` non modifié, réserve Marche 4 strictement scellée en `EXPLORATION_M2_M3`).
+- **Commits créés sur `feat/4quater-v1-candidat` :**
+  - Commit 1 (Étape M3-1) : `f16f3cc` (`docs(marche2): dépliage complet des 30 Cartes, autopsie D-LR05 et survie personnelle des 6 Peuples`)
+  - Commit 2 (Étape M3-2A) : `4d5acf3` (`feat(marche3): support optionnel des réglages C0..C9, mode 7 tours pleins et grilles Présages`)
+  - Commit 3 (Étapes M3-2B..D & M3-3) : *ce commit (`HEAD` — rapports complets du criblage `C0..C9`, étalonnage actif `S_0 -> S_final`, triple lecture `F1` vs `F2` + Sondes Mode Difficile)*
+- **32 tirs PyPy 3.11 (`tir.yml`, `origin/registre` vérifié `32/32` sous `resultats/tir-m3-*`, `54 798` parties PyPy 3.11 au total, `holdout_violations = 0`, `decisions_non_retrouvees_total = 0`) :**
+  - **Temps 2 — Criblage 7 tours pleins `C0..C9` (`10 × 1 773 = 17 730` parties, `sans_arret_presage=True`) :** `tir-m3-crible-c0` (`52636204295`) à `tir-m3-crible-c9` (`52636267732`).
+    - Élu Groupe 1 (`{C1, C2, C3}`) : **`F1 = C3_POS_22_INS1`** (`1-1-2-3-4`, `H0`, `(2,2)`, `Piège=3`, `Insectes=(3,)` ; `<15%=0,00%`, `>95%=0,87%`, `B6=68,5%`, amplitude `3,2 pts`, `B6 x4 − B1 = +27,1 pts`, Coupe rase Cœur T1 = `0,00 %`).
+    - Élu Groupe 2 (`{C4..C9}`) : **`F2 = C6_FORET_12233_D23`** (`1-2-2-3-3`, `H0`, `(2,3)`, `Piège=4`, `Insectes=(3,4)` ; unique candidat du Groupe 2 dans `[55,0 % ; 70,0 %]` avec `B6=69,9%` et amplitude `0,5 pt`).
+  - **Temps 2bis — Étalonnage actif en boucle fermée des 9 Présages (`4 × 2 316 = 9 264` parties) :**
+    - Passe A (`sans_arret_presage=True`) : `tir-m3-passe-a-f1` (`52642234307`) et `tir-m3-passe-a-f2` (`52642241684`).
+    - Passe B (arrêt actif selon `S_0`) : `tir-m3-passe-b-f1` (`52648738426`) et `tir-m3-passe-b-f2` (`52648743545`).
+    - Grilles retenues :
+      - `S_final(F1)` : `{"#01":[8,11,12,14],"#03":[11,13,15,15],"#05":[8,10,13,15],"#13":[13,16,16,16],"#14":[9,12,14,17],"#15":[11,14,15,17],"#19":[8,8,10,11],"#20":[4,8,9,11],"#29":[7,7,11,12]}`
+      - `S_final(F2)` : `{"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]}`
+  - **Temps 3 — Campagne complète sous les 3 Lecteurs + Sonde Mode Difficile (`18` tirs = `27 804` parties exécutées : `13 822` pour `F1` et `14 002` pour `F2`) :**
+    - `F1` : `tir-m3-f1-v1a-rapides` (`52652987093`), `tir-m3-f1-v1a-b4` (`52652980195`), `tir-m3-f1-v1a-b6-x1` (`52652960057`), `tir-m3-f1-v1a-b6-x2` (`52652939607`), `tir-m3-f1-v1a-b6-x4-nat` (`52652968006`), `tir-m3-f1-v1a-b6-x4-frc` (`52652932990`), `tir-m3-f1-p2` (`52652952986`), `tir-m3-f1-p3-b6` (`52652946594`), `tir-m3-f1-v2-difficile` (`52652973416`, en `(2,3), P=4, I=(4,)`).
+    - `F2` : `tir-m3-f2-v1a-rapides` (`52654526772`), `tir-m3-f2-v1a-b4` (`52654521666`), `tir-m3-f2-v1a-b6-x1` (`52654503308`), `tir-m3-f2-v1a-b6-x2` (`52654484346`), `tir-m3-f2-v1a-b6-x4-nat` (`52654509632`), `tir-m3-f2-v1a-b6-x4-frc` (`52654478002`), `tir-m3-f2-p2` (`52654497033`), `tir-m3-f2-p3-b6` (`52654491604`), `tir-m3-f2-v2-difficile` (`52654515457`, en `(3,3), P=4, I=(4,)`).
+- **Livrables générés & validés (`0` anomalie M0.1, `0` violation `C.5-Hygiene-CAR4`, UTF-8 sans BOM / LF) :**
+  - `docs/RAPPORT_MARCHE2_CARTES_PEUPLES.md` & `data/marche2/cartes_peuples_marche2.json`
+  - `docs/RAPPORT_MARCHE3_CRIBLAGE.md` & `data/marche3/synthese_marche3.json` (+ `criblage_c0_c9.json`, `passe_a_f{1,2}.json`, `passe_b_f{1,2}.json`)
+  - `docs/RAPPORT_MARCHE3_F1_CONVERGENCE.md`, `RAPPORT_MARCHE3_F1_LECTEUR1.md`, `RAPPORT_MARCHE3_F1_LECTEUR2.md`, `RAPPORT_MARCHE3_F1_LECTEUR3.md`, `RAPPORT_MARCHE3_F1_CARTES_PEUPLES.md` & `data/marche3/f1/*.json`
+  - `docs/RAPPORT_MARCHE3_F2_CONVERGENCE.md`, `RAPPORT_MARCHE3_F2_LECTEUR1.md`, `RAPPORT_MARCHE3_F2_LECTEUR2.md`, `RAPPORT_MARCHE3_F2_LECTEUR3.md`, `RAPPORT_MARCHE3_F2_CARTES_PEUPLES.md` & `data/marche3/f2/*.json`
+- **Résumé des preuves finales :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats OK (`0` écart), `ruff check .` (`All checks passed!`), `pyright` (`0 errors, 0 warnings, 0 informations`), `pytest` complet par lots disjoints, portes `verify_lot` `[1..3, 7]` (`run_fuzzer(300)`) OK, `git diff --exit-code 9462e29 -- docs/sources_v9/ docs/lecteurs_v1/ tests/temoins_rc5.json contracts/tiles_v1_0_rc1.json bots/famille3.py` strictement vide (ainsi que `bots/` entier).
+
 ## INCIDENTS_OU_RELIQUATS
 
-*Aucun incident bloquant. Le portique `52600165880` (`timeout-minutes: 25`) a été relevé à `45` minutes (`cebaf28`) et revalidé vert (`52605808073`). L'assemblage local des 30 638 journaux est passé en mode `--step` monocœur (sans `object_hook=_intern_hook`) dans `scripts/generer_rapports_marche2.py` pour rester sous la limite VM de 600 s par commande (`lecteur1`: `285,7 s`, `lecteur2`: `324,3 s`, `lecteur3`: `331,0 s`, `convergence`: `< 5 s`).*
+*Aucun incident bloquant. Le portique `52600165880` (`timeout-minutes: 25`) a été relevé à `45` minutes (`cebaf28`) et revalidé vert (`52605808073`). L'assemblage local des journaux s'exécute en mode `--step` monocœur dans `scripts/generer_rapports_marche2.py` pour rester sous la limite VM de 600 s par commande sans swap mémoire. Sur la VM de session (Xeon 2,00 GHz), la borne chronométrée CPython `4,50 s` d'une partie 4J dans `tests/test_famille3_bots.py` oscille à `4,48–4,63 s` (comme sur le commit initial `d584ed5` à `4,49 s`, à `deroulements = 965` et `nr = 0` strictement identiques).*
