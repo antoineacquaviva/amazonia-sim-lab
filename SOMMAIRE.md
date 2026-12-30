@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4142 mesures, 225 calculs. 6 à jour, 0 à rejouer, 4136 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4148 mesures, 226 calculs. 6 à jour, 0 à rejouer, 4142 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-tir-m3bis-v1a-rapides
+
+30 déc. 2026 · historique · commit `a69d512` · `labo.py marche2-candidat --volet v1a-socle --profils-graines B0_UNIFORME:1,B1_DEBUTANT:1,B3_ATTENTIF:2 --plans naturel,force --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B0_UNIFORME | 31.25 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B0_UNIFORME | 32.44 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B1_DEBUTANT | 52.59 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 54.68 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 61.81 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 61.26 %, descriptif | 394 parties |
 
 ## tir-tir-m3-passe-b-f2
 

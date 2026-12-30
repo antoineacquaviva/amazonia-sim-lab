@@ -1,0 +1,9 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils-graines B0_UNIFORME:1,B1_DEBUTANT:1,B3_ATTENTIF:2 --plans naturel,force --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 3104 partie(s) en 61.98 s | dnr=0 | holdout_violations=0
+  B0_UNIFORME|force (n=579, NORMAL) : score=31.25% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B0_UNIFORME|naturel (n=197, NORMAL) : score=32.44% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B1_DEBUTANT|force (n=579, NORMAL) : score=52.59% | T1-T4=2.34% | T5-T6=17.12% | T7=80.54%
+  B1_DEBUTANT|naturel (n=197, NORMAL) : score=54.68% | T1-T4=5.08% | T5-T6=22.34% | T7=72.59%
+  B3_ATTENTIF|force (n=1158, NORMAL) : score=61.81% | T1-T4=2.96% | T5-T6=11.46% | T7=85.58%
+  B3_ATTENTIF|naturel (n=394, NORMAL) : score=61.26% | T1-T4=3.30% | T5-T6=12.69% | T7=84.01%
+Machine : PyPy 3.11.17, 4 cœurs, 62 s, code 0
