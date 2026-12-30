@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4129 mesures, 220 calculs. 6 à jour, 0 à rejouer, 4123 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4132 mesures, 221 calculs. 6 à jour, 0 à rejouer, 4126 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -97,6 +97,16 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 P3 (ablation_1b1:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | -0.03 ratio, sans marge | 960 paires |
 | Marche 2 P3 (convention_vs_muet:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | +0.10 ratio, sans marge | 197 paires |
 | Marche 2 P3 (heros_1expert:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | -0.13 ratio, sans marge | 960 paires |
+
+## tir-tir-m3-f2-p2
+
+30 déc. 2026 · historique · commit `d673f7b` · `labo.py marche2-candidat --volet p2-rejeux --reglage C6_FORET_12233_D23 --presage-seuils-json {"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]} --profils B3_ATTENTIF,B4_EXPERT,B6_ROLLOUT --decisions-par-profil 36 --k-avenirs 6 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P2 (B3_ATTENTIF) : impact moyen en arbres | B3_ATTENTIF | 1.51 arbres, descriptif | 36 rejeux |
+| Marche 2 P2 (B4_EXPERT) : impact moyen en arbres | B4_EXPERT | 1.94 arbres, descriptif | 36 rejeux |
+| Marche 2 P2 (B6_ROLLOUT) : impact moyen en arbres | B6_ROLLOUT | 2.24 arbres, descriptif | 36 rejeux |
 
 ## tir-tir-m3-f1-v2-difficile
 
