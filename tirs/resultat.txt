@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet p2-rejeux --reglage C6_FORET_12233_D23 --presage-seuils-json '{"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]}' --profils B3_ATTENTIF,B4_EXPERT,B6_ROLLOUT --decisions-par-profil 36 --k-avenirs 6 --workers 4
+Marche 2/3 [p2-rejeux, reglage=C6_FORET_12233_D23] : 3522 partie(s) en 1331.28 s | dnr=0 | holdout_violations=0
+  Rejeux P2 OK : 108 / 108 (K=6)
+  B3_ATTENTIF : rejeux=36 | impact_moy=1.514 arbres | B1_top=13
+  B4_EXPERT : rejeux=36 | impact_moy=1.935 arbres | B1_top=13
+  B6_ROLLOUT : rejeux=36 | impact_moy=2.241 arbres | B1_top=7
+Machine : PyPy 3.11.17, 4 cœurs, 1332 s, code 0
