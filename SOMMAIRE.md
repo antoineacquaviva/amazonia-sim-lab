@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4141 mesures, 224 calculs. 6 à jour, 0 à rejouer, 4135 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4142 mesures, 225 calculs. 6 à jour, 0 à rejouer, 4136 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -79,6 +79,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT_X4 | 76.65 %, descriptif | 197 parties |
+
+## tir-tir-m3-f2-v1a-b6-x4-frc
+
+30 déc. 2026 · historique · commit `1cb230d` · `labo.py marche2-candidat --volet v1a-socle --plans force --reglage C6_FORET_12233_D23 --presage-seuils-json {"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]} --profils B6_ROLLOUT_X4 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT_X4 | 77.47 %, descriptif | 579 parties |
 
 ## tir-tir-m3-f2-v1a-b6-x2
 
