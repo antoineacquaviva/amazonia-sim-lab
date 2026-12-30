@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "p1-ablation",
+    "--profils",
+    "B3_ATTENTIF,B4_EXPERT,B6_ROLLOUT",
+    "--tuiles",
+    "15,18",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
