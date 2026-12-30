@@ -1,0 +1,5 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel,force --reglage C6_FORET_12233_D23 --presage-seuils-json '{"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]}' --profils B6_ROLLOUT_X2 --workers 4
+Marche 2/3 [v1a-socle, reglage=C6_FORET_12233_D23] : 776 partie(s) en 1521.47 s | dnr=0 | holdout_violations=0
+  B6_ROLLOUT_X2|force (n=579, NORMAL) : score=73.95% | T1-T4=5.27% | T5-T6=19.54% | T7=75.19%
+  B6_ROLLOUT_X2|naturel (n=197, NORMAL) : score=74.19% | T1-T4=3.55% | T5-T6=22.84% | T7=73.60%
+Machine : PyPy 3.11.17, 4 cœurs, 1522 s, code 0
