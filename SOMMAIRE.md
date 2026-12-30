@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4090 mesures, 207 calculs. 6 à jour, 0 à rejouer, 4084 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4094 mesures, 208 calculs. 6 à jour, 0 à rejouer, 4088 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -50,6 +50,17 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 62.08 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B3_SANS_APPARIEMENT | 61.98 %, descriptif | 579 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_SANS_APPARIEMENT | 62.57 %, descriptif | 197 parties |
+
+## tir-tir-m3-f1-v1a-b4
+
+30 déc. 2026 · historique · commit `75b3f8a` · `labo.py marche2-candidat --volet v1a-socle --plans naturel,force --reglage C3_POS_22_INS1 --presage-seuils-json {"#01":[8,11,12,14],"#03":[11,13,15,15],"#05":[8,10,13,15],"#13":[13,16,16,16],"#14":[9,12,14,17],"#15":[11,14,15,17],"#19":[8,8,10,11],"#20":[4,8,9,11],"#29":[7,7,11,12]} --profils B4_EXPERT,B4_SANS_APPARIEMENT --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 62.59 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 63.88 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_SANS_APPARIEMENT | 64.52 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_SANS_APPARIEMENT | 65.62 %, descriptif | 197 parties |
 
 ## tir-tir-m3-crible-c9
 
