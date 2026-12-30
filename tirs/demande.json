@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--profils-graines",
+    "B0_UNIFORME:1,B1_DEBUTANT:1,B3_ATTENTIF:2",
+    "--plans",
+    "naturel,force",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
