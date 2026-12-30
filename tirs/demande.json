@@ -1,0 +1,18 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--profils",
+    "R33,R12,E1_SECRET_EQUIPE,A3_SENTINELLE_SECRET,B3_ATTENTIF",
+    "--plans",
+    "naturel,force",
+    "--graines",
+    "2",
+    "--sans-arret-presage",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
