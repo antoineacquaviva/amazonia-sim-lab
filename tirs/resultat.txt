@@ -1,0 +1,29 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils R12,R35,R30,R31,R32,R33,R33_SANS_TENIR,E1_SECRET_NU,E1_SECRET_EQUIPE,E1_PAS_DEVANT,E1_RELAIS,E1_APPEL,E1_HARPIE --plans naturel,force --graines 2 --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 20176 partie(s) en 93.41 s | dnr=0 | holdout_violations=0
+  E1_APPEL|force (n=1158, NORMAL) : score=69.33% | T1-T4=32.98% | T5-T6=29.31% | T7=37.71%
+  E1_APPEL|naturel (n=394, NORMAL) : score=69.99% | T1-T4=34.01% | T5-T6=27.92% | T7=38.07%
+  E1_HARPIE|force (n=1158, NORMAL) : score=64.49% | T1-T4=14.87% | T5-T6=34.78% | T7=50.35%
+  E1_HARPIE|naturel (n=394, NORMAL) : score=64.86% | T1-T4=14.21% | T5-T6=32.74% | T7=53.05%
+  E1_PAS_DEVANT|force (n=1158, NORMAL) : score=61.47% | T1-T4=15.87% | T5-T6=34.35% | T7=49.78%
+  E1_PAS_DEVANT|naturel (n=394, NORMAL) : score=61.68% | T1-T4=16.50% | T5-T6=29.95% | T7=53.55%
+  E1_RELAIS|force (n=1158, NORMAL) : score=63.06% | T1-T4=23.74% | T5-T6=31.61% | T7=44.65%
+  E1_RELAIS|naturel (n=394, NORMAL) : score=64.14% | T1-T4=23.60% | T5-T6=32.49% | T7=43.91%
+  E1_SECRET_EQUIPE|force (n=1158, NORMAL) : score=62.22% | T1-T4=21.95% | T5-T6=33.13% | T7=44.92%
+  E1_SECRET_EQUIPE|naturel (n=394, NORMAL) : score=63.27% | T1-T4=23.10% | T5-T6=31.98% | T7=44.92%
+  E1_SECRET_NU|force (n=1158, NORMAL) : score=53.96% | T1-T4=28.99% | T5-T6=30.22% | T7=40.78%
+  E1_SECRET_NU|naturel (n=394, NORMAL) : score=55.29% | T1-T4=27.92% | T5-T6=33.76% | T7=38.32%
+  R12|force (n=1158, NORMAL) : score=62.33% | T1-T4=28.12% | T5-T6=31.10% | T7=40.78%
+  R12|naturel (n=394, NORMAL) : score=62.49% | T1-T4=28.17% | T5-T6=31.22% | T7=40.61%
+  R30|force (n=1158, NORMAL) : score=68.46% | T1-T4=42.72% | T5-T6=22.04% | T7=35.24%
+  R30|naturel (n=394, NORMAL) : score=67.60% | T1-T4=41.88% | T5-T6=21.83% | T7=36.29%
+  R31|force (n=1158, NORMAL) : score=64.51% | T1-T4=28.98% | T5-T6=32.23% | T7=38.79%
+  R31|naturel (n=394, NORMAL) : score=64.08% | T1-T4=29.44% | T5-T6=29.19% | T7=41.37%
+  R32|force (n=1158, NORMAL) : score=70.82% | T1-T4=46.92% | T5-T6=18.74% | T7=34.33%
+  R32|naturel (n=394, NORMAL) : score=69.89% | T1-T4=45.18% | T5-T6=20.05% | T7=34.77%
+  R33_SANS_TENIR|force (n=1158, NORMAL) : score=57.09% | T1-T4=22.53% | T5-T6=29.48% | T7=47.98%
+  R33_SANS_TENIR|naturel (n=394, NORMAL) : score=56.05% | T1-T4=18.27% | T5-T6=29.70% | T7=52.03%
+  R33|force (n=1158, NORMAL) : score=74.51% | T1-T4=55.62% | T5-T6=10.34% | T7=34.04%
+  R33|naturel (n=394, NORMAL) : score=73.91% | T1-T4=53.55% | T5-T6=12.94% | T7=33.50%
+  R35|force (n=1158, NORMAL) : score=63.22% | T1-T4=42.42% | T5-T6=22.01% | T7=35.58%
+  R35|naturel (n=394, NORMAL) : score=62.66% | T1-T4=41.37% | T5-T6=22.59% | T7=36.04%
+Machine : PyPy 3.11.17, 4 cœurs, 94 s, code 0
