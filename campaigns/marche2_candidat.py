@@ -69,6 +69,7 @@ VOLETS_MARCHE2: tuple[str, ...] = (
     "p1-ablation",
     "p2-rejeux",
     "p3-cooperation",
+    "p3-clandestin",
     "v2-difficile",
 )
 BOT_ALIASES: dict[str, str] = {"B0_ALEATOIRE": "B0_UNIFORME"}
@@ -744,6 +745,7 @@ def executer_marche2(
     presage_seuils_json: str | None = None,
     config_json: str | None = None,
     profils_graines: str | None = None,
+    partenaire: str = "B6_ROLLOUT",
 ) -> dict[str, Any]:
     """Exécute un volet de la Marche 2 / Marche 3 en exportant les `FactJournal` en streaming gzip."""
     if volet not in VOLETS_MARCHE2:
@@ -887,10 +889,16 @@ def executer_marche2(
 
         elif volet == "p1-ablation":
             tile_list = _parse_tiles_arg(tuiles)
-            # 1) Joue le bras active une fois par (profil, circle_id)
+            tile_set = set(tile_list)
+            filter_active_circles = len(tile_set) < len(ALL_TILE_IDS)
+            # 1) Joue le bras active une fois par (profil, circle_id) concerné
             act_tasks: list[tuple[Any, ...]] = []
             for label, bot_kind in resolved_profils:
                 for ns in nat_normal:
+                    if filter_active_circles and not (
+                        tile_set.intersection(_CIRCLES_BY_ID[ns.circle_id].active_tiles)
+                    ):
+                        continue
                     sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
                     act_tasks.append((label, bot_kind, ns.circle_id, ns.peuples, sc_s, bt_s, eff_cfg_ov))
             act_rows = _run_pool(_worker_p1_active, act_tasks, workers)
@@ -1137,6 +1145,86 @@ def executer_marche2(
                 },
             }
 
+        elif volet == "p3-clandestin":
+            part_label = partenaire.strip() or "B6_ROLLOUT"
+            part_kind = resolve_marche2_bot(part_label)
+            cland_tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                for ns in nat_normal:
+                    n = len(ns.peuples)
+                    sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", 0)
+                    for seat_s in range(n):
+                        cfgs = tuple(
+                            (bot_kind, True) if i == seat_s else (part_kind, True)
+                            for i in range(n)
+                        )
+                        peuple_s = ns.peuples[seat_s]
+                        cland_tasks.append(
+                            (
+                                f"clandestin:{label}:{part_label}:s{seat_s}:{peuple_s}",
+                                label,
+                                cfgs,
+                                ns.circle_id,
+                                ns.peuples,
+                                sc_s,
+                                bt_s,
+                                eff_cfg_ov,
+                            )
+                        )
+            cland_rows = _run_pool(_worker_p3_mixte, cland_tasks, workers)
+            by_auto_peuple: dict[tuple[str, str], list[float]] = {}
+            by_auto_surv: dict[str, list[tuple[float, float]]] = {}
+            for row in cland_rows:
+                n_games += 1
+                total_dnr += int(row["dnr"])
+                if row["holdout"]:
+                    holdout_violations += 1
+                cname = str(row["contraste"])
+                parts_c = cname.split(":")
+                seat_s = int(parts_c[3][1:])
+                peuple_s = parts_c[4]
+                prof = str(row["profil"])
+                cid = int(row["circle_id"])
+                j = row["journal"]
+                writer.write(
+                    {
+                        "record_type": "p3_clandestin",
+                        "automate": prof,
+                        "partenaire": part_label,
+                        "circle_id": cid,
+                        "seat_automate": seat_s,
+                        "peuple_automate": peuple_s,
+                        "journal": j,
+                    }
+                )
+                r_fin = _ratio_of_journal(j)
+                by_auto_peuple.setdefault((prof, peuple_s), []).append(r_fin)
+                res_j = j.get("result") or {}
+                arbres_v = res_j.get("arbres_avant_repousse_par_secteur") or ()
+                if len(arbres_v) >= 3 and seat_s < len(arbres_v):
+                    own_a = float(arbres_v[seat_s])
+                    mates_a = (sum(float(x) for x in arbres_v) - own_a) / (len(arbres_v) - 1)
+                    by_auto_surv.setdefault(prof, []).append((own_a, mates_a))
+            synthese = {
+                "partenaire": part_label,
+                "n_parties": len(cland_rows),
+                "par_automate": {
+                    prof: {
+                        "n": len(vals),
+                        "arbres_secteur_auto_moy": round(sum(x[0] for x in vals) / len(vals), 3),
+                        "arbres_secteur_partenaires_moy": round(sum(x[1] for x in vals) / len(vals), 3),
+                    }
+                    for prof, vals in sorted(by_auto_surv.items())
+                },
+                "par_automate_peuple": {
+                    f"{prof}|{peu}": {
+                        "n": len(vs),
+                        "score_pct_moy": round((sum(vs) / len(vs)) * 100.0, 3),
+                    }
+                    for (prof, peu), vs in sorted(by_auto_peuple.items())
+                },
+            }
+
     duree_s = round(time.monotonic() - t0, 2)
     json_cfg_ov = {
         k: (
@@ -1154,6 +1242,7 @@ def executer_marche2(
         "duree_s": duree_s,
         "parametres": {
             "profils": [p for p, _ in resolved_profils],
+            "partenaire": partenaire.strip() if volet == "p3-clandestin" else None,
             "profils_graines": seeds_per_prof,
             "plans": list(plans),
             "tuiles": tuiles,

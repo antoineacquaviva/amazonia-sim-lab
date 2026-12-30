@@ -456,9 +456,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_m2.add_argument(
         "--volet",
         required=True,
-        choices=("v1a-socle", "p1-ablation", "p2-rejeux", "p3-cooperation", "v2-difficile"),
+        choices=(
+            "v1a-socle",
+            "p1-ablation",
+            "p2-rejeux",
+            "p3-cooperation",
+            "p3-clandestin",
+            "v2-difficile",
+        ),
     )
     p_m2.add_argument("--profils", default="B3_ATTENTIF", help="Profils bots séparés par des virgules.")
+    p_m2.add_argument(
+        "--partenaire",
+        default="B6_ROLLOUT",
+        help="Profil partenaire pour p3-clandestin (défaut : B6_ROLLOUT).",
+    )
     p_m2.add_argument(
         "--profils-graines",
         default="",
@@ -1195,6 +1207,7 @@ def _run_marche2_candidat(args: argparse.Namespace) -> int:
         presage_seuils_json=str(args.presage_seuils_json) if args.presage_seuils_json else None,
         config_json=str(args.config_json) if args.config_json else None,
         profils_graines=str(args.profils_graines) if args.profils_graines else None,
+        partenaire=str(args.partenaire),
     )
     del k_avenirs
     _emit_instrument(args, report, formater_constat_marche2(report))
