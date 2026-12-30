@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4170 mesures, 230 calculs. 6 à jour, 0 à rejouer, 4164 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4171 mesures, 231 calculs. 6 à jour, 0 à rejouer, 4165 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -71,6 +71,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 P1 #18 : V = active - muette connue | B4_EXPERT | +0.03 arbres, sans marge | 64 trios |
 | Marche 2 P1 #15 : V = active - muette connue | B6_ROLLOUT | -0.30 arbres, sans marge | 64 trios |
 | Marche 2 P1 #18 : V = active - muette connue | B6_ROLLOUT | -0.56 arbres, sans marge | 64 trios |
+
+## tir-tir-m3bis-clandestin-a5
+
+30 déc. 2026 · historique · commit `b3f18f3` · `labo.py marche2-candidat --volet p3-clandestin --profils A5_OBSEDE_REVES --partenaire B6_ROLLOUT --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 960 parties |
 
 ## tir-tir-m3-passe-b-f2
 
