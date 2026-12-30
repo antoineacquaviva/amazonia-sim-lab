@@ -11,6 +11,7 @@ from bots.agents import (
     UniformRandomAgent,
     compute_wave2_confirm_assignments,
 )
+from bots.automates import AUTOMATE_KINDS, make_automate_agent
 from bots.beliefs import (
     brier_score,
     deduce_unseen_pieces,
@@ -39,6 +40,7 @@ from bots.valuation import (
 
 __all__ = (
     "AGENT_KINDS",
+    "AUTOMATE_KINDS",
     "DEFAULT_WEIGHTS",
     "FAMILLE3_KINDS",
     "AttentiveCoreAgent",
@@ -58,6 +60,7 @@ __all__ = (
     "deduce_unseen_pieces",
     "evaluate_state",
     "make_agent",
+    "make_automate_agent",
     "make_cross_play_team",
     "make_famille3_agent",
     "make_game_setup",

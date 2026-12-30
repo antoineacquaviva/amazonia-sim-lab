@@ -13,6 +13,7 @@ from bots.agents import (
     OccasionalCoreAgent,
     UniformRandomAgent,
 )
+from bots.automates import AUTOMATE_KINDS, make_automate_agent
 from bots.famille3 import FAMILLE3_KINDS, PRIME_EQUILIBRE_PCT, make_famille3_agent
 from bots.search import SearchReferenceAgent
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
@@ -56,6 +57,8 @@ AGENT_KINDS: tuple[str, ...] = (
     "B3_PRUDENT",
     # 6e style stratégique : Clairière / Éveil de la Forêt
     "STYLE_CLAIRIERE",
+    # Bibliothèque des 6 routines réflexes Marche 3bis (A1..A6)
+    *AUTOMATE_KINDS,
     # 3e famille indépendante (déroulement moteur sans barème)
     *FAMILLE3_KINDS,
 )
@@ -441,6 +444,9 @@ def make_agent(
                 else int(prime_equilibre_pct)
             ),
         )
+
+    if kind in AUTOMATE_KINDS:
+        return make_automate_agent(kind, bot_seed=bot_seed)
 
     raise ValueError(f"Profil d'agent inconnu : {kind!r}")
 

@@ -20,7 +20,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from bots import AGENT_KINDS, FamilyRandomAgent, make_game_setup
+from bots import AGENT_KINDS, AUTOMATE_KINDS, FamilyRandomAgent, make_game_setup
 from engine.assises import ALL_197_CIRCLES, ALL_394_STARTS, DIFFICULTIES, CircleSpec
 from engine.core import Action, Agent, play_game
 from engine.rng import GameScenario
@@ -46,6 +46,7 @@ _OTHER_KINDS: tuple[str, ...] = tuple(
     if k not in _HEURISTIC_KINDS
     and k not in _SEARCH_KINDS
     and k not in ("B0_UNIFORME", "B0_FAMILLES")
+    and k not in AUTOMATE_KINDS
 )
 
 
