@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4123 mesures, 218 calculs. 6 à jour, 0 à rejouer, 4117 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4126 mesures, 219 calculs. 6 à jour, 0 à rejouer, 4120 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -87,6 +87,16 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 64.58 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B4_SANS_APPARIEMENT | 66.22 %, descriptif | 579 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_SANS_APPARIEMENT | 67.61 %, descriptif | 197 parties |
+
+## tir-tir-m3-f2-p3-b6
+
+30 déc. 2026 · historique · commit `e69d9ea` · `labo.py marche2-candidat --volet p3-cooperation --reglage C6_FORET_12233_D23 --presage-seuils-json {"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]} --profils B6_ROLLOUT --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P3 (ablation_1b1:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | -0.03 ratio, sans marge | 960 paires |
+| Marche 2 P3 (convention_vs_muet:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | +0.10 ratio, sans marge | 197 paires |
+| Marche 2 P3 (heros_1expert:B6_ROLLOUT) : écart moyen de ratio | B6_ROLLOUT | -0.13 ratio, sans marge | 960 paires |
 
 ## tir-tir-m3-f1-v2-difficile
 
