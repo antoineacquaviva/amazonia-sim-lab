@@ -1,0 +1,17 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--profils",
+    "A1_GARDIEN_COEUR,A2_BLOQUEUR_CONTACT,A3_SENTINELLE_SECRET,A4_BATISSEUR_MECANIQUE,A5_OBSEDE_REVES,A6_COIN_DE_NAPPE",
+    "--plans",
+    "naturel,force",
+    "--graines",
+    "2",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
