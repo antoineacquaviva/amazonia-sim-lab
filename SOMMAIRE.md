@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4216 mesures, 241 calculs. 6 à jour, 0 à rejouer, 4210 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4217 mesures, 242 calculs. 6 à jour, 0 à rejouer, 4211 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -146,6 +146,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R12 | 51.15 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | R33 | 57.81 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R33 | 57.59 %, descriptif | 394 parties |
+
+## tir-tir-m3bis-clandestin-r33
+
+30 déc. 2026 · historique · commit `e19c8bd` · `labo.py marche2-candidat --volet p3-clandestin --profils R33 --partenaire B6_ROLLOUT --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 960 parties |
 
 ## tir-tir-m3bis-clandestin-a6
 
