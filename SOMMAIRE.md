@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4080 mesures, 205 calculs. 6 à jour, 0 à rejouer, 4074 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4082 mesures, 206 calculs. 6 à jour, 0 à rejouer, 4076 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,15 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-tir-m3-passe-b-f1
+
+30 déc. 2026 · historique · commit `96c46af` · `labo.py marche2-candidat --volet v1a-socle --plans force --reglage C3_POS_22_INS1 --presage-seuils-json {"#01":[8,11,12,13],"#03":[11,11,14,14],"#05":[8,10,14,14],"#13":[11,14,14,17],"#14":[8,10,14,16],"#15":[12,12,14,18],"#19":[6,6,8,9],"#20":[4,6,8,10],"#29":[5,7,9,11]} --profils B4_EXPERT,B6_ROLLOUT --graines 2 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 63.51 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT | 70.52 %, descriptif | 1158 parties |
 
 ## tir-tir-m3-passe-a-f2
 
