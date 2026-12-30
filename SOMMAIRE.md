@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4160 mesures, 227 calculs. 6 à jour, 0 à rejouer, 4154 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4166 mesures, 228 calculs. 6 à jour, 0 à rejouer, 4160 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -40,6 +40,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | A5_OBSEDE_REVES | 43.14 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | A6_COIN_DE_NAPPE | 54.44 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | A6_COIN_DE_NAPPE | 54.12 %, descriptif | 394 parties |
+
+## tir-tir-m3bis-p1-lien-oi
+
+30 déc. 2026 · historique · commit `db67c0c` · `labo.py marche2-candidat --volet p1-ablation --profils B3_ATTENTIF,B4_EXPERT,B6_ROLLOUT --tuiles 15,18 --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 P1 #15 : V = active - muette connue | B3_ATTENTIF | -0.12 arbres, sans marge | 64 trios |
+| Marche 2 P1 #18 : V = active - muette connue | B3_ATTENTIF | -0.05 arbres, sans marge | 64 trios |
+| Marche 2 P1 #15 : V = active - muette connue | B4_EXPERT | +0.45 arbres, sans marge | 64 trios |
+| Marche 2 P1 #18 : V = active - muette connue | B4_EXPERT | +0.03 arbres, sans marge | 64 trios |
+| Marche 2 P1 #15 : V = active - muette connue | B6_ROLLOUT | -0.30 arbres, sans marge | 64 trios |
+| Marche 2 P1 #18 : V = active - muette connue | B6_ROLLOUT | -0.56 arbres, sans marge | 64 trios |
 
 ## tir-tir-m3-passe-b-f2
 
