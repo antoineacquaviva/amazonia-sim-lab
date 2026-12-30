@@ -1,0 +1,136 @@
+{
+  "schema": "marche2-synthese-v1",
+  "holdout_mode": "EXPLORATION_M2_M3",
+  "nb_tirs": 7,
+  "tirs": [
+    "tir-m3bis-p1-lien-oi",
+    "tir-m3bis-v1a-b4",
+    "tir-m3bis-v1a-b6-x1",
+    "tir-m3bis-v1a-b6-x2",
+    "tir-m3bis-v1a-b6-x4-frc",
+    "tir-m3bis-v1a-b6-x4-nat",
+    "tir-m3bis-v1a-rapides"
+  ],
+  "parties_totales": 7944,
+  "decisions_non_retrouvees_total": 0,
+  "holdout_violations": 0,
+  "nb_journaux_lots": 6984,
+  "nb_trios_p1": 384,
+  "nb_rejeux_p2": 0,
+  "nb_paires_p3": 0,
+  "convergence_nb_lignes": 62,
+  "diagnostic_arbre_5_tests": {
+    "diagnostic": "tient probablement au joueur simulé",
+    "tests": [
+      {
+        "nom": "Test 1 — Concordance entre familles compétentes",
+        "resultat": false
+      },
+      {
+        "nom": "Test 2 — Stabilité selon le budget de calcul B6",
+        "resultat": true
+      },
+      {
+        "nom": "Test 3 — Écart net aux témoins B0/B1",
+        "resultat": true
+      },
+      {
+        "nom": "Test 4 — Regret en rejeu P2",
+        "resultat": null
+      },
+      {
+        "nom": "Test 5 — Ablation P1 et variété VAR-3",
+        "resultat": true
+      }
+    ]
+  },
+  "couple_scenes": {
+    "temoin": {
+      "ref": {
+        "circle_id": 28,
+        "circle_key": "N4-MRIO",
+        "n_players": 4,
+        "peuples": [
+          "MAMMIFERES",
+          "REPTILES",
+          "INSECTES",
+          "OISEAUX"
+        ],
+        "difficulty": "NORMAL",
+        "presage_id": "#14",
+        "scenario_seed": 276265665476046115,
+        "bot_seed": 548983298797571265,
+        "agent_kind": "B6_ROLLOUT_X4",
+        "convention_entraide": true
+      },
+      "score": 44,
+      "ratio": 1.0,
+      "tour_fin": 4,
+      "outcome": "TRIOMPHE_EVEIL",
+      "rejouable": true
+    },
+    "contre_scene": {
+      "ref": {
+        "circle_id": 90,
+        "circle_key": "N5-MROEI",
+        "n_players": 5,
+        "peuples": [
+          "MAMMIFERES",
+          "REPTILES",
+          "OISEAUX",
+          "ENTITES",
+          "INSECTES"
+        ],
+        "difficulty": "NORMAL",
+        "presage_id": "#05",
+        "scenario_seed": 23307443356570867,
+        "bot_seed": 2247848466807197875,
+        "agent_kind": "B3_ATTENTIF",
+        "convention_entraide": true
+      },
+      "score": 16,
+      "ratio": 0.2909090909090909,
+      "tour_fin": 7,
+      "outcome": "DECOMPTE_FINAL",
+      "rejouable": true
+    }
+  },
+  "sonde_depart_12_vs_23": {
+    "source": "lots_courants",
+    "depart_12_normal": {
+      "3J": 0.6500054896794025,
+      "4J": 0.6538746843434352,
+      "5J": 0.6526925837320551,
+      "6J": 0.6596930727023308
+    },
+    "depart_23_difficile": {
+      "3J": null,
+      "4J": null,
+      "5J": null,
+      "6J": null
+    },
+    "commentaire": "Étalon principal = Mode Normal (Départ 1-2) ; colonne Départ 2-3 fournie à titre comparatif uniquement."
+  },
+  "m0_integrite": {
+    "contrat": 0,
+    "comptables": 0,
+    "details": 0
+  },
+  "incomplets": {
+    "l1": {
+      "p1": [],
+      "p2": [],
+      "p3": []
+    },
+    "l2": {
+      "p1": [],
+      "p2": [],
+      "p3": []
+    },
+    "l3": {
+      "p1": [],
+      "p2": [],
+      "p3": []
+    }
+  }
+}
