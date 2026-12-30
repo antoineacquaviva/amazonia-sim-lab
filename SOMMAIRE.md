@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4180 mesures, 239 calculs. 6 à jour, 0 à rejouer, 4174 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4206 mesures, 240 calculs. 6 à jour, 0 à rejouer, 4200 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -64,6 +64,39 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 63.25 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 63.01 %, descriptif | 394 parties |
+
+## tir-tir-m3bis-recette-externes
+
+30 déc. 2026 · historique · commit `995294d` · `labo.py marche2-candidat --volet v1a-socle --profils R12,R35,R30,R31,R32,R33,R33_SANS_TENIR,E1_SECRET_NU,E1_SECRET_EQUIPE,E1_PAS_DEVANT,E1_RELAIS,E1_APPEL,E1_HARPIE --plans naturel,force --graines 2 --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_APPEL | 69.33 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_APPEL | 69.99 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_HARPIE | 64.49 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_HARPIE | 64.86 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_PAS_DEVANT | 61.47 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_PAS_DEVANT | 61.68 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_RELAIS | 63.06 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_RELAIS | 64.14 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_SECRET_EQUIPE | 62.22 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_SECRET_EQUIPE | 63.27 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_SECRET_NU | 53.96 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_SECRET_NU | 55.29 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R12 | 62.33 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R12 | 62.49 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R30 | 68.46 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R30 | 67.60 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R31 | 64.51 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R31 | 64.08 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R32 | 70.82 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R32 | 69.89 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R33_SANS_TENIR | 57.09 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R33_SANS_TENIR | 56.05 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R33 | 74.51 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R33 | 73.91 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R35 | 63.22 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R35 | 62.66 %, descriptif | 394 parties |
 
 ## tir-tir-m3bis-recette-a1-a6
 
