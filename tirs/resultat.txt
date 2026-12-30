@@ -1,0 +1,4 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils-graines B6_ROLLOUT_X4:1 --plans naturel --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 197 partie(s) en 854.42 s | dnr=0 | holdout_violations=0
+  B6_ROLLOUT_X4|naturel (n=197, NORMAL) : score=79.19% | T1-T4=6.09% | T5-T6=23.35% | T7=70.56%
+Machine : PyPy 3.11.17, 4 cœurs, 855 s, code 0
