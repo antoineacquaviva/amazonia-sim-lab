@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4132 mesures, 221 calculs. 6 à jour, 0 à rejouer, 4126 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4137 mesures, 222 calculs. 6 à jour, 0 à rejouer, 4131 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -44,6 +44,18 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | --- | --- | --- | --- |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 62.70 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT | 69.11 %, descriptif | 1158 parties |
+
+## tir-tir-m3-f2-v2-difficile
+
+30 déc. 2026 · historique · commit `766672c` · `labo.py marche2-candidat --volet v2-difficile --reglage C6_FORET_12233_D23 --presage-seuils-json {"#01":[8,9,11,11],"#03":[14,14,15,17],"#05":[9,13,13,14],"#13":[13,14,16,17],"#14":[8,13,14,19],"#15":[11,14,16,16],"#19":[5,8,9,11],"#20":[5,7,10,11],"#29":[6,8,11,13]} --profils B1_DEBUTANT,B4_EXPERT,B4_SANS_APPARIEMENT,B6_ROLLOUT,B6_ROLLOUT_X4 --workers 4`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (DIFFICILE, naturel) : score moyen pondéré | B1_DEBUTANT | 56.39 %, descriptif | 197 parties |
+| Marche 2 (DIFFICILE, naturel) : score moyen pondéré | B4_EXPERT | 64.45 %, descriptif | 197 parties |
+| Marche 2 (DIFFICILE, naturel) : score moyen pondéré | B4_SANS_APPARIEMENT | 66.48 %, descriptif | 197 parties |
+| Marche 2 (DIFFICILE, naturel) : score moyen pondéré | B6_ROLLOUT_X4 | 75.39 %, descriptif | 197 parties |
+| Marche 2 (DIFFICILE, naturel) : score moyen pondéré | B6_ROLLOUT | 67.17 %, descriptif | 197 parties |
 
 ## tir-tir-m3-f2-v1a-rapides
 
