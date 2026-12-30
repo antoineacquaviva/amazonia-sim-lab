@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "p3-clandestin",
+    "--profils",
+    "E1_SECRET_EQUIPE",
+    "--partenaire",
+    "B6_ROLLOUT",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
