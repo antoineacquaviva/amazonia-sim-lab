@@ -1,0 +1,5 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans force --reglage C3_POS_22_INS1 --presage-seuils-json '{"#01":[8,11,12,13],"#03":[11,11,14,14],"#05":[8,10,14,14],"#13":[11,14,14,17],"#14":[8,10,14,16],"#15":[12,12,14,18],"#19":[6,6,8,9],"#20":[4,6,8,10],"#29":[5,7,9,11]}' --profils B4_EXPERT,B6_ROLLOUT --graines 2 --workers 4
+Marche 2/3 [v1a-socle, reglage=C3_POS_22_INS1] : 2316 partie(s) en 1330.03 s | dnr=0 | holdout_violations=0
+  B4_EXPERT|force (n=1158, NORMAL) : score=63.51% | T1-T4=5.42% | T5-T6=16.86% | T7=77.72%
+  B6_ROLLOUT|force (n=1158, NORMAL) : score=70.52% | T1-T4=6.39% | T5-T6=20.77% | T7=72.84%
+Machine : PyPy 3.11.17, 4 cœurs, 1330 s, code 0
