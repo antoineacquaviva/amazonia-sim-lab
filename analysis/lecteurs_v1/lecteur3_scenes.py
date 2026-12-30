@@ -453,7 +453,7 @@ def _rendre_markdown_l3(
     lines = [
         "# Lecteur 3 — Scènes rejouables et décomposition exacte (Amazonia v1.0)",
         "",
-        f"Étalon unique prioritaire : Mode `{ETALON_PRIORITAIRE}` (Départ 1-2, 197 tables / 579 départs Présage).",
+        "Étalon unique prioritaire : Mode unique v1.0 (Départ 2-2 à 1 Insecte, 197 tables / 579 départs Présage).",
         "",
         "## 1. Repères par taille de table (`3J / 4J / 5J / 6J`)",
         "",

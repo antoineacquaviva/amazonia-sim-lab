@@ -682,7 +682,7 @@ def _rendre_markdown_l2(
     lines = [
         "# Lecteur 2 — Garde-fou épistémique et preuves (Amazonia v1.0)",
         "",
-        f"Niveaux de preuve : `●` établi, `◐` signal, `○` à porter sur table. Étalon : Mode `{ETALON_PRIORITAIRE}`.",
+        "Niveaux de preuve : `●` établi, `◐` signal, `○` à porter sur table. Étalon : Mode unique v1.0 (Départ 2-2 à 1 Insecte, 197 tables / 579 départs Présage).",
         "",
         "## 1. Contrôle d'intégrité (`INT`)",
         "",

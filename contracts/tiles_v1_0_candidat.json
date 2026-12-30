@@ -294,8 +294,8 @@
       "etiquettes": [
         {
           "etiquette": "OUVERTURE",
-          "code": "COLIBRI_RASSEMBLER_INSECTES",
-          "description": "Vous pouvez rassembler sur une seule parcelle boisée de ce lien jusqu'à 2 Insectes déjà en forêt sur d'autres parcelles de ce lien."
+          "code": "COLIBRI_DECALER_POSER_INSECTE",
+          "description": "Vous pouvez décaler d'1 case vers la gauche 1 jeton Machine de ce lien pour poser 1 Insecte de la réserve sur une parcelle boisée de ce lien."
         }
       ]
     },

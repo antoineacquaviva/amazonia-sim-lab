@@ -193,10 +193,13 @@ def generer_page_convergence(
     )
 
     # Gabarit volontairement resserré à ~65–80 lignes (strictement dans [60, 90])
+    has_difficile = sonde_depart_12_vs_23 is not None or any(
+        v is not None for v in sonde_cmp["depart_23_difficile"].values()
+    )
     lines = [
         f"# Page de convergence — {titre_lot}",
         "",
-        f"Étalon unique prioritaire : Mode `{ETALON_PRIORITAIRE}` (Départ 1-2, 197 tables / 579 départs Présage).",
+        "Étalon unique prioritaire : Mode unique v1.0 (Départ 2-2 à 1 Insecte, 197 tables / 579 départs Présage).",
         "Aucune note composite et aucune moyenne entre familles de joueurs simulés.",
         f"Réserve Marche 4 : mode `{rapport_l1['holdout']['mode']}` (politique `{rapport_l1['holdout']['policy']}`).",
         "",
@@ -210,7 +213,7 @@ def generer_page_convergence(
             "",
             "| Repère (sans moyenne inter-familles) | 3J | 4J | 5J | 6J |",
             "| --- | --- | --- | --- | --- |",
-            f"| Mode Normal B3/B4/B6 (ratio pondéré) | {format_part_pct(pt1['3J']['ratio_moy_pond'])} | {format_part_pct(pt1['4J']['ratio_moy_pond'])} | {format_part_pct(pt1['5J']['ratio_moy_pond'])} | {format_part_pct(pt1['6J']['ratio_moy_pond'])} |",
+            f"| Mode unique v1.0 B3/B4/B6 (ratio pondéré) | {format_part_pct(pt1['3J']['ratio_moy_pond'])} | {format_part_pct(pt1['4J']['ratio_moy_pond'])} | {format_part_pct(pt1['5J']['ratio_moy_pond'])} | {format_part_pct(pt1['6J']['ratio_moy_pond'])} |",
             f"| Colonne repère B1/B0 | {format_part_pct(pt1_rep['3J']['ratio_moy_pond'])} | {format_part_pct(pt1_rep['4J']['ratio_moy_pond'])} | {format_part_pct(pt1_rep['5J']['ratio_moy_pond'])} | {format_part_pct(pt1_rep['6J']['ratio_moy_pond'])} |",
             f"| Parties B3/B4/B6 comptées | {pt1['3J']['n']} | {pt1['4J']['n']} | {pt1['5J']['n']} | {pt1['6J']['n']} |",
             f"| Fins au Tour 7 (B3/B4/B6) | {pt1['3J']['t7_count']} | {pt1['4J']['t7_count']} | {pt1['5J']['t7_count']} | {pt1['6J']['t7_count']} |",
@@ -238,6 +241,11 @@ def generer_page_convergence(
         lines.append(
             f"| {pid} | {p['n']} | {p['arrets_t1_t3']} | {p['arrets_t4']} | {p['arrets_t5_t6']} | {format_part_pct(p['part_t1_t6'])} | {p['position_bande_15_35']} | {p['fins_t7']} | {p['presage_atteint_tour7']} |"
         )
+    sec4_title = (
+        "## 4. Carnet ciblé d'essais humains & sonde comparative"
+        if has_difficile
+        else "## 4. Carnet ciblé d'essais humains"
+    )
     lines.extend(
         [
             "",
@@ -249,23 +257,30 @@ def generer_page_convergence(
             f"- P1 décomposition signée : {nb_p1} trio(s) ; P3 écart de coordination moyen : {format_part_pct(m4['delta_coord_moy'])}.",
             f"- Couverture des cercles : {m5['nb_cercles_couverts']} sur {m5['nb_cercles_total']} (aucun plafond créatif `ZL-01`).",
             "",
-            "## 4. Carnet ciblé d'essais humains & sonde Départ 1-2 vs Départ 2-3",
+            sec4_title,
             "",
             "- Table physique (3 à 5 parties) : vérifier le ressenti sur les fins T4, T5–T6 et T7 avec Présage atteint.",
             "- BGA en direct : observer la fluidité des fenêtres simultanées et des choix de pose en Vague 2.",
             "- BGA en différé : suivre les arrêts séquentiels sans surcharge ni attente excessive.",
             f"- Points ouverts `?` à trancher autour de la table : {', '.join(POINTS_OUVERTS_4)}.",
-            "",
-            "### Encadré comparatif : Départ 1-2 (Normal) vs Départ 2-3 (Difficile)",
-            "",
-            "| Difficulté | 3J | 4J | 5J | 6J |",
-            "| --- | --- | --- | --- | --- |",
-            f"| Départ 1-2 (`NORMAL`, étalon) | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '3J')} | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '4J')} | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '5J')} | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '6J')} |",
-            f"| Départ 2-3 (`DIFFICILE`, sonde) | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '3J')} | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '4J')} | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '5J')} | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '6J')} |",
-            "",
-            f"- Note comparative : {sonde_cmp['commentaire']}",
-            f"- Part sous paravent en `2_POSE` : {format_part_pct(m4['part_sous_paravent_2pose_moy'])} ; secrets `OISEAUX_DE_RETENU` : {m3['oiseaux_de_retenu_count']}.",
         ]
+    )
+    if has_difficile:
+        lines.extend(
+            [
+                "",
+                "### Encadré comparatif : Mode Normal vs Mode Difficile",
+                "",
+                "| Difficulté | 3J | 4J | 5J | 6J |",
+                "| --- | --- | --- | --- | --- |",
+                f"| Départ étalon (`NORMAL`) | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '3J')} | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '4J')} | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '5J')} | {_fmt_sonde_cell(sonde_cmp['depart_12_normal'], '6J')} |",
+                f"| Sonde (`DIFFICILE`) | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '3J')} | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '4J')} | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '5J')} | {_fmt_sonde_cell(sonde_cmp['depart_23_difficile'], '6J')} |",
+                "",
+                f"- Note comparative : {sonde_cmp['commentaire']}",
+            ]
+        )
+    lines.append(
+        f"- Part sous paravent en `2_POSE` : {format_part_pct(m4['part_sous_paravent_2pose_moy'])} ; secrets `OISEAUX_DE_RETENU` : {m3['oiseaux_de_retenu_count']}."
     )
 
     # Garantie explicite de la fenêtre 60–90 lignes

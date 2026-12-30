@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "regle": "4A.2D S-Qualitatif",
-  "note": "9 cartes Présages — grille unique v2-Normal [3J, 4J, 5J, 6J] sans décalage de difficulté, surchargeable via GameConfig.central_track_overrides.",
+  "note": "9 cartes Présages — grille unique scellée v1.0 [3J, 4J, 5J, 6J] (Dossier 2 Marche 3bis, sans décalage de difficulté), surchargeable via GameConfig.central_track_overrides.",
   "cartes": [
     {
       "card_id": "#01",
@@ -10,7 +10,7 @@
       "nom": "Éveil — Sur place",
       "motif_qualitatif": "TACTIQUE_SUR_PLACE",
       "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si la Tactique de la case est Sur place.",
-      "piste_initiale": [9, 10, 11, 12]
+      "piste_initiale": [8, 10, 13, 14]
     },
     {
       "card_id": "#03",
@@ -19,7 +19,7 @@
       "nom": "Éveil — Profondeur (rangs 4 et Cœur)",
       "motif_qualitatif": "PARCELLE_RANG_4_OU_5",
       "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si le Combat a lieu sur la parcelle de rang 4 ou 5 (Cœur).",
-      "piste_initiale": [10, 11, 12, 13]
+      "piste_initiale": [11, 13, 14, 15]
     },
     {
       "card_id": "#05",
@@ -28,7 +28,7 @@
       "nom": "Éveil — Au loin",
       "motif_qualitatif": "TACTIQUE_AU_LOIN",
       "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si la Tactique de la case est Au loin.",
-      "piste_initiale": [8, 10, 12, 13]
+      "piste_initiale": [7, 11, 13, 15]
     },
     {
       "card_id": "#13",
@@ -37,7 +37,7 @@
       "nom": "Éveil — Abatteuse",
       "motif_qualitatif": "CONTRE_ABATTEUSE",
       "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases contre une Abatteuse.",
-      "piste_initiale": [11, 13, 14, 15]
+      "piste_initiale": [12, 15, 16, 16]
     },
     {
       "card_id": "#14",
@@ -46,7 +46,7 @@
       "nom": "Éveil — Bulldozer",
       "motif_qualitatif": "CONTRE_BULLDOZER",
       "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases contre un Bulldozer.",
-      "piste_initiale": [10, 12, 15, 17]
+      "piste_initiale": [8, 11, 15, 16]
     },
     {
       "card_id": "#15",
@@ -55,7 +55,7 @@
       "nom": "Éveil — Devant",
       "motif_qualitatif": "TACTIQUE_DEVANT",
       "description": "Chaque vraie Parade au Combat vaut 1 case, ou 2 cases si la Tactique de la case est Devant.",
-      "piste_initiale": [9, 12, 15, 17]
+      "piste_initiale": [12, 13, 16, 16]
     },
     {
       "card_id": "#19",
@@ -64,7 +64,7 @@
       "nom": "Sommeil — Jeton seul sur sa case",
       "motif_qualitatif": "SEUL_SUR_SA_CASE",
       "description": "Chaque jeton Machine Oublié vaut 1 case, ou 2 cases s'il était seul sur sa case au moment où il a été Oublié.",
-      "piste_initiale": [8, 10, 11, 13]
+      "piste_initiale": [9, 11, 12, 13]
     },
     {
       "card_id": "#20",
@@ -73,7 +73,7 @@
       "nom": "Sommeil — Bulldozer",
       "motif_qualitatif": "JETON_BULLDOZER",
       "description": "Chaque jeton Machine Oublié vaut 1 case, ou 2 cases si c'est un Bulldozer.",
-      "piste_initiale": [5, 7, 10, 12]
+      "piste_initiale": [6, 8, 10, 11]
     },
     {
       "card_id": "#29",

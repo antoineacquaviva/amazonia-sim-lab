@@ -977,7 +977,7 @@ def _rendre_markdown_l1(
     lines = [
         "# Lecteur 1 — Lecture causale et arbitrages (Amazonia v1.0)",
         "",
-        f"Étalon unique prioritaire : Mode `{ETALON_PRIORITAIRE}` (Départ 1-2, 197 tables / 579 départs Présage).",
+        "Étalon unique prioritaire : Mode unique v1.0 (Départ 2-2 à 1 Insecte, 197 tables / 579 départs Présage).",
         "",
         "## 1. Intégrité et lignes rouges (`LR-O1`)",
         "",

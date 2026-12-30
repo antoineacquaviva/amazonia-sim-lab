@@ -1257,95 +1257,70 @@ def _apply_14_piege(state: GameState, req: DecisionRequest, choice: Any) -> None
     _finish_effect(state)
 
 
-def _colibri_src_options(
-    state: GameState, tile_id: str, dst_r: int, dst_p: int
-) -> tuple[Action, ...]:
-    srcs = _lien_wooded_parcels(
-        state, tile_id, with_insectes_min=1, exclude_pos=(dst_r, dst_p)
-    )
-    opts: list[Action] = []
-    for sr, sp in srcs:
-        opts.append(("SRC_1", sr, sp))
-    for i, (sr1, sp1) in enumerate(srcs):
-        if state.rayons[sr1].parcel(sp1).insectes >= 2:
-            opts.append(("SRC_2", sr1, sp1, sr1, sp1))
-        for sr2, sp2 in srcs[i + 1 :]:
-            opts.append(("SRC_2", sr1, sp1, sr2, sp2))
-    return tuple(opts)
-
-
 def _eff_ouverture_15(state: GameState, tile_id: str) -> DecisionRequest | None:
-    """#15 Le Colibri (C.2A, 0 place) : rassemble sur 1 parcelle de ce lien jusqu'à 2 Insectes d'autres parcelles du lien."""
+    """#15 Le Colibri (Dossier 3, 0 place) : décale d'1 case à gauche 1 jeton Machine du lien pour poser 1 Insecte de réserve sur le lien."""
     ts = state.tiles.get(tile_id)
     if ts is None or ts.status != STATUS_ACTIF:
         return None
-    cur = _cur(state)
-    sub = cur.cand_effect_sub
-    if sub and sub[0] == "SRCS":
-        dr, dp = int(sub[1]), int(sub[2])
-        s_opts = _colibri_src_options(state, tile_id, dr, dp)
-        if not s_opts:
-            _finish_effect(state)
-            return None
-        return _opt_req(
-            state, tile_id, "CAND_15_SRCS", s_opts, etape="3_OUVERTURE_ASSAUT", moment="COLIBRI_SRCS"
-        )
-    # Destinations admissibles : parcelles boisées de ce lien ayant >= 1 Insecte sur les AUTRES parcelles du lien
-    dests = [
-        (dr, dp)
-        for dr, dp in _lien_wooded_parcels(state, tile_id)
-        if _lien_wooded_parcels(state, tile_id, with_insectes_min=1, exclude_pos=(dr, dp))
-    ]
-    if not dests:
+    if state.config.is_tile_power_disabled("#15", etiquette="OUVERTURE"):
         return None
+    if state.reserve_insectes < 1:
+        return None
+    machines = [
+        (rs, mt, col)
+        for rs, mt, col in _lien_machines_on_track(state, tile_id)
+        if 2 <= col <= TRACK_LEN
+    ]
+    if not machines:
+        return None
+    parcels = _lien_wooded_parcels(state, tile_id)
+    if not parcels:
+        return None
+    peuples = state.config.peuples
     opts: list[Action] = [("PASSER",)]
-    for dr, dp in dests:
-        opts.append(("RASSEMBLER_SUR", dr, dp))
+    for ms, mt, _col in machines:
+        mp = peuples[ms]
+        for dr, dp in parcels:
+            opts.append(("COLIBRI_DECALER_POSER", mp, mt, peuples[dr], dp))
     return _opt_req(
-        state, tile_id, "CAND_15_DEST", tuple(opts), etape="3_OUVERTURE_ASSAUT", moment="COLIBRI_DEST"
+        state,
+        tile_id,
+        "CAND_15_COLIBRI",
+        tuple(opts),
+        etape="3_OUVERTURE_ASSAUT",
+        moment="COLIBRI_DECALER_POSER",
     )
 
 
-def _apply_15_dest(state: GameState, req: DecisionRequest, choice: Any) -> None:
+def _apply_15_colibri(state: GameState, req: DecisionRequest, choice: Any) -> None:
     if choice[0] == "PASSER":
         return
-    dr, dp = int(choice[1]), int(choice[2])
-    _cur(state).cand_effect_sub = ("SRCS", dr, dp)
-
-
-def _apply_15_srcs(state: GameState, req: DecisionRequest, choice: Any) -> None:
-    cur = _cur(state)
-    dr, dp = int(cur.cand_effect_sub[1]), int(cur.cand_effect_sub[2])
-    if choice[0] == "SRC_1":
-        sr, sp = int(choice[1]), int(choice[2])
-        state.rayons[sr].parcel(sp).insectes -= 1
-        state.rayons[dr].parcel(dp).insectes += 1
-        state.record_tile_activation("#15")
-        _j_card(
-            state,
-            "#15",
-            "COLIBRI_RASSEMBLE",
-            col=0,
-            detail=f"src_secteur={sr};src_parcelle={sp};dst_secteur={dr};dst_parcelle={dp};nb=1",
-        )
-    elif choice[0] == "SRC_2":
-        sr1, sp1, sr2, sp2 = int(choice[1]), int(choice[2]), int(choice[3]), int(choice[4])
-        state.rayons[sr1].parcel(sp1).insectes -= 1
-        state.rayons[sr2].parcel(sp2).insectes -= 1
-        state.rayons[dr].parcel(dp).insectes += 2
-        state.record_tile_activation("#15")
-        _j_card(
-            state,
-            "#15",
-            "COLIBRI_RASSEMBLE",
-            col=0,
-            detail=(
-                f"src1_secteur={sr1};src1_parcelle={sp1};"
-                f"src2_secteur={sr2};src2_parcelle={sp2};"
-                f"dst_secteur={dr};dst_parcelle={dp};nb=2"
-            ),
-        )
-    _finish_effect(state)
+    ms = state.config.seat_of(str(choice[1]))
+    mt = str(choice[2])
+    dr = state.config.seat_of(str(choice[3]))
+    dp = int(choice[4])
+    assert ms is not None and dr is not None
+    mach = state.rayons[ms].machine(mt)
+    c0 = mach.track_col
+    assert 2 <= c0 <= TRACK_LEN
+    c1 = c0 - 1
+    mach.track_col = c1
+    state.reserve_insectes -= 1
+    state.rayons[dr].parcel(dp).insectes += 1
+    jid = _jeton_id(state, ms, mt)
+    s_p = _decideur_seat(state, "#15")
+    state.record_tile_activation("#15")
+    _j_card(
+        state,
+        "#15",
+        "COLIBRI_DECALER_POSER",
+        col=0,
+        detail=(
+            f"jeton={jid};decideur_seat={s_p};col_avant={c0};col_apres={c1};"
+            f"pos_avant={mach.pos};pos_apres={mach.pos};delta=-1;"
+            f"dst_secteur={dr};dst_parcelle={dp};nb=1"
+        ),
+    )
 
 
 # =====================================================================
@@ -2092,8 +2067,7 @@ def install_all_candidat_card_effects() -> None:
     register_effect_applier("CAND_13_INS", _apply_13_ins)
     register_effect_applier("CAND_14_DEPLOY", _apply_14_deploy)
     register_effect_applier("CAND_14_PIEGE", _apply_14_piege)
-    register_effect_applier("CAND_15_DEST", _apply_15_dest)
-    register_effect_applier("CAND_15_SRCS", _apply_15_srcs)
+    register_effect_applier("CAND_15_COLIBRI", _apply_15_colibri)
     register_effect_applier("CAND_17_BIVOUAC", _apply_17_bivouac)
     register_effect_applier("CAND_18_PONTE", _apply_18_ponte)
     register_effect_applier("CAND_19_RUCHE", _apply_19_ruche)

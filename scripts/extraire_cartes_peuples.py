@@ -71,7 +71,7 @@ TILE_ACTIVATION_ACTIONS: dict[str, frozenset[str]] = {
     "#12": frozenset({"IBIJAU_ECHANGE_JETONS"}),
     "#13": frozenset({"TAMANOIR_RECUL"}),
     "#14": frozenset({"TEJU_DEPLOY"}),
-    "#15": frozenset({"COLIBRI_RASSEMBLE"}),
+    "#15": frozenset({"COLIBRI_DECALER_POSER"}),
     "#16": frozenset({"PONTE_NID", "TERMITIERE_MAINTIEN_INSECTES"}),
     "#17": frozenset({"PONTE_NID", "OUBLI_MACHINE"}),
     "#18": frozenset({"GUEPIER_PONTE_LIBRE"}),

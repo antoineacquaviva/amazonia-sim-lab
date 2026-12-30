@@ -169,6 +169,19 @@
   - `docs/RAPPORT_MARCHE3_F2_CONVERGENCE.md`, `RAPPORT_MARCHE3_F2_LECTEUR1.md`, `RAPPORT_MARCHE3_F2_LECTEUR2.md`, `RAPPORT_MARCHE3_F2_LECTEUR3.md`, `RAPPORT_MARCHE3_F2_CARTES_PEUPLES.md` & `data/marche3/f2/*.json`
 - **Résumé des preuves finales :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats OK (`0` écart), `ruff check .` (`All checks passed!`), `pyright` (`0 errors, 0 warnings, 0 informations`), `pytest` complet par lots disjoints, portes `verify_lot` `[1..3, 7]` (`run_fuzzer(300)`) OK, `git diff --exit-code 9462e29 -- docs/sources_v9/ docs/lecteurs_v1/ tests/temoins_rc5.json contracts/tiles_v1_0_rc1.json bots/famille3.py` strictement vide (ainsi que `bots/` entier).
 
+## MISSION_3BIS_1
+
+- **Statut :** `VERT`
+- **Périmètre :** Commit moteur & contrats seuls (Dossiers 1, 2 et 3 scellés sous `v1_0_candidat`, `bots/` strictement intact, `v1_0_rc` strictement inchangé).
+- **Dossier 1 (`C.9-Dossier1-ModeNormalUnique`) :**
+  - `engine/state.py` : réglage scellé `F1` (`C3_POS_22_INS1`) promu en mise en place native par défaut de `v1_0_candidat` `NORMAL` (secteurs `(1,1,2,3,4)`, horloge `H0`, Bulldozer `2` / Abatteuse `2`, Piège Reptiles `3` + `2` réserve, `1` Insecte en `3` + `4` réserve, Anneau Entités sur Abatteuse + `2` réserve). Toutes les surcharges Marche 3 (`4d5acf3`) sont conservées. `v1_0_rc` inchangé.
+  - `analysis/lecteurs_v1/` (`convergence.py`, `lecteur1_causal.py`, `lecteur2_garde_fou.py`, `lecteur3_scenes.py`) : en-tête mis à jour vers `Mode unique v1.0 (Départ 2-2 à 1 Insecte, 197 tables / 579 départs Présage)` et encadré comparatif *Mode Difficile* rendu purement optionnel (omis lorsqu'aucune donnée Difficile n'est fournie).
+- **Dossier 2 (`C.9-Dossier2-GrillePresagesV1`) :**
+  - `contracts/fin_alternative_v1.json`, `docs/REGLES_V1_CANDIDAT_MOTEUR.md`, `tests/test_fin_alternative_journal.py`, `tests/test_raccords_2b1_journal.py` mis à jour avec la grille scellée `[3J, 4J, 5J, 6J]`.
+- **Dossier 3 (`C.9-Dossier3-EquiteLiens-Colibri`) :**
+  - Refonte chirurgicale de `#15 Le Colibri` seul dans `contracts/tiles_v1_0_candidat.json`, `engine/candidat_cards.py` (`CAND_15_COLIBRI` atomique avec noms de Peuples canoniques, décalage `c -> c-1` sur cases `2..6` + pose d'1 Insecte de réserve sur parcelle boisée du lien, `COLIBRI_DECALER_POSER` dans `FactJournal`), `docs/REGLES_V1_CANDIDAT_MOTEUR.md` (avec correction de la coquille de `#18 Le Guêpier`) et `scripts/extraire_cartes_peuples.py`.
+- **Résumé des preuves :** `653/653` témoins `v1.0-rc` OK (`0` écart), `21/21` témoins candidats régénérés et OK, `ruff check .` (`All checks passed!`), `pyright` (`0 errors, 0 warnings, 0 informations`), portes `verify_lot` `[1..3, 7]` (`run_fuzzer(300)`) OK, `pytest` vert (catalogue/fin_alternative/raccords/lecteurs `65/65`, chassis/socle `17/17`, marche3/mission4 `33/33`, tests RC `coeur_scelle`/`fiche_regles_rc5`/`d3b_moteur`), `git diff --exit-code 8706cbe -- docs/sources_v9/ docs/lecteurs_v1/ tests/temoins_rc5.json contracts/tiles_v1_0_rc1.json bots/` strictement vide.
+
 ## INCIDENTS_OU_RELIQUATS
 
 *Aucun incident bloquant. Le portique `52600165880` (`timeout-minutes: 25`) a été relevé à `45` minutes (`cebaf28`) et revalidé vert (`52605808073`). L'assemblage local des journaux s'exécute en mode `--step` monocœur dans `scripts/generer_rapports_marche2.py` pour rester sous la limite VM de 600 s par commande sans swap mémoire. Sur la VM de session (Xeon 2,00 GHz), la borne chronométrée CPython `4,50 s` d'une partie 4J dans `tests/test_famille3_bots.py` oscille à `4,48–4,63 s` (comme sur le commit initial `d584ed5` à `4,49 s`, à `deroulements = 965` et `nr = 0` strictement identiques).*

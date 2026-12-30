@@ -608,34 +608,106 @@ def test_card_14_teju() -> None:
 
 
 def test_card_15_colibri() -> None:
+    from analysis.lecteurs_v1.journal_io import validate_fact_journal
+
+    # Négatif 1 : aucun jeton Machine du lien sur 2..6 (uniquement en case 1 et hors lien)
     st = _new_cand_state("#15")
     so = st.config.seat_of(PEUPLE_OISEAUX)
     si = st.config.seat_of(PEUPLE_INSECTES)
+    other = next(s for s in range(st.config.n_players) if s not in (so, si))
     assert so is not None and si is not None
     ts = st.tiles["#15"]
     ts.status = STATUS_ACTIF
-    # Négatif : aucun Insecte en forêt sur ce lien
-    for r_s in (so, si):
-        for p in st.rayons[r_s].parcelles:
-            p.insectes = 0
+    _put_on_track(st, so, MACHINE_ABATTEUSE, 1)
+    _put_on_track(st, other, MACHINE_BULLDOZER, 4)
     assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",)) == []
 
-    # Positif : 0 place, rassemble 2 Insectes depuis d'autres parcelles du lien vers (so, 4)
-    st.rayons[si].parcel(2).insectes = 1
-    st.rayons[si].parcel(3).insectes = 1
-    st.reserve_insectes = 3
+    # Négatif 2 : réserve d'Insectes vide -> 0 arrêt
+    _put_on_track(st, si, MACHINE_BULLDOZER, 4)
+    old_res = st.reserve_insectes
+    st.reserve_insectes = 0
+    assert _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",)) == []
+    st.reserve_insectes = old_res
 
-    def pick_15(req):
-        if req.context == "CAND_15_DEST":
-            return ("RASSEMBLER_SUR", so, 4)
-        return next(o for o in req.options if o[0] == "SRC_2")
+    # Négatif 3 : sonde 3 bras (neutralized_tiles / hidden_neutralized_tiles) -> 0 arrêt
+    for vis_neut, hid_neut in (
+        (frozenset({"#15"}), frozenset()),
+        (frozenset(), frozenset({"#15"})),
+    ):
+        st_n = GameState(
+            GameConfig(
+                peuples=st.config.peuples,
+                difficulty="NORMAL",
+                ruleset_profile=RULESET_PROFILE_CANDIDAT,
+                neutralized_tiles=vis_neut,
+                hidden_neutralized_tiles=hid_neut,
+            )
+        )
+        st_n.tiles["#15"].status = STATUS_ACTIF
+        _put_on_track(st_n, st_n.config.seat_of(PEUPLE_OISEAUX) or 0, MACHINE_ABATTEUSE, 3)
+        assert _run_stage(st_n, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",)) == []
 
-    _run_stage(st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",), pick=pick_15)
-    assert st.rayons[so].parcel(4).insectes == 2
-    assert st.rayons[si].parcel(2).insectes == 0
-    assert st.rayons[si].parcel(3).insectes == 0
-    assert _has_card_op(st, "#15", "COLIBRI_RASSEMBLE")
+    # Positif 1 : PASSER possible sans altérer l'état
+    res_before = st.reserve_insectes
+    ins_so4_before = st.rayons[so].parcel(4).insectes
+    reqs_pass = _run_stage(
+        st, "3_OUVERTURE_ASSAUT", ETIQ_OUVERTURE, ("#15",), pick=lambda r: ("PASSER",)
+    )
+    assert len(reqs_pass) == 1
+    opts = reqs_pass[0].options
+    assert ("PASSER",) in opts
+    # Jeton Oiseaux en case 1 exclu, jeton hors lien exclu, jeton Insectes en case 4 inclus
+    assert not any(o[0] == "COLIBRI_DECALER_POSER" and o[1] == PEUPLE_OISEAUX for o in opts)
+    assert not any(
+        o[0] == "COLIBRI_DECALER_POSER" and o[1] == st.config.peuples[other] for o in opts
+    )
+    assert ("COLIBRI_DECALER_POSER", PEUPLE_INSECTES, MACHINE_BULLDOZER, PEUPLE_OISEAUX, 4) in opts
+    assert st.rayons[si].machine(MACHINE_BULLDOZER).track_col == 4
+    assert st.reserve_insectes == res_before
+    assert st.rayons[so].parcel(4).insectes == ins_so4_before
+
+    # Positif 2 : décalage 4 -> 3 sur jeton Insectes + pose d'1 Insecte de la réserve sur (so, 4)
+    _run_stage(
+        st,
+        "3_OUVERTURE_ASSAUT",
+        ETIQ_OUVERTURE,
+        ("#15",),
+        pick=lambda r: ("COLIBRI_DECALER_POSER", PEUPLE_INSECTES, MACHINE_BULLDOZER, PEUPLE_OISEAUX, 4),
+    )
+    assert st.rayons[si].machine(MACHINE_BULLDOZER).track_col == 3
+    assert st.reserve_insectes == res_before - 1
+    assert st.rayons[so].parcel(4).insectes == ins_so4_before + 1
+    assert _has_card_op(st, "#15", "COLIBRI_DECALER_POSER")
     assert audit_invariants(st) == []
+
+    # Positif 3 : décalage d'un jeton Oiseaux + pose sur secteur Insectes + contrôle M0.1
+    st2 = _new_cand_state("#15")
+    so2 = st2.config.seat_of(PEUPLE_OISEAUX)
+    si2 = st2.config.seat_of(PEUPLE_INSECTES)
+    assert so2 is not None and si2 is not None
+    st2.tiles["#15"].status = STATUS_ACTIF
+    _put_on_track(st2, so2, MACHINE_ABATTEUSE, 2)
+    res2_before = st2.reserve_insectes
+    ins_si2_before = st2.rayons[si2].parcel(2).insectes
+    _run_stage(
+        st2,
+        "3_OUVERTURE_ASSAUT",
+        ETIQ_OUVERTURE,
+        ("#15",),
+        pick=lambda r: ("COLIBRI_DECALER_POSER", PEUPLE_OISEAUX, MACHINE_ABATTEUSE, PEUPLE_INSECTES, 2),
+    )
+    assert st2.rayons[so2].machine(MACHINE_ABATTEUSE).track_col == 1
+    assert st2.reserve_insectes == res2_before - 1
+    assert st2.rayons[si2].parcel(2).insectes == ins_si2_before + 1
+    assert st2.fact_journal is not None
+    rep, _ = validate_fact_journal(st2.fact_journal.to_dict(), strict_details=True)
+    assert rep.ok_details and not rep.detail_errors
+    assert rep.anomalies == ("result_absent",)
+    op15 = next(
+        op for op in st2.fact_journal.operations if op["action"] == "COLIBRI_DECALER_POSER"
+    )
+    assert "col_avant=2;col_apres=1;" in op15["detail"]
+    assert audit_invariants(st2) == []
 
 
 # =====================================================================
@@ -1380,4 +1452,85 @@ def test_joint_color_choices_and_twist_21_and_relay_23() -> None:
     nr, np = st3.tiles["#16"].nid_pos
     assert "#16" in st3.rayons[nr].parcel(np).nids
     assert audit_invariants(st3) == []
+
+
+def test_mise_en_place_defaut_v1_candidat_et_inertie_rc() -> None:
+    from engine.state import PEUPLE_ENTITES, PEUPLE_REPTILES, RULESET_PROFILE_RC
+
+    peuples = (
+        PEUPLE_MAMMIFERES,
+        PEUPLE_REPTILES,
+        PEUPLE_OISEAUX,
+        PEUPLE_HUMAINS,
+        PEUPLE_ENTITES,
+        PEUPLE_INSECTES,
+    )
+    cfg_cand = GameConfig(peuples=peuples, difficulty="NORMAL", ruleset_profile=RULESET_PROFILE_CANDIDAT)
+    st_cand = GameState(cfg_cand)
+    assert (cfg_cand.start_bulldozer, cfg_cand.start_abatteuse) == (2, 2)
+    assert all((r.bulldozer.pos, r.abatteuse.pos) == (2, 2) for r in st_cand.rayons)
+    assert all(r.parcel(1).arbres_debout == 1 for r in st_cand.rayons)
+    sr = cfg_cand.seat_of(PEUPLE_REPTILES)
+    si = cfg_cand.seat_of(PEUPLE_INSECTES)
+    se = cfg_cand.seat_of(PEUPLE_ENTITES)
+    assert sr is not None and si is not None and se is not None
+    assert [p.rang for p in st_cand.rayons[sr].parcelles if p.piege] == [3]
+    assert st_cand.reserve_pieges == 2
+    assert [(p.rang, p.insectes) for p in st_cand.rayons[si].parcelles if p.insectes] == [(3, 1)]
+    assert st_cand.reserve_insectes == 4
+    assert st_cand.rayons[se].abatteuse.anneaux == 1
+    assert st_cand.reserve_anneaux == 2
+    assert audit_invariants(st_cand) == []
+
+    # Inertie stricte v1.0-rc
+    cfg_rc = GameConfig(peuples=peuples, difficulty="NORMAL", ruleset_profile=RULESET_PROFILE_RC)
+    st_rc = GameState(cfg_rc)
+    assert (cfg_rc.start_bulldozer, cfg_rc.start_abatteuse) == (1, 2)
+    assert all((r.bulldozer.pos, r.abatteuse.pos) == (1, 2) for r in st_rc.rayons)
+    assert st_rc.reserve_pieges == 1
+    assert [(p.rang, p.insectes) for p in st_rc.rayons[si].parcelles if p.insectes] == [
+        (2, 1),
+        (3, 1),
+    ]
+    assert st_rc.reserve_insectes == 3
+    assert audit_invariants(st_rc) == []
+
+
+def test_symetrie_colibri_15_toutes_familles_bots() -> None:
+    from analysis.lecteurs_v1.journal_io import validate_fact_journal
+    from bots.famille3 import RolloutAgent
+    from engine.assises import ALL_394_ORIENTED_CIRCLES
+
+    cid = next(c.circle_id for c in ALL_197_CIRCLES if c.n_players == 3 and "#15" in c.active_tiles)
+    direct, miroir = (oc.peuples for oc in ALL_394_ORIENTED_CIRCLES if oc.circle_id == cid)
+    rot1 = direct[1:] + direct[:1]
+
+    for idx, bot_kind in enumerate(("B0_UNIFORME", "B1_DEBUTANT", "B3_ATTENTIF", "B4_EXPERT", "B6_ROLLOUT")):
+        sc_seed = 41500 + idx * 31
+        bt_seed = 815 + idx
+        outcomes: list[tuple[int, str, int, tuple[int, ...]]] = []
+        for orient in (direct, miroir, rot1):
+            cfg = GameConfig(
+                peuples=orient,
+                difficulty="NORMAL",
+                ruleset_profile=RULESET_PROFILE_CANDIDAT,
+                central_card_override="#15",
+            )
+            st = GameState(cfg, record_journal=True)
+            ag = make_agent(bot_kind, bot_seed=bt_seed)
+            res = play_game(st, GameScenario.generate(sc_seed), ag, check_invariants=True)
+            assert audit_invariants(st) == []
+            assert_assaut_pauses_valid(st)
+            if isinstance(ag, RolloutAgent):
+                assert ag.decisions_non_retrouvees == 0
+            assert st.fact_journal is not None
+            rep, _ = validate_fact_journal(st.fact_journal.to_dict(), strict_details=True)
+            assert rep.ok_contrat and rep.ok_comptable and rep.ok_details and not rep.detail_errors
+            by_peuple = tuple(
+                st.rayons[st.config.seat_of(p) or 0].total_arbres()
+                for p in sorted(orient)
+            )
+            outcomes.append((res.tour_fin, res.outcome, res.score_final, by_peuple))
+        assert outcomes[0] == outcomes[1] == outcomes[2], (bot_kind, outcomes)
+
 

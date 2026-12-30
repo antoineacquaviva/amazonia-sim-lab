@@ -380,7 +380,10 @@ class GameConfig:
             raise ValueError(
                 "Dotation de départ hors bornes (Pièges 0..2, anneaux 0..3, Insectes 0..5)"
             )
-        sb_def, sa_def = DIFFICULTY_POSITIONS[self.difficulty]
+        if self.ruleset_profile == RULESET_PROFILE_CANDIDAT and self.difficulty == "NORMAL":
+            sb_def, sa_def = (2, 2)
+        else:
+            sb_def, sa_def = DIFFICULTY_POSITIONS[self.difficulty]
         if self.parcelle_init_bulldozer is not None:
             if (
                 not isinstance(self.parcelle_init_bulldozer, int)
@@ -1611,12 +1614,19 @@ class GameState:
                     self.rayons[si].parcel(p_rang_ins).insectes += 1
                     self.reserve_insectes -= 1
             else:
-                nb_ins_poses = (
-                    2 if config.insectes_depart_2 else config.dotation_insectes_poses
-                )
-                for k in range(nb_ins_poses):
-                    self.rayons[si].parcel(min(5, config.start_abatteuse + k)).insectes += 1
+                if (
+                    config.ruleset_profile == RULESET_PROFILE_CANDIDAT
+                    and config.difficulty == "NORMAL"
+                ):
+                    self.rayons[si].parcel(min(5, config.start_abatteuse + 1)).insectes += 1
                     self.reserve_insectes -= 1
+                else:
+                    nb_ins_poses = (
+                        2 if config.insectes_depart_2 else config.dotation_insectes_poses
+                    )
+                    for k in range(nb_ins_poses):
+                        self.rayons[si].parcel(min(5, config.start_abatteuse + k)).insectes += 1
+                        self.reserve_insectes -= 1
 
         self.seat_draws: list[SeatDrawState] = [SeatDrawState() for _ in range(n)]
         self.palets_retires: int = 0

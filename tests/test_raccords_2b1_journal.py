@@ -160,14 +160,14 @@ def test_docs_lecteurs_v1_archives_utf8_sans_bom() -> None:
 def test_grille_unique_v2_normal_sans_decalage_difficulte() -> None:
     data = json.loads((ROOT / "contracts" / "fin_alternative_v1.json").read_text("utf-8"))
     expected = {
-        "#01": [9, 10, 11, 12],
-        "#03": [10, 11, 12, 13],
-        "#05": [8, 10, 12, 13],
-        "#13": [11, 13, 14, 15],
-        "#14": [10, 12, 15, 17],
-        "#15": [9, 12, 15, 17],
-        "#19": [8, 10, 11, 13],
-        "#20": [5, 7, 10, 12],
+        "#01": [8, 10, 13, 14],
+        "#03": [11, 13, 14, 15],
+        "#05": [7, 11, 13, 15],
+        "#13": [12, 15, 16, 16],
+        "#14": [8, 11, 15, 16],
+        "#15": [12, 13, 16, 16],
+        "#19": [9, 11, 12, 13],
+        "#20": [6, 8, 10, 11],
         "#29": [7, 9, 11, 13],
     }
     cartes_by_id = {c["card_id"]: c for c in data["cartes"]}

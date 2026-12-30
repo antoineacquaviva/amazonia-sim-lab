@@ -17,11 +17,13 @@ Le jeu historique `v1.0-rc` reste disponible par défaut sous `ruleset_profile="
 | Peuple | Capacité propre |
 | --- | --- |
 | Mammifères | **Duel** (`1` en réserve) : `+1 Défense` si accompagné d'au moins `1` vrai Défenseur (un Duel resté seul vaut `0`). |
-| Reptiles | **Piège** (`1` posé au départ + `2` en réserve = `3` total) : déclenché après l'Avance (même *Sur place*), Recule la machine d'1 parcelle boisée et remet son jeton au sac. Action d'Accalmie : *Tendre un Piège*. |
+| Reptiles | **Piège** (`1` posé au départ en parcelle `3` + `2` en réserve = `3` total) : déclenché après l'Avance (même *Sur place*), Recule la machine d'1 parcelle boisée et remet son jeton au sac. Action d'Accalmie : *Tendre un Piège*. |
 | Oiseaux | Lancent **2 dés** sous paravent ; auto-résolution à 0 clic sur un double ; sinon pré-choix secret dès la 2e vague (sans fuite des poses V2 adverses), réajustable en confirmation dès qu'au moins 1 pion est *En réflexion* à la table. |
 | Humains | **Tambour d'appel** (`1` en réserve) : joignable à la pose sur un Rêve sans vrai Défenseur (`STATUS_ACTIF` en V1/V2 ou `STATUS_A_CONSTRUIRE` en V2) ; dès qu'un Rêve porte `>= 2` vrais Défenseurs (à l'issue de la vague ou via `#11`), il retourne en réserve. |
 | Entités | **Anneaux** (`1` posé sur Abatteuse + `2` en réserve = `3` total, **plafond uniforme de 1 Anneau par machine**) : avant l'Avance, retire l'Anneau et remet le jeton au sac. Un Oubli de Rêve auquel participent les Entités pose 1 Anneau sur les machines Oubliées non annelées (choix Entités en cas de pénurie). |
-| Insectes | **Insectes** (`5` total) : `+1 Défense` par Insecte présent ; retournent en réserve après une Parade (sauf `#16`). |
+| Insectes | **Insectes** (`1` posé au départ en parcelle `3` + `4` en réserve = `5` total) : `+1 Défense` par Insecte présent ; retournent en réserve après une Parade (sauf `#16`). |
+
+Mise en place par défaut (`NORMAL`, mode unique `v1.0`, réglage scellé `F1` / `C3_POS_22_INS1`) : secteurs `(1, 1, 2, 3, 4)` (`11` Arbres initiaux), horloge `H0`, **Bulldozer en parcelle `2` et Abatteuse en parcelle `2`** (la parcelle `1` démarre boisée derrière elles).
 
 ## 2. Déroulement d'un tour en 4 étapes (`C.1B`, `C.2-Socle`, `C.2-Grammaire`)
 
@@ -61,10 +63,10 @@ Toutes les cartes ont **2 places de chantier**.
 | `#12` | L'Ibijau | GARDIEN | Oiseaux -> Entités | **0** | +1 | `OUVERTURE` | Facultatif ; échange de case 2 jetons Machine sur des cases différentes (`>= 1` de ce lien). |
 | `#13` | Le Tamanoir | GARDIEN | Mammifères -> Insectes | **0** | +1 | `OUVERTURE` | Facultatif ; rend 1 Insecte de ce lien en réserve pour Reculer effectivement d'1 parcelle boisée 1 machine de ce lien. |
 | `#14` | Le Téju | GARDIEN | Reptiles -> Insectes | 2 | +1 | `OUVERTURE` | Déploie (impératif) ensemble ; peut échanger 1 Piège du lien contre 1 ou 2 Insectes de réserve. |
-| `#15` | Le Colibri | GARDIEN | Oiseaux -> Insectes | **0** | +1 | `OUVERTURE` | Facultatif ; rassemble sur 1 parcelle boisée de ce lien jusqu'à 2 Insectes déjà en forêt sur d'autres parcelles du lien. |
+| `#15` | Le Colibri | GARDIEN | Oiseaux -> Insectes | **0** | +1 | `OUVERTURE` | Facultatif ; décale d'1 case vers la gauche 1 jeton Machine de ce lien (cases `2..6`) pour poser 1 Insecte de la réserve sur une parcelle boisée de ce lien. |
 | `#16` | La Termitière-Cathédrale | NID | Insectes -> Mammifères | 0 | +2 | `CLOTURE`, `ASSAUT` | Ponte ; maintient tous ses Insectes après Parade sur sa parcelle. |
 | `#17` | Le Bivouac des Légionnaires | NID | Insectes -> Reptiles | 0 | +2 | `CLOTURE`, `OUVERTURE` | Ponte ; facultatif, 2 Insectes d'ici pour Oublier 1 jeton **de la table** et se déplacer sous cette machine (y compris hors lien ou avec un autre Nid). |
-| `#18` | Le Guêpier des Hautes Cimes | NID | Insectes -> Oiseaux | 0 | +2 | `CLOTURE` | Ponte + ponte libre impérative d'1 second Insecte (si réserve > 0) sur ce lien. |
+| `#18` | Le Guêpier des Hautes Cimes | NID | Insectes -> Oiseaux | 0 | +2 | `CLOTURE` | Unique Ponte libre en Clôture (remplace la Ponte ordinaire) : pose 1 Insecte de la réserve sur n'importe quelle parcelle boisée de ce lien. |
 | `#19` | La Ruche des Mélipones | NID | Insectes -> Humains | 0 | +2 | `CLOTURE`, `OUVERTURE` | Ponte ; rend 1 Insecte d'ici pour Oublier 1 jeton du lien seul sur sa case. |
 | `#20` | Les Jardins des Coupe-Feuilles | NID | Insectes -> Entités | 0 | +2 | `CLOTURE`, `OUVERTURE` | Ponte ; 1 Insecte : Oubli sous Anneau, OU 2 Insectes : pose 1 Anneau. |
 | `#21` | Le Rêve de la Guerrière | REVE | Humains -> Mammifères | 2 | +1 | `OUVERTURE` | Ralliement sans plafond ; déploie ensemble les `k` Défenseurs sur 1 parcelle boisée **de la table**, ou `PASSER` (avec écrémage si `> 2`). |
@@ -80,18 +82,18 @@ Toutes les cartes ont **2 places de chantier**.
 
 ## 4. Les 9 *Présages* (`contracts/fin_alternative_v1.json`)
 
-Tirage uniforme indépendant (`derived_seed("fin_alternative", scenario_seed)`) parmi les cartes dont la Tuile jumelle siège sur la table (`0` carte sur les 3 tables pures `N4-MHRE`, `N4-MHOE`, `N4-RHOE`, soit `1 158` départs forcés). Grille unique **`v2-Normal`** sans décalage de difficulté :
+Tirage uniforme indépendant (`derived_seed("fin_alternative", scenario_seed)`) parmi les cartes dont la Tuile jumelle siège sur la table (`0` carte sur les 3 tables pures `N4-MHRE`, `N4-MHOE`, `N4-RHOE`, soit `1 158` départs forcés). Grille unique scellée **`v1.0`** (Dossier 2 Marche 3bis, sans décalage de difficulté) :
 
-| Présage | Famille | Piste `v2-Normal` `3J/4J/5J/6J` | Motif `S-Qualitatif` (`-2` au lieu de `-1`) |
+| Présage | Famille | Piste scellée `v1.0` `3J/4J/5J/6J` | Motif `S-Qualitatif` (`-2` au lieu de `-1`) |
 | --- | --- | --- | --- |
-| `#01` | Éveil | `9 / 10 / 11 / 12` | Parade sous Tactique *Sur place* |
-| `#03` | Éveil | `10 / 11 / 12 / 13` | Parade sur parcelle de rang 4 ou 5 (Cœur) |
-| `#05` | Éveil | `8 / 10 / 12 / 13` | Parade sous Tactique *Au loin* |
-| `#13` | Éveil | `11 / 13 / 14 / 15` | Parade contre une *Abatteuse* |
-| `#14` | Éveil | `10 / 12 / 15 / 17` | Parade contre un *Bulldozer* |
-| `#15` | Éveil | `9 / 12 / 15 / 17` | Parade sous Tactique *Devant* |
-| `#19` | Sommeil | `8 / 10 / 11 / 13` | Jeton Oublié seul sur sa case |
-| `#20` | Sommeil | `5 / 7 / 10 / 12` | Jeton *Bulldozer* Oublié |
+| `#01` | Éveil | `8 / 10 / 13 / 14` | Parade sous Tactique *Sur place* |
+| `#03` | Éveil | `11 / 13 / 14 / 15` | Parade sur parcelle de rang 4 ou 5 (Cœur) |
+| `#05` | Éveil | `7 / 11 / 13 / 15` | Parade sous Tactique *Au loin* |
+| `#13` | Éveil | `12 / 15 / 16 / 16` | Parade contre une *Abatteuse* |
+| `#14` | Éveil | `8 / 11 / 15 / 16` | Parade contre un *Bulldozer* |
+| `#15` | Éveil | `12 / 13 / 16 / 16` | Parade sous Tactique *Devant* |
+| `#19` | Sommeil | `9 / 11 / 12 / 13` | Jeton Oublié seul sur sa case |
+| `#20` | Sommeil | `6 / 8 / 10 / 11` | Jeton *Bulldozer* Oublié |
 | `#29` | Sommeil | `7 / 9 / 11 / 13` | Jeton *Abatteuse* Oublié |
 
 Condition d'arrêt en fin d'Assaut (après la case 6) : `remaining <= 0`, OU `remaining == 1` avec la Tuile jumelle **Enracinée**. Aux Tours 1 à 6, l'issue est `TRIOMPHE_EVEIL` ou `TRIOMPHE_SOMMEIL` (`presage_atteint_tour7 = False`, prolongation clonée dans `projected_t7`). Au Tour 7, l'issue est toujours `DECOMPTE_FINAL` (`projected_t7 = None`), et `presage_atteint_tour7` vaut `True` si la condition du Présage est atteinte en fin d'Assaut T7.
