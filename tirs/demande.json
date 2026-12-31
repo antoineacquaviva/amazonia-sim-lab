@@ -1,0 +1,17 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--profils-graines",
+    "B4_EXPERT:2,B6_ROLLOUT:1",
+    "--plans",
+    "naturel,force",
+    "--config-json",
+    "{\"tenir_coute_que_coute\": false}",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
