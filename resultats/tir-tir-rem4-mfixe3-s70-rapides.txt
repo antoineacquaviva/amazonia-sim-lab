@@ -1,0 +1,43 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils B1_DEBUTANT,B3_ATTENTIF,A3_SENTINELLE_SECRET,R33_SANS_TENIR,E1_APPEL,C_HARPIE_SOLO,C_APPEL_PIEGE,C_BATISSEUR_GARDIENS,C_PROTEGE_LIBRE,C_PROTEGE_CYCLE --plans naturel,force --graines 2 --config-json '{"tenir_coute_que_coute": false, "deux_presages": true, "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true, "protection_gardien": true, "eveil_compte": "PROTEGES", "marqueur_jusqu_a_parade": true}' --presage-seuils-json '{"#01": [3, 3, 3, 3], "#03": [3, 3, 3, 3], "#05": [3, 3, 3, 3], "#13": [3, 3, 3, 3], "#14": [3, 3, 3, 3], "#15": [3, 3, 3, 3], "#19": [7, 8, 9, 10], "#20": [5, 6, 7, 8], "#29": [5, 7, 8, 10]}' --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 15520 partie(s) en 125.96 s | dnr=0 | holdout_violations=0
+  A3_SENTINELLE_SECRET|force (n=1158, NORMAL) : score=37.76% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 41.0% | 4J 37.6% | 5J 37.9% | 6J 36.6%
+  A3_SENTINELLE_SECRET|naturel (n=394, NORMAL) : score=38.10% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 42.0% | 4J 40.0% | 5J 37.0% | 6J 36.7%
+  B1_DEBUTANT|force (n=1158, NORMAL) : score=47.94% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 49.9% | 4J 48.0% | 5J 47.5% | 6J 47.7%
+  B1_DEBUTANT|naturel (n=394, NORMAL) : score=47.89% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 50.8% | 4J 48.6% | 5J 47.3% | 6J 47.1%
+  B3_ATTENTIF|force (n=1158, NORMAL) : score=58.84% | T1-T4=1.45% | T5-T6=22.71% | T7=75.85%
+      fins anticipées : Éveil 23.7% | Sommeil 0.5% ; score par taille : 3J 66.7% | 4J 60.0% | 5J 58.5% | 6J 55.8%
+  B3_ATTENTIF|naturel (n=394, NORMAL) : score=58.39% | T1-T4=1.27% | T5-T6=24.37% | T7=74.37%
+      fins anticipées : Éveil 25.4% | Sommeil 0.2% ; score par taille : 3J 61.2% | 4J 61.0% | 5J 58.1% | 6J 55.9%
+  C_APPEL_PIEGE|force (n=1158, NORMAL) : score=50.56% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 56.5% | 4J 50.1% | 5J 50.5% | 6J 49.0%
+  C_APPEL_PIEGE|naturel (n=394, NORMAL) : score=51.12% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 54.8% | 4J 53.1% | 5J 50.5% | 6J 49.2%
+  C_BATISSEUR_GARDIENS|force (n=1158, NORMAL) : score=41.95% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 46.9% | 4J 41.7% | 5J 41.7% | 6J 40.8%
+  C_BATISSEUR_GARDIENS|naturel (n=394, NORMAL) : score=42.22% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 45.9% | 4J 43.7% | 5J 41.4% | 6J 40.8%
+  C_HARPIE_SOLO|force (n=1158, NORMAL) : score=40.74% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 43.1% | 4J 42.0% | 5J 40.2% | 6J 39.6%
+  C_HARPIE_SOLO|naturel (n=394, NORMAL) : score=41.40% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 46.0% | 4J 44.0% | 5J 39.8% | 6J 39.9%
+  C_PROTEGE_CYCLE|force (n=1158, NORMAL) : score=50.28% | T1-T4=14.89% | T5-T6=55.49% | T7=29.62%
+      fins anticipées : Éveil 70.4% | Sommeil 0.0% ; score par taille : 3J 54.4% | 4J 51.0% | 5J 48.5% | 6J 50.5%
+  C_PROTEGE_CYCLE|naturel (n=394, NORMAL) : score=50.41% | T1-T4=14.47% | T5-T6=58.88% | T7=26.65%
+      fins anticipées : Éveil 73.3% | Sommeil 0.0% ; score par taille : 3J 56.2% | 4J 51.7% | 5J 48.4% | 6J 49.9%
+  C_PROTEGE_LIBRE|force (n=1158, NORMAL) : score=42.03% | T1-T4=0.00% | T5-T6=3.38% | T7=96.62%
+      fins anticipées : Éveil 3.4% | Sommeil 0.0% ; score par taille : 3J 45.9% | 4J 41.9% | 5J 41.9% | 6J 41.0%
+  C_PROTEGE_LIBRE|naturel (n=394, NORMAL) : score=42.24% | T1-T4=0.00% | T5-T6=2.79% | T7=97.21%
+      fins anticipées : Éveil 2.8% | Sommeil 0.0% ; score par taille : 3J 45.9% | 4J 43.7% | 5J 41.5% | 6J 40.8%
+  E1_APPEL|force (n=1158, NORMAL) : score=39.24% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 43.4% | 4J 39.7% | 5J 38.9% | 6J 37.9%
+  E1_APPEL|naturel (n=394, NORMAL) : score=39.85% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 44.6% | 4J 42.2% | 5J 38.1% | 6J 38.6%
+  R33_SANS_TENIR|force (n=1158, NORMAL) : score=45.52% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 50.9% | 4J 45.8% | 5J 45.2% | 6J 43.9%
+  R33_SANS_TENIR|naturel (n=394, NORMAL) : score=45.66% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 50.3% | 4J 48.3% | 5J 44.6% | 6J 43.3%
+Machine : PyPy 3.11.17, 4 cœurs, 126 s, code 0
