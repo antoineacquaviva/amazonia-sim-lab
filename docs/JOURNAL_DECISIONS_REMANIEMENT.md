@@ -39,6 +39,7 @@ L'auteur a aussi autorisé, explicitement, la modification directe des fichiers 
 
 ### Sans coups d'éclat (décision 4)
 - **H4.1.** Les Seuils scellés ne sont pas retouchés par l'option. Sans Tenir ni coups d'éclat, `B3_ATTENTIF` ne les atteint plus (premier regard local : aucune fin anticipée). La campagne joue donc aussi une **grille provisoire**, passée en mémoire, jamais écrite au contrat : Seuils d'Éveil à 40 % et Seuils de Sommeil à 30 % de la grille scellée, arrondis au-dessus. Éveil : `#01` 4/4/6/6, `#03` 5/6/6/6, `#05` 3/5/6/6, `#13` 5/6/7/7, `#14` 4/5/6/7, `#15` 5/6/7/7. Sommeil : `#19` 3/4/4/4, `#20` 2/3/3/4, `#29` 3/3/4/4. Ce n'est qu'un point de départ pour le réglage.
+- **H4.2. Second tour de sondage.** La grille provisoire s'est révélée trop basse pour les bots à recherche : à 4 palets par joueur, `B6_ROLLOUT` y finit 28,7 % de ses parties avant le Tour 5. Sans attendre l'auteur, huit tirs de plus ont été joués, toujours à 4 palets par joueur : les Seuils scellés ramenés à 80 % puis à 60 % (arrondis au-dessus, carte par carte), et la grille à 60 % avec une seule famille active, l'autre neutralisée par un Seuil de 99. Ces grilles sont passées en mémoire, jamais écrites au contrat. Ce sont des sondages, pas un étalonnage.
 
 ### La Harpie (décision 5)
 - **H5.1.** Un second Défenseur posé sur la Harpie reste légal et sans effet.
@@ -54,7 +55,12 @@ L'auteur a aussi autorisé, explicitement, la modification directe des fichiers 
 - Adaptations des bots : `docs/JOURNAL_DES_BOTS.md`, essai 14.
 - Trois recettes de contrôle, une par règle exposée à un exploit (`bots/routines_externes.py`) : `C_HARPIE_SOLO`, `C_SACRIFICE_LISIERE`, `C_APPEL_PIEGE`.
 
-## 4. Ce qui n'est pas fait
+## 4. Résultats
 
+- Campagne 1, 22 tirs, 205 640 parties : `docs/RAPPORT_REMANIEMENT_CAMPAGNE_1.md`.
+
+## 5. Ce qui n'est pas fait
+
+- Aucune grille de Seuils n'est étalonnée carte par carte ni taille par taille. L'instrument `marche2-candidat` ne rend pas encore le détail par taille de table ; il faudra le lui ajouter avant un réglage fin.
 - Aucun Seuil n'est scellé. `contracts/fin_alternative_v1.json` n'a pas bougé.
 - Le livret de règles et la feuille de route ne sont pas mis à jour : ils le seront après validation des résultats par l'auteur.
