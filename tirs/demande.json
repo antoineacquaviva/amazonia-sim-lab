@@ -1,0 +1,19 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--profils-graines",
+    "B4_EXPERT:2,B6_ROLLOUT:1",
+    "--plans",
+    "naturel,force",
+    "--config-json",
+    "{\"tenir_coute_que_coute\": false, \"deux_presages\": true, \"eveil_seuil_palets\": [12, 16, 20, 24], \"coups_d_eclat\": false, \"harpie_une_proie\": true, \"piege_sur_demande\": true}",
+    "--presage-seuils-json",
+    "{\"#01\": [5, 6, 8, 9], \"#03\": [7, 8, 9, 9], \"#05\": [5, 7, 8, 9], \"#13\": [8, 9, 10, 10], \"#14\": [5, 7, 9, 10], \"#15\": [8, 8, 10, 10], \"#19\": [99, 99, 99, 99], \"#20\": [99, 99, 99, 99], \"#29\": [99, 99, 99, 99]}",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
