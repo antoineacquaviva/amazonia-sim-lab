@@ -131,3 +131,31 @@ Résultats :
 - Aucun Seuil n'est scellé ; `contracts/fin_alternative_v1.json` n'a pas bougé.
 - Le « grand soir » n'est pas écrit dans le moteur : il n'a été joué qu'en sonde locale.
 - Le livret et la feuille de route ne sont pas mis à jour.
+
+## 7. Séance orale du 31 décembre 2026, après la campagne 3 — le jeton spécial
+
+Rien de cette section n'est écrit dans le moteur. L'auteur a demandé d'attendre son « go » avant tout test de campagne.
+
+### 7.1 Ce que l'auteur a dit
+
+| N° | Décision ou intention | État |
+| --- | --- | --- |
+| 16 | **Le jeton spécial remplace le marqueur.** Un Défenseur posé sur l'emplacement d'un Gardien bâti y reste en consigne ; son joueur prend à la place un jeton spécial qui vaut 2 en forêt. | décidé |
+| 17 | Le jeton ne sert **qu'en forêt** : ni chantier, ni Carte, ni infiltration. Il porte la couleur de son Peuple : **2 jetons par Peuple**. | décidé |
+| 18 | **Toute Carte peut contredire la règle générale**, si son texte le dit. | décidé |
+| 19 | Essayer la limite de 2 crans par joueur : après sa Parade, le jeton reste sur la Carte *Présage*. À comparer au jeton qui retourne en réserve. | à tester |
+| 20 | Panel de Cartes à exceptions : l'Atèle, le Toucan toco, l'Anaconda vert et le Rêve de la Guerrière accueillent et déploient le jeton ; sur la parcelle de la Termitière-Cathédrale, le jeton donne son cran et revient en main. | convient a priori, à reprendre |
+
+Ces décisions remplacent H14.1 (le marqueur suit le joueur) et H14.6 (l'emplacement se libère au Ménage).
+
+### 7.2 Hypothèses formulées en séance — à valider
+
+- **H16.1.** L'échange se fait en fin de tour : le Défenseur passe un tour sur le Gardien.
+- **H16.2.** Après une Parade réussie avec le jeton : 1 cran, et le Défenseur en consigne revient en main. Le Gardien peut protéger à nouveau.
+- **H16.3.** Sans Parade réussie, le jeton revient en main et se rejoue.
+- **H16.4.** Le pouvoir du Gardien continue de marcher pendant la consigne.
+- **H16.5.** Non tranché : le jeton avec le Duel ; deux jetons dans la même Parade (proposition : deux crans).
+
+### 7.3 Sonde locale
+
+`docs/SONDE_JETON_SPECIAL.md` : méthode, chiffres et code de la sonde. Aucune campagne lancée.
