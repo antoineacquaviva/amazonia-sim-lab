@@ -536,6 +536,11 @@ class _Politique:
         famille = t.famille
         dernier_tour = all(sim.col_sombre)
         protection = sim.config.protection_gardien
+        eveil_proteges = (
+            sim.config.eveil_compte == "PROTEGES"
+            and not sim.config.sans_arret_presage
+            and any(ct is not None and ct.famille == "EVEIL" for ct in (sim.central_track, sim.central_track_bis))
+        )
         for a in legal:
             genre = a[0]
             if protection and genre == "PROTEGER":
@@ -561,13 +566,17 @@ class _Politique:
             if genre == "FORET":
                 r = a[1]
                 rg = a[2]
-                sortie = len(a) >= 5  # sortie d'un Défenseur protégé : il compte double
+                sortie = _pose_de_protege(a)  # sortie d'un Défenseur protégé : il compte double
                 if sortie and not (r == mr and rg == mp):
                     seaux[M_FORET if dernier_tour else M_RESTE].append(a)  # il ne sort que pour ma menace
                     continue
                 if r == mr and rg == mp:
                     apport = (2 if a[3] else 1) + (1 if sortie else 0)
-                    if manque <= 0 or (apport == 2 and manque == 1):
+                    if sortie and eveil_proteges and apport >= manque:
+                        # Un protégé dans une Parade réussie vaut un cran d'Éveil, même quand un pion ordinaire
+                        # suffirait : c'est la pose à essayer d'abord.
+                        seaux[M_PARADE].insert(0, a)
+                    elif manque <= 0 or (apport == 2 and manque == 1):
                         seaux[M_RESTE].append(a)
                     elif apport >= manque:
                         seaux[M_PARADE].append(a)
@@ -1281,6 +1290,11 @@ def _cacher(sim: GameState, table: _Table, caches: list[_Cache]) -> None:
         sim.bag.remove(piece)
         if piece.kind == PIECE_KIND_MINI_TUILE:
             sim.tiles[table.tuile_du_sac[str(piece.subtype)]].drawn_by_seat = s
+
+
+def _pose_de_protege(a: Any) -> bool:
+    """Option `protection_gardien` : pose en forêt à cinq éléments, celle d'un Défenseur protégé ou d'un marqueur."""
+    return len(a) >= 5
 
 
 def _est_ouverture(sim: GameState, a: Action) -> bool:
