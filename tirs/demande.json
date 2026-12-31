@@ -1,0 +1,21 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--profils",
+    "B1_DEBUTANT,B3_ATTENTIF,A3_SENTINELLE_SECRET,R33_SANS_TENIR,E1_APPEL,C_HARPIE_SOLO,C_SACRIFICE_LISIERE,C_APPEL_PIEGE",
+    "--plans",
+    "naturel,force",
+    "--graines",
+    "2",
+    "--config-json",
+    "{\"tenir_coute_que_coute\": false, \"deux_presages\": true, \"eveil_seuil_palets\": [12, 16, 20, 24], \"coups_d_eclat\": false, \"harpie_une_proie\": true, \"piege_sur_demande\": true}",
+    "--presage-seuils-json",
+    "{\"#01\": [7, 8, 11, 12], \"#03\": [9, 11, 12, 12], \"#05\": [6, 9, 11, 12], \"#13\": [10, 12, 13, 13], \"#14\": [7, 9, 12, 13], \"#15\": [10, 11, 13, 13], \"#19\": [8, 9, 10, 11], \"#20\": [5, 7, 8, 9], \"#29\": [6, 8, 9, 11]}",
+    "--workers",
+    "4",
+    "--graine",
+    "20261229"
+  ]
+}
