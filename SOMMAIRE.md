@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4391 mesures, 252 calculs. 6 à jour, 0 à rejouer, 4385 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
+4395 mesures, 253 calculs. 6 à jour, 0 à rejouer, 4389 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -112,6 +112,17 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R12 | 59.07 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | R33_SANS_TENIR | 61.51 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R33_SANS_TENIR | 61.23 %, descriptif | 394 parties |
+
+## tir-tir-rem-tout-p25-g-lents
+
+31 déc. 2026 · historique · commit `c664a29` · `labo.py marche2-candidat --volet v1a-socle --profils-graines B4_EXPERT:2,B6_ROLLOUT:1 --plans naturel,force --config-json {"tenir_coute_que_coute": false, "deux_presages": true, "eveil_seuil_palets": [8, 10, 13, 15], "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true} --presage-seuils-json {"#01": [4, 4, 6, 6], "#03": [5, 6, 6, 6], "#05": [3, 5, 6, 6], "#13": [5, 6, 7, 7], "#14": [4, 5, 6, 7], "#15": [5, 6, 7, 7], "#19": [3, 4, 4, 4], "#20": [2, 3, 3, 4], "#29": [3, 3, 4, 4]} --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 64.50 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 63.96 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT | 70.55 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 70.46 %, descriptif | 197 parties |
 
 ## tir-tir-rem-tout-p2-rapides
 
