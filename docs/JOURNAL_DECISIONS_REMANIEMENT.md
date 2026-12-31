@@ -122,6 +122,10 @@ Hypothèses prises à l'écriture — à valider :
 - **H14.6. L'emplacement se libère au Ménage**, puisque le Défenseur rentre en main ; « rester sur le Gardien » n'existe plus dans la variante.
 - **H15.1. Le cran de la Jumelle Enracinée reste actif** dans ces mesures : avec un Seuil de 2, une Jumelle Enracinée ramène l'Éveil à 1 cran.
 
+Résultats :
+- Campagne 3, 18 tirs `tir-rem4b-*`, 160 632 parties : `docs/RAPPORT_REMANIEMENT_CAMPAGNE_3.md`.
+- Un premier jet de 18 tirs (`tir-rem4-*`) est écarté : le joueur par anticipation n'envoyait pas son protégé quand il ne manquait qu'un point à sa Parade. Il a été corrigé (`docs/JOURNAL_DES_BOTS.md`, essai 15) et tous les tirs ont été rejoués. Le même défaut touchait la campagne 2 : un erratum figure en tête de son rapport.
+
 ### 6.6 Ce qui n'est pas fait
 
 - Aucun Seuil n'est scellé ; `contracts/fin_alternative_v1.json` n'a pas bougé.

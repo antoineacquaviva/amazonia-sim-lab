@@ -3,6 +3,8 @@
 > **Statut : relevé de mesures, soumis à l'auteur.** Les règles mesurées ici sont des options de `GameConfig` éteintes par défaut.
 > Le candidat scellé n'a pas bougé ; aucun Seuil de [`contracts/fin_alternative_v1.json`](../contracts/fin_alternative_v1.json) n'a été modifié.
 > Ce rapport relève des chiffres ; il ne propose aucune règle. Les choix restent à l'auteur.
+>
+> **Erratum du 31 décembre 2026, après la campagne 3.** `B6_ROLLOUT` portait un second défaut au commit mesuré ici (`ca14c6a`) : quand il ne manquait qu'un point à sa Parade, il n'envoyait pas son Défenseur protégé. Ses fins par l'Éveil relevées dans ce rapport sont donc des planchers. Le défaut est corrigé au commit `6a2432e` ; les mêmes réglages à Seuil fixe sont rejoués dans [`RAPPORT_REMANIEMENT_CAMPAGNE_3.md`](RAPPORT_REMANIEMENT_CAMPAGNE_3.md). Les nombres des autres profils ne sont pas touchés.
 
 ## 1. En-tête et traçabilité
 
