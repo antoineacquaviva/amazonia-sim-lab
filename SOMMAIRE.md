@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4219 mesures, 244 calculs. 6 à jour, 0 à rejouer, 4213 historique. État calculé le 30 déc. 2026 par rapport à main (commit 6faf3d1).
+4243 mesures, 245 calculs. 6 à jour, 0 à rejouer, 4237 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,37 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-tir-rem-sans-tenir-rapides
+
+31 déc. 2026 · historique · commit `60c70de` · `labo.py marche2-candidat --volet v1a-socle --profils B1_DEBUTANT,B3_ATTENTIF,A3_SENTINELLE_SECRET,A6_COIN_DE_NAPPE,R12,R33_SANS_TENIR,E1_SECRET_EQUIPE,E1_APPEL,E1_HARPIE,C_HARPIE_SOLO,C_SACRIFICE_LISIERE,C_APPEL_PIEGE --plans naturel,force --graines 2 --config-json {"tenir_coute_que_coute": false} --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A3_SENTINELLE_SECRET | 43.93 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A3_SENTINELLE_SECRET | 43.72 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A6_COIN_DE_NAPPE | 47.98 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A6_COIN_DE_NAPPE | 47.94 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B1_DEBUTANT | 47.55 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 47.66 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 57.76 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 57.27 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_APPEL_PIEGE | 56.71 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_APPEL_PIEGE | 56.71 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_HARPIE_SOLO | 52.62 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_HARPIE_SOLO | 52.98 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_SACRIFICE_LISIERE | 53.39 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_SACRIFICE_LISIERE | 53.14 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_APPEL | 56.97 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_APPEL | 57.59 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_HARPIE | 55.01 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_HARPIE | 54.77 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_SECRET_EQUIPE | 51.37 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_SECRET_EQUIPE | 51.84 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R12 | 51.10 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R12 | 51.48 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R33_SANS_TENIR | 57.09 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R33_SANS_TENIR | 56.05 %, descriptif | 394 parties |
 
 ## tir-tir-m3bis-v1a-rapides
 
