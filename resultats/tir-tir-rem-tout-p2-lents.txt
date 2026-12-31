@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils-graines B4_EXPERT:2,B6_ROLLOUT:1 --plans naturel,force --config-json '{"tenir_coute_que_coute": false, "deux_presages": true, "eveil_seuil_palets": [6, 8, 10, 12], "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true}' --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 2328 partie(s) en 1654.06 s | dnr=0 | holdout_violations=0
+  B4_EXPERT|force (n=1158, NORMAL) : score=59.44% | T1-T4=0.00% | T5-T6=0.35% | T7=99.65%
+  B4_EXPERT|naturel (n=394, NORMAL) : score=59.04% | T1-T4=0.00% | T5-T6=0.51% | T7=99.49%
+  B6_ROLLOUT|force (n=579, NORMAL) : score=65.84% | T1-T4=0.00% | T5-T6=4.52% | T7=95.48%
+  B6_ROLLOUT|naturel (n=197, NORMAL) : score=66.82% | T1-T4=0.00% | T5-T6=2.54% | T7=97.46%
+Machine : PyPy 3.11.17, 4 cœurs, 1654 s, code 0
