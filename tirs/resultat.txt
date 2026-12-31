@@ -1,0 +1,11 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils-graines B4_EXPERT:2,B6_ROLLOUT:1 --plans naturel,force --config-json '{"tenir_coute_que_coute": false, "deux_presages": true, "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true, "protection_gardien": true, "eveil_compte": "PROTEGES", "eveil_insectes": true}' --presage-seuils-json '{"#01": [3, 4, 5, 6], "#03": [3, 4, 5, 6], "#05": [3, 4, 5, 6], "#13": [3, 4, 5, 6], "#14": [3, 4, 5, 6], "#15": [3, 4, 5, 6], "#19": [99, 99, 99, 99], "#20": [99, 99, 99, 99], "#29": [99, 99, 99, 99]}' --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 2328 partie(s) en 1216.49 s | dnr=0 | holdout_violations=0
+  B4_EXPERT|force (n=1158, NORMAL) : score=59.33% | T1-T4=0.08% | T5-T6=1.08% | T7=98.84%
+      fins anticipées : Éveil 1.2% | Sommeil 0.0% ; score par taille : 3J 58.9% | 4J 57.5% | 5J 58.6% | 6J 61.7%
+  B4_EXPERT|naturel (n=394, NORMAL) : score=58.81% | T1-T4=0.00% | T5-T6=1.02% | T7=98.98%
+      fins anticipées : Éveil 1.0% | Sommeil 0.0% ; score par taille : 3J 55.3% | 4J 58.0% | 5J 59.0% | 6J 60.4%
+  B6_ROLLOUT|force (n=579, NORMAL) : score=66.25% | T1-T4=1.44% | T5-T6=5.79% | T7=92.77%
+      fins anticipées : Éveil 7.2% | Sommeil 0.0% ; score par taille : 3J 65.6% | 4J 64.2% | 5J 67.1% | 6J 67.0%
+  B6_ROLLOUT|naturel (n=197, NORMAL) : score=67.21% | T1-T4=2.03% | T5-T6=5.08% | T7=92.89%
+      fins anticipées : Éveil 7.1% | Sommeil 0.0% ; score par taille : 3J 66.8% | 4J 67.7% | 5J 67.4% | 6J 66.7%
+Machine : PyPy 3.11.17, 4 cœurs, 1217 s, code 0
