@@ -355,6 +355,8 @@ class _Table:
             bonus_g = sim.candidat_parcel_bonus.get((ms, rang), 0)
             if sim.caiman_pos == (ms, rang):
                 bonus_g += 1
+            if sim.proteges_foret:
+                bonus_g += min(sim.proteges_foret.get((ms, rang), 0), nb)  # un protégé sorti compte double
             return compute_combat_values(
                 p.chiffre_grave,
                 rang,
@@ -533,13 +535,33 @@ class _Politique:
         tuiles = sim.tiles
         famille = t.famille
         dernier_tour = all(sim.col_sombre)
+        protection = sim.config.protection_gardien
         for a in legal:
             genre = a[0]
+            if protection and genre == "PROTEGER":
+                # Mise sous protection, rangée dans la famille M_VEILLE (inemployée sur le candidat). Conventions
+                # muettes contre les doublons : en 1re vague seul le gouverneur du Gardien se présente ; ensuite
+                # l'emplacement revient au Peuple le mieux placé dans l'ordre universel.
+                tid_p = a[1]
+                tenu = sim.protection.get(tid_p)
+                if dernier_tour or sim.wave == 1 and sim.config.tile_frontier_seats(tid_p)[0] != s or tenu is not None and tenu[0] != s and t.rang[tenu[0]] < t.rang[s]:
+                    seaux[M_RESTE].append(a)
+                else:
+                    seaux[M_VEILLE].append(a)
+                continue
+            if protection and genre == "PASSER":
+                # Mon protégé reste sur sa Carte : le choix par défaut de qui n'a plus que lui à jouer
+                seaux[M_APPROCHE if (sim.hands[s] == 0 and not dernier_tour) else M_RESTE].append(a)
+                continue
             if genre == "FORET":
                 r = a[1]
                 rg = a[2]
+                sortie = len(a) >= 5  # sortie d'un Défenseur protégé : il compte double
+                if sortie and not (r == mr and rg == mp):
+                    seaux[M_FORET if dernier_tour else M_RESTE].append(a)  # il ne sort que pour ma menace
+                    continue
                 if r == mr and rg == mp:
-                    apport = 2 if a[3] else 1
+                    apport = (2 if a[3] else 1) + (1 if sortie else 0)
                     if manque <= 0 or (apport == 2 and manque == 1):
                         seaux[M_RESTE].append(a)
                     elif apport >= manque:
