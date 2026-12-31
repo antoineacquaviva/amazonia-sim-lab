@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-4399 mesures, 254 calculs. 6 à jour, 0 à rejouer, 4393 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
+4403 mesures, 255 calculs. 6 à jour, 0 à rejouer, 4397 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -216,6 +216,17 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R12 | 51.84 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | R33_SANS_TENIR | 56.56 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R33_SANS_TENIR | 55.96 %, descriptif | 394 parties |
+
+## tir-tir-rem-tout-eclats-p2-lents
+
+31 déc. 2026 · historique · commit `9a609ce` · `labo.py marche2-candidat --volet v1a-socle --profils-graines B4_EXPERT:2,B6_ROLLOUT:1 --plans naturel,force --config-json {"tenir_coute_que_coute": false, "deux_presages": true, "eveil_seuil_palets": [6, 8, 10, 12], "coups_d_eclat": true, "harpie_une_proie": true, "piege_sur_demande": true} --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B4_EXPERT | 59.72 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B4_EXPERT | 59.40 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B6_ROLLOUT | 66.41 %, descriptif | 579 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 68.03 %, descriptif | 197 parties |
 
 ## tir-tir-rem-sans-tenir-rapides
 
