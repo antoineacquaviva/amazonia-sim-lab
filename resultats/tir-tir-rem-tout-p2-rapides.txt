@@ -1,0 +1,27 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils B1_DEBUTANT,B3_ATTENTIF,A3_SENTINELLE_SECRET,A6_COIN_DE_NAPPE,R12,R33_SANS_TENIR,E1_SECRET_EQUIPE,E1_APPEL,E1_HARPIE,C_HARPIE_SOLO,C_SACRIFICE_LISIERE,C_APPEL_PIEGE --plans naturel,force --graines 2 --config-json '{"tenir_coute_que_coute": false, "deux_presages": true, "eveil_seuil_palets": [6, 8, 10, 12], "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true}' --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 18624 partie(s) en 104.9 s | dnr=0 | holdout_violations=0
+  A3_SENTINELLE_SECRET|force (n=1158, NORMAL) : score=38.94% | T1-T4=0.00% | T5-T6=11.08% | T7=88.92%
+  A3_SENTINELLE_SECRET|naturel (n=394, NORMAL) : score=39.76% | T1-T4=0.25% | T5-T6=14.72% | T7=85.03%
+  A6_COIN_DE_NAPPE|force (n=1158, NORMAL) : score=48.24% | T1-T4=0.00% | T5-T6=0.08% | T7=99.92%
+  A6_COIN_DE_NAPPE|naturel (n=394, NORMAL) : score=47.45% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B1_DEBUTANT|force (n=1158, NORMAL) : score=47.94% | T1-T4=0.00% | T5-T6=0.06% | T7=99.94%
+  B1_DEBUTANT|naturel (n=394, NORMAL) : score=47.89% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B3_ATTENTIF|force (n=1158, NORMAL) : score=56.45% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  B3_ATTENTIF|naturel (n=394, NORMAL) : score=55.48% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+  C_APPEL_PIEGE|force (n=1158, NORMAL) : score=51.27% | T1-T4=0.08% | T5-T6=8.10% | T7=91.81%
+  C_APPEL_PIEGE|naturel (n=394, NORMAL) : score=51.95% | T1-T4=0.00% | T5-T6=10.41% | T7=89.59%
+  C_HARPIE_SOLO|force (n=1158, NORMAL) : score=41.69% | T1-T4=0.25% | T5-T6=8.31% | T7=91.44%
+  C_HARPIE_SOLO|naturel (n=394, NORMAL) : score=42.43% | T1-T4=0.25% | T5-T6=9.39% | T7=90.36%
+  C_SACRIFICE_LISIERE|force (n=1158, NORMAL) : score=45.07% | T1-T4=0.08% | T5-T6=11.74% | T7=88.18%
+  C_SACRIFICE_LISIERE|naturel (n=394, NORMAL) : score=45.51% | T1-T4=0.00% | T5-T6=12.44% | T7=87.56%
+  E1_APPEL|force (n=1158, NORMAL) : score=41.42% | T1-T4=0.71% | T5-T6=16.68% | T7=82.61%
+  E1_APPEL|naturel (n=394, NORMAL) : score=42.10% | T1-T4=0.25% | T5-T6=19.54% | T7=80.20%
+  E1_HARPIE|force (n=1158, NORMAL) : score=41.11% | T1-T4=0.25% | T5-T6=8.24% | T7=91.50%
+  E1_HARPIE|naturel (n=394, NORMAL) : score=41.89% | T1-T4=0.25% | T5-T6=9.39% | T7=90.36%
+  E1_SECRET_EQUIPE|force (n=1158, NORMAL) : score=39.31% | T1-T4=0.34% | T5-T6=13.46% | T7=86.21%
+  E1_SECRET_EQUIPE|naturel (n=394, NORMAL) : score=40.26% | T1-T4=0.76% | T5-T6=14.97% | T7=84.26%
+  R12|force (n=1158, NORMAL) : score=44.66% | T1-T4=0.34% | T5-T6=12.47% | T7=87.19%
+  R12|naturel (n=394, NORMAL) : score=45.05% | T1-T4=0.51% | T5-T6=14.72% | T7=84.77%
+  R33_SANS_TENIR|force (n=1158, NORMAL) : score=47.65% | T1-T4=0.17% | T5-T6=21.34% | T7=78.49%
+  R33_SANS_TENIR|naturel (n=394, NORMAL) : score=48.00% | T1-T4=0.00% | T5-T6=20.05% | T7=79.95%
+Machine : PyPy 3.11.17, 4 cœurs, 105 s, code 0
