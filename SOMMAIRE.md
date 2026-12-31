@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5047 mesures, 304 calculs. 6 à jour, 0 à rejouer, 5041 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
+5067 mesures, 305 calculs. 6 à jour, 0 à rejouer, 5061 historique. État calculé le 31 déc. 2026 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -139,6 +139,33 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_CYCLE | 42.22 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | C_PROTEGE_LIBRE | 41.95 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_LIBRE | 42.22 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | E1_APPEL | 39.24 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_APPEL | 39.85 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | R33_SANS_TENIR | 45.52 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R33_SANS_TENIR | 45.66 %, descriptif | 394 parties |
+
+## tir-tir-rem3b-sans-jumelle-rapides
+
+31 déc. 2026 · historique · commit `903e415` · `labo.py marche2-candidat --volet v1a-socle --profils B1_DEBUTANT,B3_ATTENTIF,A3_SENTINELLE_SECRET,R33_SANS_TENIR,E1_APPEL,C_HARPIE_SOLO,C_APPEL_PIEGE,C_BATISSEUR_GARDIENS,C_PROTEGE_LIBRE,C_PROTEGE_CYCLE --plans naturel,force --graines 2 --config-json {"tenir_coute_que_coute": false, "deux_presages": true, "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true, "protection_gardien": true, "eveil_compte": "PROTEGES", "jumelle_cran": false} --presage-seuils-json {"#01": [3, 4, 5, 6], "#03": [3, 4, 5, 6], "#05": [3, 4, 5, 6], "#13": [3, 4, 5, 6], "#14": [3, 4, 5, 6], "#15": [3, 4, 5, 6], "#19": [6, 7, 8, 8], "#20": [4, 5, 6, 7], "#29": [5, 6, 7, 8]} --workers 4 --graine 20261229`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, force) : score moyen pondéré | A3_SENTINELLE_SECRET | 37.76 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | A3_SENTINELLE_SECRET | 38.10 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B1_DEBUTANT | 47.94 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B1_DEBUTANT | 47.89 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | B3_ATTENTIF | 56.36 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 55.79 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_APPEL_PIEGE | 50.56 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_APPEL_PIEGE | 51.12 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_BATISSEUR_GARDIENS | 41.95 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_BATISSEUR_GARDIENS | 42.22 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_HARPIE_SOLO | 40.80 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_HARPIE_SOLO | 41.44 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_PROTEGE_CYCLE | 44.79 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_CYCLE | 45.03 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, force) : score moyen pondéré | C_PROTEGE_LIBRE | 41.38 %, descriptif | 1158 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_LIBRE | 41.55 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | E1_APPEL | 39.24 %, descriptif | 1158 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | E1_APPEL | 39.85 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, force) : score moyen pondéré | R33_SANS_TENIR | 45.52 %, descriptif | 1158 parties |
