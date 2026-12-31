@@ -9,12 +9,13 @@
 | Champ | Valeur |
 | :--- | :--- |
 | Branche | `feat/m3bis-routines-externes` |
-| Commit du code mesuré | `9a42d38` |
-| Empreinte `engine_bots_sha256` | `34df0706a8893d79`, identique sur les 26 tirs |
+| Commit du code mesuré | `ca14c6a` (règle et bots : `9a42d38` ; correction du joueur par anticipation : `ca14c6a`) |
+| Empreinte `engine_bots_sha256` | `cc8e812a5b0fa68a`, identique sur les 26 tirs |
 | Graine maîtresse | `20261229`, graines d'exploration seulement (`holdout_violations = 0` sur les 26 tirs) |
 | Environnement | GitHub Actions, PyPy 3.11.17, 4 processus |
 | Instrument | `scripts/labo.py marche2-candidat --volet v1a-socle --plans naturel,force`, avec `--config-json` et `--presage-seuils-json` |
-| Tirs | 26 tirs `tir-rem3-<configuration>-rapides` et `-lents` |
+| Tirs | 26 tirs `tir-rem3b-<configuration>-rapides` et `-lents` |
+| Premier jet écarté | 26 tirs `tir-rem3-*`, commit `9a42d38` : `B6_ROLLOUT` n'y jouait pas la protection (0,03 mise par partie pour 2,4 Gardiens bâtis). Seuls les tirs `tir-rem3b-*` sont lus ici. |
 | Volume | **232,024 parties**, `decisions_non_retrouvees_total = 0` partout |
 
 **Départs.** 197 tables au départ `NORMAL`, sur deux plans : « naturel » (les *Présages* de la table sont tirés comme en partie) et « forcé » (chaque *Présage* possible est imposé à son tour, 579 départs pondérés). Deux passes par profil rapide et pour `B4_EXPERT`, une passe pour `B6_ROLLOUT`.
@@ -61,7 +62,7 @@ Case : `Arbres sauvés % · fins avant le Tour 5 % · fins aux Tours 5 et 6 %`.
 
 | Profil | Sans la protection | Avec la protection |
 | :--- | :---: | :---: |
-| `B6_ROLLOUT` — Anticipation, déroulement x1 (juge de l'étalonnage) | 66,1 · 0,0 · 0,0 | 66,0 · 0,0 · 0,0 |
+| `B6_ROLLOUT` — Anticipation, déroulement x1 (juge de l'étalonnage) | 66,1 · 0,0 · 0,0 | 65,4 · 0,0 · 0,0 |
 | `B4_EXPERT` — Expert recherche | 59,4 · 0,0 · 0,0 | 59,4 · 0,0 · 0,0 |
 | `B3_ATTENTIF` — Table attentive | 55,9 · 0,0 · 0,0 | 55,9 · 0,0 · 0,0 |
 | `B1_DEBUTANT` — Débutant myope | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 |
@@ -75,7 +76,7 @@ Case : `Arbres sauvés % · fins avant le Tour 5 % · fins aux Tours 5 et 6 %`.
 | `C_PROTEGE_CYCLE` — Contrôle : protection à la chaîne | 42,1 · 0,0 · 0,0 | 41,1 · 0,0 · 0,0 |
 
 Relevés :
-- `B3_ATTENTIF` : 55,9 % sans la protection, 55,9 % avec. `B4_EXPERT` : 59,4 et 59,4 %. `B6_ROLLOUT` : 66,1 et 66,0 %.
+- `B3_ATTENTIF` : 55,9 % sans la protection, 55,9 % avec. `B4_EXPERT` : 59,4 et 59,4 %. `B6_ROLLOUT` : 66,1 et 65,4 %.
 - La recette qui protège à la chaîne : 41,1 %, contre 42,1 % pour son témoin qui bâtit les mêmes Gardiens sans protéger. Celle qui ne protège que ses pions libres : 41,4 %.
 - Les profils qui ne bâtissent aucun Gardien n'ont aucun emplacement : leurs chiffres sont ceux du repère.
 
@@ -83,16 +84,16 @@ Usages par partie, avec la protection (`base`) :
 
 | Par partie | `B6_ROLLOUT` | `B4_EXPERT` | `B3_ATTENTIF` | `R33_SANS_TENIR` | `C_APPEL_PIEGE` | `C_HARPIE_SOLO` | `C_PROTEGE_LIBRE` | `C_PROTEGE_CYCLE` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Gardiens bâtis | 2,44 | 0,35 | 0,67 | 0,00 | 0,00 | 0,33 | 3,92 | 3,57 |
-| Mises sous protection | 0,03 | 0,23 | 0,97 | 0,00 | 0,00 | 0,00 | 1,77 | 6,66 |
-| Sorties d'un protégé | 0,03 | 0,23 | 0,97 | 0,00 | 0,00 | 0,00 | 1,09 | 4,86 |
-| Parades | 5,00 | 5,33 | 5,80 | 12,42 | 11,05 | 10,28 | 8,24 | 8,12 |
-| — dont avec un protégé | 0,02 | 0,09 | 0,66 | 0,00 | 0,00 | 0,00 | 1,31 | 5,53 |
-| — dont avec un Insecte | 0,76 | 0,49 | 0,62 | 0,63 | 0,61 | 0,58 | 0,62 | 0,62 |
-| Protections manquées (doublon) | 0,00 | 0,03 | 0,01 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
-| Pièges tendus | 2,76 | 3,84 | 4,08 | 2,24 | 4,64 | 0,25 | 2,27 | 2,25 |
-| Pièges déclenchés | 1,95 | 3,02 | 3,14 | 2,26 | 4,01 | 0,86 | 2,30 | 2,29 |
-| Oublis | 5,29 | 3,20 | 0,92 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
+| Gardiens bâtis | 2,11 | 0,35 | 0,67 | 0,00 | 0,00 | 0,33 | 3,92 | 3,57 |
+| Mises sous protection | 1,46 | 0,23 | 0,97 | 0,00 | 0,00 | 0,00 | 1,77 | 6,66 |
+| Sorties d'un protégé | 1,44 | 0,23 | 0,97 | 0,00 | 0,00 | 0,00 | 1,09 | 4,86 |
+| Parades | 5,25 | 5,33 | 5,80 | 12,42 | 11,05 | 10,28 | 8,24 | 8,12 |
+| — dont avec un protégé | 0,60 | 0,09 | 0,66 | 0,00 | 0,00 | 0,00 | 1,31 | 5,53 |
+| — dont avec un Insecte | 0,77 | 0,49 | 0,62 | 0,63 | 0,61 | 0,58 | 0,62 | 0,62 |
+| Protections manquées (doublon) | 0,08 | 0,03 | 0,01 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
+| Pièges tendus | 2,64 | 3,84 | 4,08 | 2,24 | 4,64 | 0,25 | 2,27 | 2,25 |
+| Pièges déclenchés | 1,99 | 3,02 | 3,14 | 2,26 | 4,01 | 0,86 | 2,30 | 2,29 |
+| Oublis | 5,20 | 3,20 | 0,92 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
 | — dont par un Gardien | 0,54 | 0,01 | 0,00 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
 
 ## 4. L'Éveil seul, à trois Seuils, et la variante Insectes
@@ -101,7 +102,7 @@ Case : `Arbres sauvés % · fins avant le Tour 5 % · fins aux Tours 5 et 6 %`. 
 
 | Profil | Joueurs − 1 | Joueurs | Joueurs + 1 | Insectes, joueurs | Insectes, joueurs + 1 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| `B6_ROLLOUT` — Anticipation, déroulement x1 (juge de l'étalonnage) | 66,0 · 0,0 · 0,3 | 66,0 · 0,0 · 0,0 | 66,0 · 0,0 · 0,0 | 66,7 · 1,7 · 5,4 | 66,1 · 0,3 · 2,1 |
+| `B6_ROLLOUT` — Anticipation, déroulement x1 (juge de l'étalonnage) | 65,4 · 0,4 · 2,8 | 65,4 · 0,0 · 0,8 | 65,4 · 0,0 · 0,0 | 65,9 · 1,6 · 8,3 | 65,8 · 0,7 · 3,2 |
 | `B4_EXPERT` — Expert recherche | 59,4 · 0,4 · 1,2 | 59,3 · 0,0 · 0,6 | 59,3 · 0,0 · 0,0 | 59,1 · 0,0 · 1,1 | 59,1 · 0,0 · 0,3 |
 | `B3_ATTENTIF` — Table attentive | 56,7 · 2,2 · 6,4 | 56,0 · 0,0 · 1,9 | 55,9 · 0,0 · 0,2 | 56,4 · 0,9 · 4,8 | 56,0 · 0,2 · 1,3 |
 | `B1_DEBUTANT` — Débutant myope | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 |
@@ -115,28 +116,28 @@ Case : `Arbres sauvés % · fins avant le Tour 5 % · fins aux Tours 5 et 6 %`. 
 | `C_PROTEGE_CYCLE` — Contrôle : protection à la chaîne | 48,1 · 7,0 · 57,5 | 44,9 · 1,7 · 39,7 | 42,8 · 0,2 · 21,4 | 46,6 · 4,1 · 50,0 | 44,1 · 1,1 · 32,1 |
 
 Relevés :
-- **Fins anticipées par l'Éveil, au Seuil « joueurs − 1 ».** `B6_ROLLOUT` 0,3 %, `B4_EXPERT` 1,6 %, `B3_ATTENTIF` 8,5 %, recette à la chaîne 64,5 %.
-- **Au Seuil « joueurs ».** `B6_ROLLOUT` 0,0 %, `B4_EXPERT` 0,6 %, `B3_ATTENTIF` 1,9 %, recette à la chaîne 41,3 %.
-- **Arbres sauvés.** Du repère sans *Présage* au Seuil « joueurs − 1 » : `B3_ATTENTIF` de 55,9 à 56,7 %, `B4_EXPERT` de 59,4 à 59,4 %, `B6_ROLLOUT` de 66,1 à 66,0 %, recette à la chaîne de 42,1 à 48,1 %.
+- **Fins anticipées par l'Éveil, au Seuil « joueurs − 1 ».** `B6_ROLLOUT` 3,2 %, `B4_EXPERT` 1,6 %, `B3_ATTENTIF` 8,5 %, recette à la chaîne 64,5 %.
+- **Au Seuil « joueurs ».** `B6_ROLLOUT` 0,8 %, `B4_EXPERT` 0,6 %, `B3_ATTENTIF` 1,9 %, recette à la chaîne 41,3 %.
+- **Arbres sauvés.** Du repère sans *Présage* au Seuil « joueurs − 1 » : `B3_ATTENTIF` de 55,9 à 56,7 %, `B4_EXPERT` de 59,4 à 59,4 %, `B6_ROLLOUT` de 66,1 à 65,4 %, recette à la chaîne de 42,1 à 48,1 %.
 - **Écart entre la table attentive et la recette à la chaîne** : 8,6 points au Seuil « joueurs − 1 », 11,1 au Seuil « joueurs », 13,1 au Seuil « joueurs + 1 ».
 - **Recettes de Parade pure** (`R33_SANS_TENIR`, `E1_APPEL`, `A3_SENTINELLE_SECRET`) : aucune fin par l'Éveil, à aucun Seuil.
-- **Variante Insectes, au Seuil « joueurs ».** Fins par l'Éveil : `B6_ROLLOUT` 7,2 % (contre 0,0 % sans la variante), `B4_EXPERT` 1,1 % (0,6), `B3_ATTENTIF` 5,7 % (1,9), recette à la chaîne 54,1 % (41,3). Les recettes de Parade pure restent à 0,0 % au plus.
+- **Variante Insectes, au Seuil « joueurs ».** Fins par l'Éveil : `B6_ROLLOUT` 9,9 % (contre 0,8 % sans la variante), `B4_EXPERT` 1,1 % (0,6), `B3_ATTENTIF` 5,7 % (1,9), recette à la chaîne 54,1 % (41,3). Les recettes de Parade pure restent à 0,0 % au plus.
 
 Usages par partie, au Seuil « joueurs » (`eveil-0`) :
 
 | Par partie | `B6_ROLLOUT` | `B4_EXPERT` | `B3_ATTENTIF` | `R33_SANS_TENIR` | `C_APPEL_PIEGE` | `C_HARPIE_SOLO` | `C_PROTEGE_LIBRE` | `C_PROTEGE_CYCLE` |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Gardiens bâtis | 2,44 | 0,36 | 0,66 | 0,00 | 0,00 | 0,33 | 3,92 | 3,55 |
-| Mises sous protection | 0,03 | 0,27 | 0,99 | 0,00 | 0,00 | 0,00 | 1,76 | 5,81 |
-| Sorties d'un protégé | 0,03 | 0,27 | 0,98 | 0,00 | 0,00 | 0,00 | 1,09 | 4,18 |
-| Parades | 5,00 | 5,31 | 5,79 | 12,42 | 11,05 | 10,28 | 8,23 | 7,12 |
-| — dont avec un protégé | 0,02 | 0,14 | 0,70 | 0,00 | 0,00 | 0,00 | 1,31 | 4,75 |
-| — dont avec un Insecte | 0,76 | 0,49 | 0,62 | 0,63 | 0,61 | 0,58 | 0,62 | 0,60 |
-| Protections manquées (doublon) | 0,00 | 0,05 | 0,01 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
-| Pièges tendus | 2,76 | 3,83 | 4,07 | 2,24 | 4,64 | 0,25 | 2,27 | 2,04 |
-| Pièges déclenchés | 1,95 | 3,01 | 3,14 | 2,26 | 4,01 | 0,86 | 2,29 | 2,08 |
-| Oublis | 5,29 | 3,20 | 0,91 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
-| — dont par un Gardien | 0,54 | 0,01 | 0,00 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
+| Gardiens bâtis | 2,10 | 0,36 | 0,66 | 0,00 | 0,00 | 0,33 | 3,92 | 3,55 |
+| Mises sous protection | 1,45 | 0,27 | 0,99 | 0,00 | 0,00 | 0,00 | 1,76 | 5,81 |
+| Sorties d'un protégé | 1,43 | 0,27 | 0,98 | 0,00 | 0,00 | 0,00 | 1,09 | 4,18 |
+| Parades | 5,23 | 5,31 | 5,79 | 12,42 | 11,05 | 10,28 | 8,23 | 7,12 |
+| — dont avec un protégé | 0,60 | 0,14 | 0,70 | 0,00 | 0,00 | 0,00 | 1,31 | 4,75 |
+| — dont avec un Insecte | 0,77 | 0,49 | 0,62 | 0,63 | 0,61 | 0,58 | 0,62 | 0,60 |
+| Protections manquées (doublon) | 0,09 | 0,05 | 0,01 | 0,00 | 0,00 | 0,00 | 0,00 | 0,00 |
+| Pièges tendus | 2,65 | 3,83 | 4,07 | 2,24 | 4,64 | 0,25 | 2,27 | 2,04 |
+| Pièges déclenchés | 1,97 | 3,01 | 3,14 | 2,26 | 4,01 | 0,86 | 2,29 | 2,08 |
+| Oublis | 5,17 | 3,20 | 0,91 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
+| — dont par un Gardien | 0,53 | 0,01 | 0,00 | 0,00 | 0,00 | 1,83 | 0,00 | 0,00 |
 
 ## 5. Le Sommeil seul
 
@@ -160,7 +161,7 @@ Case : `Arbres sauvés % · fins par l'Éveil % · fins par le Sommeil %` (fins 
 
 | Profil | Éveil joueurs − 1, Sommeil 60 % | Éveil joueurs, Sommeil 60 % | Éveil joueurs, Sommeil 70 % | Idem 2e colonne, sans la Jumelle |
 | :--- | :---: | :---: | :---: | :---: |
-| `B6_ROLLOUT` — Anticipation, déroulement x1 (juge de l'étalonnage) | 67,5 · 0,3 · 28,3 | 67,5 · 0,0 · 28,3 | 67,2 · 0,0 · 15,9 | 67,5 · 0,0 · 26,8 |
+| `B6_ROLLOUT` — Anticipation, déroulement x1 (juge de l'étalonnage) | 66,8 · 3,1 · 27,9 | 66,8 · 0,6 · 28,6 | 66,0 · 0,5 · 17,1 | 66,5 · 0,5 · 25,6 |
 | `B4_EXPERT` — Expert recherche | 59,4 · 1,3 · 9,1 | 59,4 · 0,5 · 9,0 | 59,2 · 0,6 · 4,0 | 59,3 · 0,0 · 8,1 |
 | `B3_ATTENTIF` — Table attentive | 56,9 · 8,7 · 0,7 | 56,2 · 2,0 · 0,7 | 56,1 · 1,9 · 0,6 | 56,1 · 0,2 · 0,7 |
 | `B1_DEBUTANT` — Débutant myope | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 | 47,9 · 0,0 · 0,0 |
@@ -174,8 +175,8 @@ Case : `Arbres sauvés % · fins par l'Éveil % · fins par le Sommeil %` (fins 
 | `C_PROTEGE_CYCLE` — Contrôle : protection à la chaîne | 48,1 · 64,5 · 0,0 | 44,9 · 41,3 · 0,0 | 44,9 · 41,3 · 0,0 | 44,9 · 41,3 · 0,0 |
 
 Relevés :
-- **Total des fins anticipées de `B6_ROLLOUT`** : 28,5 %, 28,3 % et 15,9 % dans les trois premières colonnes, dont 3,2, 3,2 et 0,7 % avant le Tour 5.
-- **Sans le cran de la Jumelle Enracinée** (à comparer à la deuxième colonne). `B6_ROLLOUT` : 26,8 % de fins anticipées contre 28,3 %, 67,5 % d'Arbres sauvés contre 67,5 %. `B4_EXPERT` : 8,1 contre 9,5 %. `B3_ATTENTIF` : 1,0 contre 2,7 %. Recette à la chaîne : 41,3 contre 41,3 %.
+- **Total des fins anticipées de `B6_ROLLOUT`** : 31,0 %, 29,2 % et 17,6 % dans les trois premières colonnes, dont 4,7, 3,9 et 1,0 % avant le Tour 5.
+- **Sans le cran de la Jumelle Enracinée** (à comparer à la deuxième colonne). `B6_ROLLOUT` : 26,1 % de fins anticipées contre 29,2 %, 66,5 % d'Arbres sauvés contre 66,8 %. `B4_EXPERT` : 8,1 contre 9,5 %. `B3_ATTENTIF` : 1,0 contre 2,7 %. Recette à la chaîne : 41,3 contre 41,3 %.
 
 ## 7. Détail par taille de table
 
@@ -183,11 +184,11 @@ Les tirs rendent désormais ce détail. Configuration `tout-0-s60` : Éveil au S
 
 | Profil | Mesure | 3J | 4J | 5J | 6J |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| `B6_ROLLOUT` | Arbres sauvés, % | 65,7 | 66,0 | 67,6 | 69,0 |
-| `B6_ROLLOUT` | Fins avant le Tour 5, % | 0,8 | 3,0 | 1,4 | 6,3 |
-| `B6_ROLLOUT` | Fins aux Tours 5 et 6, % | 8,3 | 13,9 | 23,6 | 40,9 |
-| `B6_ROLLOUT` | — dues à l'Éveil, tous tours, % | 0,0 | 0,0 | 0,0 | 0,0 |
-| `B6_ROLLOUT` | — dues au Sommeil, tous tours, % | 9,2 | 16,9 | 24,9 | 47,2 |
+| `B6_ROLLOUT` | Arbres sauvés, % | 63,7 | 63,9 | 68,2 | 68,2 |
+| `B6_ROLLOUT` | Fins avant le Tour 5, % | 0,8 | 2,2 | 2,8 | 7,6 |
+| `B6_ROLLOUT` | Fins aux Tours 5 et 6, % | 10,8 | 16,3 | 25,0 | 37,1 |
+| `B6_ROLLOUT` | — dues à l'Éveil, tous tours, % | 3,8 | 1,1 | 0,0 | 0,0 |
+| `B6_ROLLOUT` | — dues au Sommeil, tous tours, % | 7,9 | 17,4 | 27,8 | 44,7 |
 | `B4_EXPERT` | Arbres sauvés, % | 57,2 | 58,3 | 59,1 | 61,2 |
 | `B4_EXPERT` | Fins avant le Tour 5, % | 0,0 | 0,6 | 0,1 | 0,1 |
 | `B4_EXPERT` | Fins aux Tours 5 et 6, % | 4,6 | 7,3 | 7,4 | 14,7 |
@@ -217,9 +218,9 @@ Repère sans *Présage* ni protection (`ref`), Arbres sauvés :
 
 | Profil | Mesure | 3J | 4J | 5J | 6J |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| `B6_ROLLOUT` | Arbres sauvés, % | 64,8 | 65,3 | 66,3 | 66,8 |
-| `B6_ROLLOUT` | Fins avant le Tour 5, % | 0,0 | 0,0 | 0,0 | 0,0 |
-| `B6_ROLLOUT` | — dues à l'Éveil, tous tours, % | 2,5 | 0,0 | 0,0 | 0,0 |
+| `B6_ROLLOUT` | Arbres sauvés, % | 63,7 | 63,5 | 66,2 | 66,5 |
+| `B6_ROLLOUT` | Fins avant le Tour 5, % | 3,3 | 0,0 | 0,2 | 0,0 |
+| `B6_ROLLOUT` | — dues à l'Éveil, tous tours, % | 6,7 | 7,2 | 2,4 | 0,0 |
 | `B4_EXPERT` | Arbres sauvés, % | 57,9 | 58,3 | 59,0 | 61,2 |
 | `B4_EXPERT` | Fins avant le Tour 5, % | 1,2 | 1,2 | 0,0 | 0,0 |
 | `B4_EXPERT` | — dues à l'Éveil, tous tours, % | 6,9 | 3,8 | 0,0 | 0,0 |
@@ -230,11 +231,16 @@ Repère sans *Présage* ni protection (`ref`), Arbres sauvés :
 | `C_PROTEGE_CYCLE` | Fins avant le Tour 5, % | 21,0 | 3,1 | 7,3 | 4,7 |
 | `C_PROTEGE_CYCLE` | — dues à l'Éveil, tous tours, % | 72,7 | 63,4 | 63,3 | 64,0 |
 
+Relevés :
+- **Le Sommeil suit la taille de la table.** À 60 % des Seuils scellés, les fins par le Sommeil de `B6_ROLLOUT` vont de 7,9 % à 3 joueurs à 44,7 % à 6 joueurs ; celles de `B4_EXPERT` de 2,1 à 14,9 %. À 6 joueurs, 7,6 % des parties de `B6_ROLLOUT` finissent avant le Tour 5.
+- **L'Éveil par les protégés va dans l'autre sens.** Au Seuil « joueurs − 1 », les fins par l'Éveil de `B3_ATTENTIF` vont de 39,4 % à 3 joueurs à 0,1 % à 6 joueurs ; celles de `B6_ROLLOUT` de 6,7 à 0,0 %. À 3 joueurs, où ce Seuil vaut 2, 15,2 % des parties de `B3_ATTENTIF` finissent avant le Tour 5.
+- **La recette à la chaîne**, elle, déclenche l'Éveil à toutes les tailles : de 63,3 à 72,7 % au Seuil « joueurs − 1 ».
+
 ## 8. Limites
 
 - Un seul jeu de graines, celui d'exploration ; deux passes par profil, une pour `B6_ROLLOUT`. Les écarts de moins d'un point entre deux colonnes ne se lisent pas.
 - Les Seuils essayés sont des grilles de sondage, les mêmes pour les six *Présages* d'Éveil. Aucun n'est étalonné carte par carte.
-- **Les bots à recherche regardent un tour devant eux.** Bâtir un Gardien, s'y mettre sous protection, sortir, parer : ce plan en plusieurs tours leur échappe en grande partie (`docs/JOURNAL_DES_BOTS.md`, essai 15). Leur usage de la règle, dans les tableaux d'usages, dit autant leur horizon que la règle.
+- **`B4_EXPERT` regarde un tour devant lui.** Bâtir un Gardien, s'y mettre sous protection, sortir, parer : ce plan en plusieurs tours lui échappe en grande partie (`docs/JOURNAL_DES_BOTS.md`, essai 15). Son usage de la règle, dans les tableaux d'usages, dit autant son horizon que la règle. `B6_ROLLOUT` déroule la partie entière ; il tire ses poses de protection d'une famille de coups aux poids non réglés pour elle.
 - `B3_ATTENTIF` a été réglé sans incitation à bâtir : sur les graines d'exploration, bâtir un Gardien de plus par partie lui coûte environ un point et demi d'Arbres sauvés.
 - Aucun bot ne garde un protégé en réserve pour une attaque précise : il sort dès qu'il sait tenir une Parade.
 - Les recettes de contrôle se partagent les emplacements par une convention de tour pair ou impair ; une table réelle ferait autrement.

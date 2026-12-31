@@ -99,7 +99,12 @@ L'auteur a aussi autorisé, explicitement, la modification directe des fichiers 
 - Adaptations des bots : `docs/JOURNAL_DES_BOTS.md`, essai 15.
 - Recettes de contrôle (`bots/routines_externes.py`) : `C_PROTEGE_CYCLE` (protection à la chaîne), `C_PROTEGE_LIBRE` (seuls les pions sans cible) et leur témoin `C_BATISSEUR_GARDIENS` (mêmes Gardiens bâtis, aucune protection).
 
-### 6.4 Ce qui n'est pas fait
+### 6.4 Résultats
+
+- Campagne 2, 26 tirs `tir-rem3b-*`, 232 024 parties : `docs/RAPPORT_REMANIEMENT_CAMPAGNE_2.md`.
+- Un premier jet de 26 tirs (`tir-rem3-*`) est écarté : le joueur par anticipation n'y jouait pas la protection. Il a été corrigé (`docs/JOURNAL_DES_BOTS.md`, essai 15) et tous les tirs ont été rejoués.
+
+### 6.5 Ce qui n'est pas fait
 
 - Aucun Seuil n'est scellé ; `contracts/fin_alternative_v1.json` n'a pas bougé.
 - Le « grand soir » n'est pas écrit dans le moteur : il n'a été joué qu'en sonde locale.
