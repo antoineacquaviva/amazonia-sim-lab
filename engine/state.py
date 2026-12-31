@@ -259,6 +259,13 @@ class GameConfig:
     parcelles_init_insectes: tuple[int, ...] | None = None
     sans_arret_presage: bool = False
     presage_seuils_override: Any = None
+    # Remaniement du candidat (décisions d'auteur du 31 déc. 2026 ; défauts = candidat scellé strictement inchangé)
+    tenir_coute_que_coute: bool = True
+    deux_presages: bool = False
+    eveil_seuil_palets: Any = None  # [3J, 4J, 5J, 6J] : palets retirés exigés pour un Éveil ; None = règle éteinte
+    coups_d_eclat: bool = True
+    harpie_une_proie: bool = False
+    piege_sur_demande: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -583,6 +590,15 @@ class GameConfig:
 
         cto_norm = tuple(sorted(cto_map.items()))
 
+        esp_norm: tuple[int, int, int, int] | None = None
+        if self.eveil_seuil_palets is not None:
+            esp_raw = self.eveil_seuil_palets
+            if isinstance(esp_raw, (str, bytes)) or not isinstance(esp_raw, (list, tuple)):
+                raise TypeError(f"eveil_seuil_palets invalide : {esp_raw!r} (attendu [3J, 4J, 5J, 6J] >= 1)")
+            if len(esp_raw) != 4 or any(not isinstance(x, int) or isinstance(x, bool) or x < 1 for x in esp_raw):
+                raise ValueError(f"eveil_seuil_palets invalide : {esp_raw!r} (attendu [3J, 4J, 5J, 6J] >= 1)")
+            esp_norm = (int(esp_raw[0]), int(esp_raw[1]), int(esp_raw[2]), int(esp_raw[3]))
+
         object.__setattr__(self, "peuples", norm)
         object.__setattr__(self, "chiffres_graves", grav)
         object.__setattr__(self, "neutralized_tiles", neut)
@@ -593,6 +609,12 @@ class GameConfig:
         object.__setattr__(self, "parcelles_init_insectes", pii_norm)
         object.__setattr__(self, "sans_arret_presage", bool(self.sans_arret_presage))
         object.__setattr__(self, "presage_seuils_override", pso_norm)
+        object.__setattr__(self, "tenir_coute_que_coute", bool(self.tenir_coute_que_coute))
+        object.__setattr__(self, "deux_presages", bool(self.deux_presages))
+        object.__setattr__(self, "eveil_seuil_palets", esp_norm)
+        object.__setattr__(self, "coups_d_eclat", bool(self.coups_d_eclat))
+        object.__setattr__(self, "harpie_une_proie", bool(self.harpie_une_proie))
+        object.__setattr__(self, "piege_sur_demande", bool(self.piege_sur_demande))
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
@@ -1454,6 +1476,11 @@ class PlayerObservation:
     central_card_id: str | None = None
     central_remaining: int | None = None
     central_initial_steps: int | None = None
+    # Second Présage (option `deux_presages`) et compteur de palets retirés (option `eveil_seuil_palets`)
+    central_bis_card_id: str | None = None
+    central_bis_remaining: int | None = None
+    central_bis_initial_steps: int | None = None
+    palets_retires: int = 0
     caiman_pos: tuple[int, int] | None = None
     candidat_matamata_pos: tuple[int, int] | None = None
     candidat_anaconda_machine: tuple[int, str] | None = None
@@ -1644,6 +1671,8 @@ class GameState:
         self.couches: list[int] = [0] * n
         self.surplus_debout: list[int] = [0] * n
         self.central_track: Any = None
+        self.central_track_bis: Any = None
+        self.palets_retires: int = 0
         self.fact_journal: Any = None
         self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
         self.candidat_parcel_bonus: dict[tuple[int, int], int] = {}
@@ -2218,6 +2247,22 @@ class GameState:
                     if (self.central_track is not None and not cfg.sans_arret_presage)
                     else None
                 ),
+                central_bis_card_id=(
+                    self.central_track_bis.card_id
+                    if (self.central_track_bis is not None and not cfg.sans_arret_presage)
+                    else None
+                ),
+                central_bis_remaining=(
+                    self.central_track_bis.remaining
+                    if (self.central_track_bis is not None and not cfg.sans_arret_presage)
+                    else None
+                ),
+                central_bis_initial_steps=(
+                    self.central_track_bis.initial_steps
+                    if (self.central_track_bis is not None and not cfg.sans_arret_presage)
+                    else None
+                ),
+                palets_retires=self.palets_retires,
                 caiman_pos=self.caiman_pos,
                 candidat_matamata_pos=self.candidat_matamata_pos,
                 candidat_anaconda_machine=self.candidat_anaconda_machine,
@@ -2231,6 +2276,14 @@ class GameState:
     def make_observation(self, observer_seat: int) -> PlayerObservation:
         """Construit un instantané immuable et strictement cloisonné pour observer_seat."""
         return self.make_observations_for_seats((observer_seat,))[observer_seat]
+
+    def _central_key(self) -> Any:
+        """Clé de la ou des pistes de Présage ; inchangée tant que les options du remaniement sont éteintes."""
+        base = None if self.central_track is None else self.central_track.as_key()
+        if self.central_track_bis is None and self.config.eveil_seuil_palets is None:
+            return base
+        bis = None if self.central_track_bis is None else self.central_track_bis.as_key()
+        return (base, bis, self.palets_retires)
 
     def clone(self) -> GameState:
         st = GameState(self.config, _empty=True)
@@ -2271,6 +2324,10 @@ class GameState:
         st.central_track = (
             None if self.central_track is None else self.central_track.clone()
         )
+        st.central_track_bis = (
+            None if self.central_track_bis is None else self.central_track_bis.clone()
+        )
+        st.palets_retires = self.palets_retires
         st.fact_journal = None
         st.candidat_machine_flags = {
             k: set(v) for k, v in self.candidat_machine_flags.items()
@@ -2367,6 +2424,10 @@ class GameState:
         st.central_track = (
             None if self.central_track is None else self.central_track.clone()
         )
+        st.central_track_bis = (
+            None if self.central_track_bis is None else self.central_track_bis.clone()
+        )
+        st.palets_retires = self.palets_retires
         st.fact_journal = None
         st.candidat_machine_flags = (
             {k: set(v) for k, v in self.candidat_machine_flags.items()}
@@ -2413,7 +2474,7 @@ class GameState:
                 (
                     tuple(self.couches),
                     tuple(self.surplus_debout),
-                    None if self.central_track is None else self.central_track.as_key(),
+                    self._central_key(),
                     tuple(
                         sorted(
                             (k, tuple(sorted(v)))
@@ -2610,7 +2671,7 @@ class GameState:
                 (
                     tuple(self.couches),
                     tuple(self.surplus_debout),
-                    None if self.central_track is None else self.central_track.as_key(),
+                    self._central_key(),
                     tuple(
                         sorted(
                             (k, tuple(sorted(v)))

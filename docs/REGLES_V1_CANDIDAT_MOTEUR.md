@@ -97,3 +97,18 @@ Tirage uniforme indépendant (`derived_seed("fin_alternative", scenario_seed)`) 
 | `#29` | Sommeil | `7 / 9 / 11 / 13` | Jeton *Abatteuse* Oublié |
 
 Condition d'arrêt en fin d'Assaut (après la case 6) : `remaining <= 0`, OU `remaining == 1` avec la Tuile jumelle **Enracinée**. Aux Tours 1 à 6, l'issue est `TRIOMPHE_EVEIL` ou `TRIOMPHE_SOMMEIL` (`presage_atteint_tour7 = False`, prolongation clonée dans `projected_t7`). Au Tour 7, l'issue est toujours `DECOMPTE_FINAL` (`projected_t7 = None`), et `presage_atteint_tour7` vaut `True` si la condition du Présage est atteinte en fin d'Assaut T7.
+
+## 5. Options du remaniement du 31 décembre 2026 (éteintes par défaut)
+
+Six options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 pour être mesurées en campagne. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Le détail des décisions et des hypothèses prises à l'écriture est dans `docs/JOURNAL_DECISIONS_REMANIEMENT.md`.
+
+| Option | Défaut | Allumée, ce que joue le moteur |
+| --- | --- | --- |
+| `tenir_coute_que_coute` | `True` | À `False`, l'interruption **Tenir coûte que coûte** n'est plus proposée : à 1 point de la Force, le Combat est une Percée. |
+| `deux_presages` | `False` | À la mise en place, 1 *Présage* d'Éveil et 1 *Présage* de Sommeil sont tirés, chacun parmi les éligibles de sa famille (`0`, `1` ou `2` *Présages* selon la table). Le premier accompli arrête la partie. Chaque *Présage* garde sa Tuile jumelle. |
+| `eveil_seuil_palets` | `None` | Grille `[3J, 4J, 5J, 6J]`. Un *Présage* d'Éveil ne s'accomplit que si, en plus de sa piste de Parades, le nombre de palets (Arbres et Souches) retirés des plateaux depuis le début a atteint ce Seuil. Le compteur est relevé en fin d'Assaut et ne redescend jamais. |
+| `coups_d_eclat` | `True` | À `False`, le motif `S-Qualitatif` est ignoré : toute Parade et tout Oubli valent `-1`. |
+| `harpie_une_proie` | `False` | `#04` La Harpie féroce Oublie au plus 1 jeton par tour, quel que soit le nombre de Défenseurs présents (portée « de la table » et condition « seul sur sa case » inchangées). |
+| `piege_sur_demande` | `False` | *Tendre un Piège* (depuis la réserve ou par déplacement) n'est possible que sur une parcelle où se tient un Défenseur du Peuple auquel appartient le secteur. Les Cartes qui posent ou échangent un Piège et le Piège de départ ne changent pas. |
+
+`PlayerObservation` expose le second *Présage* (`central_bis_card_id`, `central_bis_remaining`, `central_bis_initial_steps`) et le compteur `palets_retires`. Le journal M0.1 ajoute `presage_bis_*` et `eveil_seuil_palets` aux métadonnées, `presage_bis_restant` et `palets_retires` à chaque tour, seulement quand l'option correspondante est allumée.

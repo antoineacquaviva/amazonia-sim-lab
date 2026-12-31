@@ -139,6 +139,78 @@ def draw_central_card(
     return elig[idx]
 
 
+def draw_two_presages(
+    active_tiles: tuple[str, ...] | set[str] | frozenset[str], scenario_seed: int
+) -> tuple[str | None, str | None]:
+    """Option `deux_presages` : tire 1 Présage d'Éveil et 1 Présage de Sommeil parmi les éligibles (flux indépendants)."""
+    elig = eligible_central_cards(active_tiles)
+    eveils = tuple(c for c in elig if FIN_ALTERNATIVE_CARDS[c].famille == FAMILLE_EVEIL)
+    sommeils = tuple(c for c in elig if FIN_ALTERNATIVE_CARDS[c].famille == FAMILLE_SOMMEIL)
+    ev = eveils[derived_seed("fin_alternative_eveil", scenario_seed) % len(eveils)] if eveils else None
+    so = sommeils[derived_seed("fin_alternative_sommeil", scenario_seed) % len(sommeils)] if sommeils else None
+    return (ev, so)
+
+
+def _new_track(config: GameConfig, card_id: str) -> CentralTrackState:
+    cdef = FIN_ALTERNATIVE_CARDS[card_id]
+    overrides_map = dict(config.central_track_overrides)
+    if card_id in overrides_map:
+        initial = int(overrides_map[card_id][config.n_players - 3])
+    else:
+        initial = cdef.initial_steps_for(config.n_players)
+    return CentralTrackState(
+        card_id=card_id,
+        famille=cdef.famille,
+        jumelle_id=cdef.jumelle_id,
+        initial_steps=initial,
+        remaining=initial,
+    )
+
+
+def init_central_tracks(
+    config: GameConfig, scenario_seed: int
+) -> tuple[CentralTrackState | None, CentralTrackState | None]:
+    """Initialise la ou les pistes de Présage. Sans `deux_presages` : la piste unique d'origine, et `None`.
+
+    Avec `deux_presages` : la piste principale est celle de l'Éveil s'il y en a un, sinon celle du Sommeil ;
+    la seconde est celle du Sommeil quand les deux familles sont éligibles. Un `central_card_override` nommant
+    une carte impose cette carte dans sa famille ; l'autre famille reste tirée au sort.
+    """
+    if not config.deux_presages:
+        return (init_central_track(config, scenario_seed), None)
+    override = config.central_card_override
+    if override is None:
+        return (None, None)
+    ev, so = draw_two_presages(config.active_tiles, scenario_seed)
+    if override != "AUTO":
+        if override not in FIN_ALTERNATIVE_CARDS:
+            raise ValueError(f"Carte centrale inconnue : {override!r}")
+        if override not in eligible_central_cards(config.active_tiles):
+            raise ValueError(f"Carte centrale {override!r} non éligible sur le cercle {config.peuples!r}")
+        if FIN_ALTERNATIVE_CARDS[override].famille == FAMILLE_EVEIL:
+            ev = override
+        else:
+            so = override
+    cards = tuple(c for c in (ev, so) if c is not None)
+    if not cards:
+        return (None, None)
+    first = _new_track(config, cards[0])
+    second = _new_track(config, cards[1]) if len(cards) == 2 else None
+    return (first, second)
+
+
+def tracks_of(state: GameState) -> tuple[CentralTrackState, ...]:
+    """Les pistes de Présage en jeu (0, 1 ou 2), la principale d'abord."""
+    return tuple(t for t in (state.central_track, state.central_track_bis) if t is not None)
+
+
+def track_of_famille(state: GameState, famille: str) -> CentralTrackState | None:
+    for t in tracks_of(state):
+        if t.famille == famille:
+            return t
+    return None
+
+
 def enumerate_candidat_starts() -> tuple[CandidatStartSpec, ...]:
     """Énumère les 1 158 départs (576 couples cercle-centrale × 2 + 3 cercles purs × 2)."""
     starts: list[CandidatStartSpec] = []
@@ -230,10 +302,10 @@ def record_central_parade(
 
     Retourne l'avance de la piste (0, 1 ou 2).
     """
-    ct: CentralTrackState | None = state.central_track
-    if ct is None or ct.famille != FAMILLE_EVEIL:
+    ct: CentralTrackState | None = track_of_famille(state, FAMILLE_EVEIL)
+    if ct is None:
         return 0
-    is_double = _matches_eveil_qualitatif(
+    is_double = state.config.coups_d_eclat and _matches_eveil_qualitatif(
         ct.card_id, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
     )
     delta = 2 if is_double else 1
@@ -252,10 +324,10 @@ def record_central_oubli(
 
     Retourne l'avance de la piste (0, 1 ou 2).
     """
-    ct: CentralTrackState | None = state.central_track
-    if ct is None or ct.famille != FAMILLE_SOMMEIL:
+    ct: CentralTrackState | None = track_of_famille(state, FAMILLE_SOMMEIL)
+    if ct is None:
         return 0
-    is_double = _matches_sommeil_qualitatif(
+    is_double = state.config.coups_d_eclat and _matches_sommeil_qualitatif(
         ct.card_id, mtype=mtype, was_alone_on_col=was_alone_on_col
     )
     delta = 2 if is_double else 1
@@ -268,48 +340,73 @@ def record_central_oubli(
 
 
 def advance_eligible_presages_parade(
-    counters: dict[str, int], *, tactic_name: str, parcel_rang: int, mtype: str
+    counters: dict[str, int], *, tactic_name: str, parcel_rang: int, mtype: str, eclats: bool = True
 ) -> None:
     """Fait progresser le compteur de chacun des Présages d'Éveil éligibles présents dans `counters`."""
     for cid in list(counters.keys()):
         cdef = FIN_ALTERNATIVE_CARDS.get(cid)
         if cdef is not None and cdef.famille == FAMILLE_EVEIL:
-            is_double = _matches_eveil_qualitatif(
+            is_double = eclats and _matches_eveil_qualitatif(
                 cid, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
             )
             counters[cid] += 2 if is_double else 1
 
 
 def advance_eligible_presages_oubli(
-    counters: dict[str, int], *, mtype: str, was_alone_on_col: bool
+    counters: dict[str, int], *, mtype: str, was_alone_on_col: bool, eclats: bool = True
 ) -> None:
     """Fait progresser le compteur de chacun des Présages de Sommeil éligibles présents dans `counters`."""
     for cid in list(counters.keys()):
         cdef = FIN_ALTERNATIVE_CARDS.get(cid)
         if cdef is not None and cdef.famille == FAMILLE_SOMMEIL:
-            is_double = _matches_sommeil_qualitatif(
+            is_double = eclats and _matches_sommeil_qualitatif(
                 cid, mtype=mtype, was_alone_on_col=was_alone_on_col
             )
             counters[cid] += 2 if is_double else 1
 
 
-def check_central_stop(state: GameState) -> tuple[bool, str, str]:
-    """Vérifie la condition d'arrêt centrale en fin d'Assaut (après la case 6).
+def update_palets_retires(state: GameState) -> int:
+    """Compteur de palets (Arbres et Souches) retirés des plateaux depuis le début ; il ne redescend jamais."""
+    restants = sum(p.arbres_debout + p.souches for ray in state.rayons for p in ray.parcelles)
+    initiaux = state.config.n_players * sum(state.config.chiffres_graves)
+    state.palets_retires = max(state.palets_retires, initiaux - restants)
+    return state.palets_retires
 
-    Arrêt si `remaining <= 0`, OU si `remaining == 1` et la tuile Jumelle est `Enracinée`.
-    """
-    ct: CentralTrackState | None = state.central_track
-    if ct is None:
-        return (False, "", "")
+
+def eveil_palets_atteints(state: GameState) -> bool:
+    """Option `eveil_seuil_palets` : le second compteur de l'Éveil. Sans l'option, toujours vrai."""
+    seuils = state.config.eveil_seuil_palets
+    if seuils is None:
+        return True
+    return state.palets_retires >= seuils[state.config.n_players - 3]
+
+
+def _track_stop(state: GameState, ct: CentralTrackState) -> tuple[bool, str, str]:
     outcome = (
         OUTCOME_TRIOMPHE_EVEIL
         if ct.famille == FAMILLE_EVEIL
         else OUTCOME_TRIOMPHE_SOMMEIL
     )
+    if ct.famille == FAMILLE_EVEIL and not eveil_palets_atteints(state):
+        return (False, "", "")
     if ct.remaining <= 0:
         return (True, outcome, f"CENTRALE_ATTEINTE:{ct.card_id}:reste={ct.remaining}")
     if ct.remaining == 1:
         ts = state.tiles.get(ct.jumelle_id)
         if ts is not None and ts.status == STATUS_EN_REPOUSSE:
             return (True, outcome, f"CENTRALE_JUMELLE_ENRACINEE:{ct.card_id}")
+    return (False, "", "")
+
+
+def check_central_stop(state: GameState) -> tuple[bool, str, str]:
+    """Vérifie la condition d'arrêt centrale en fin d'Assaut (après la case 6).
+
+    Arrêt si `remaining <= 0`, OU si `remaining == 1` et la tuile Jumelle est `Enracinée`. Avec deux Présages,
+    le premier accompli arrête la partie (la piste principale est regardée d'abord). Avec `eveil_seuil_palets`,
+    un Présage d'Éveil ne s'accomplit que si le compteur de palets retirés a lui aussi atteint son Seuil.
+    """
+    for ct in tracks_of(state):
+        res = _track_stop(state, ct)
+        if res[0]:
+            return res
     return (False, "", "")

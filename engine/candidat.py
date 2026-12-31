@@ -33,14 +33,19 @@ from engine.catalog_candidat import (
     candidat_ralliement_sans_plafond,
 )
 from engine.fin_alternative import (
+    FAMILLE_EVEIL,
+    FAMILLE_SOMMEIL,
     advance_eligible_presages_oubli,
     advance_eligible_presages_parade,
     check_central_stop,
     derived_seed,
     eligible_central_cards,
-    init_central_track,
+    init_central_tracks,
     record_central_oubli,
     record_central_parade,
+    track_of_famille,
+    tracks_of,
+    update_palets_retires,
 )
 from engine.regles import (
     compute_advance_dest,
@@ -343,17 +348,17 @@ def _init_central_track_if_available(state: GameState, scenario_seed: int) -> No
         return
     if state._fast_sim and state.config.sans_arret_presage:
         return
-    state.central_track = init_central_track(state.config, scenario_seed)
+    state.central_track, state.central_track_bis = init_central_tracks(state.config, scenario_seed)
     if state.fact_journal is not None and not state._fast_sim:
         state.fact_journal.sync_state_meta(state, scenario_seed=scenario_seed)
-    if state.central_track is not None:
+    for ct_init in tracks_of(state):
         _j_op(
             state,
             "P3_PRESAGE",
-            state.central_track.card_id,
+            ct_init.card_id,
             "rangement_arbitre",
             "TIRAGE_CENTRALE",
-            detail=f"initial={state.central_track.initial_steps}",
+            detail=f"initial={ct_init.initial_steps}",
         )
 
 
@@ -373,8 +378,9 @@ def _central_record_parade(
             tactic_name=tactic_name,
             parcel_rang=parcel_rang,
             mtype=mtype,
+            eclats=state.config.coups_d_eclat,
         )
-    ct = state.central_track
+    ct = track_of_famille(state, FAMILLE_EVEIL)
     if ct is None:
         return
     delta = record_central_parade(
@@ -409,8 +415,9 @@ def _central_record_oubli(
             state.candidat_elig_presages_counters,
             mtype=mtype,
             was_alone_on_col=was_alone_on_col,
+            eclats=state.config.coups_d_eclat,
         )
-    ct = state.central_track
+    ct = track_of_famille(state, FAMILLE_SOMMEIL)
     if ct is None:
         return
     delta = record_central_oubli(
@@ -438,6 +445,8 @@ def _central_check_stop(state: GameState) -> tuple[bool, str, str]:
         or state.central_track is None
     ):
         return (False, "", "")
+    if state.config.eveil_seuil_palets is not None:
+        update_palets_retires(state)
     return check_central_stop(state)
 
 
@@ -1354,7 +1363,8 @@ def _step3_process_machine_until_pause(
 
     # (d) Interruption « Tenir coûte que coûte » (3.2A + 0.4A)
     if (
-        defense > 0
+        state.config.tenir_coute_que_coute
+        and defense > 0
         and defense == force - 1
         and ms in p.defenseurs
         and not cur.assaut_pending_handled
@@ -1610,7 +1620,8 @@ def candidat_list_accalmie_actions(
                     src_parcels.append((rs, p.rang))
                 if p.piege:
                     existing_traps.append((rs, p.rang))
-                else:
+                elif not cfg.piege_sur_demande or rs in p.defenseurs:
+                    # Option `piege_sur_demande` : un Défenseur debout du Peuple du secteur doit se tenir sur la parcelle
                     dst_no_trap.append((rs, p.rang))
         if src_parcels:
             sr_s, sr_p = src_parcels[0]

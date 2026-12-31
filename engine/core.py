@@ -2803,6 +2803,25 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
         )
     else:
         st.central_track = None
+    if (
+        obs.central_bis_card_id is not None
+        and obs.central_bis_remaining is not None
+        and obs.central_bis_initial_steps is not None
+    ):
+        from engine.fin_alternative import FIN_ALTERNATIVE_CARDS as _FAC
+        from engine.fin_alternative import CentralTrackState as _CTS
+
+        _bdef = _FAC[obs.central_bis_card_id]
+        st.central_track_bis = _CTS(
+            card_id=_bdef.card_id,
+            famille=_bdef.famille,
+            jumelle_id=_bdef.jumelle_id,
+            initial_steps=int(obs.central_bis_initial_steps),
+            remaining=int(obs.central_bis_remaining),
+        )
+    else:
+        st.central_track_bis = None
+    st.palets_retires = int(obs.palets_retires)
     st.fact_journal = None
     st.candidat_machine_flags = (
         {k: set(v) for k, v in obs.candidat_machine_flags}

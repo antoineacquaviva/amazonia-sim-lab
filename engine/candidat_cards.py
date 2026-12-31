@@ -17,7 +17,11 @@ from engine.catalog import (
     FAMILLE_REVE,
 )
 from engine.catalog_candidat import candidat_ralliement_sans_plafond
-from engine.fin_alternative import record_central_oubli
+from engine.fin_alternative import (
+    FAMILLE_SOMMEIL,
+    record_central_oubli,
+    track_of_famille,
+)
 from engine.regles import compute_recul_dest
 from engine.rng import (
     BOTO_BAG_PIECE,
@@ -286,7 +290,8 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
             f"col_avant={col};col_apres=SAC;seul={1 if was_alone else 0}"
         ),
     )
-    if state.central_track is not None and not state.candidat_suppress_central_stop:
+    ct_sommeil = track_of_famille(state, FAMILLE_SOMMEIL)
+    if ct_sommeil is not None and not state.candidat_suppress_central_stop:
         delta = record_central_oubli(state, mtype=mt, was_alone_on_col=was_alone)
         if delta > 0:
             fj = state.fact_journal
@@ -296,10 +301,10 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
                     etape=state.etape,
                     col=0,
                     porteur="P3_PRESAGE",
-                    source=state.central_track.card_id,
+                    source=ct_sommeil.card_id,
                     categorie_geste="rangement_arbitre",
                     action="AVANCE_PISTE_SOMMEIL",
-                    detail=f"delta={delta};reste={state.central_track.remaining};jeton={jid}",
+                    detail=f"delta={delta};reste={ct_sommeil.remaining};jeton={jid}",
                 )
 
 
@@ -617,6 +622,8 @@ def _eff_ouverture_04(state: GameState, tile_id: str) -> DecisionRequest | None:
         return None
     cur = _cur(state)
     rem = int(cur.cand_effect_sub[1]) if (cur.cand_effect_sub and cur.cand_effect_sub[0] == "REM") else len(ts.occupants)
+    if state.config.harpie_une_proie:
+        rem = min(rem, 1)  # option : une seule proie par tour, quel que soit le nombre de Défenseurs
     if rem <= 0:
         if cur.cand_effect_sub:
             _finish_effect(state)
