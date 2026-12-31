@@ -109,3 +109,17 @@ Entrée écrite le 27 décembre par Claude à partir du dépôt, pour que le jou
 - **Ce que le gel change, mesuré le 27 décembre :** options éteintes, le moteur rejoue les jeux d'avant à l'identique (591 parties témoins « moteur » sur 591, pour v1.0-rc5, la Clairière seule et le jeu du 26 au soir). Les bots, non : 11 à 16 des 58 parties témoins « bots » de ces jeux changent, surtout chez le bot attentif.
 - **Ce qui manque :** le gel a retouché règles et bots dans le même commit, sans mesure avant et après de la seule retouche des bots. Aucun banc à jour pour `labo.py controle`.
 - **Suite :** les deux remarques laissées à l'essai 12 (le Tapir pesé par le bot attentif, le second Veilleur du partenaire simulé) sont reprises par la branche `phase0-c1-bots-clairiere`, non fusionnée au 27 décembre.
+
+### 14. Remaniement du candidat : adaptation ciblée aux six options (31 déc. 2026)
+
+Entrée écrite par Claude. Les règles sont décrites dans `docs/REGLES_V1_CANDIDAT_MOTEUR.md` (section 5) et les décisions dans `docs/JOURNAL_DECISIONS_REMANIEMENT.md`. L'auteur a autorisé la retouche directe des bots.
+
+- **Principe :** chaque retouche ne s'active que si l'option correspondante est allumée. Options éteintes, les bots décident exactement comme avant : les 653 parties témoins sont identiques.
+- **Le barème commun (`bots/valuation.py`) :** avec deux *Présages* ou le second compteur de l'Éveil, il retient le *Présage* le plus avancé, et bride l'avancée d'un Éveil par la part de palets déjà retirés.
+- **Le bot attentif (`bots/agents.py`) :** il lit le *Présage* de la bonne famille (une Parade proche du Seuil ne vaut une prime que sous un Éveil, un Rêve que sous un Sommeil), reconnaît les deux Jumelles, et reçoit une prime modeste pour poser un pion chez lui devant une machine quand le Piège se tend sur demande (`_prime_appel_piege`).
+- **Les états reconstruits (`bots/beliefs.py`, `engine/core.py`) et les clés de recherche (`bots/search.py`) :** ils portent le second *Présage* et le compteur de palets.
+- **Le joueur par anticipation (`bots/famille3.py`) :** aucune retouche. Il déroule ses parties avec le vrai moteur, donc avec les règles allumées.
+- **Sans Tenir :** aucune retouche, la question n'est plus posée.
+- **Ce que les bots ne savent pas faire :** le bot attentif ne se sert pas de la Harpie féroce (constat du 31 décembre sur 66 départs : aucun Oubli par cette Carte) ; ce défaut précède le remaniement. Aucun bot ne vise délibérément le second compteur de l'Éveil. La prime d'appel du Piège est un réflexe, pas un calcul : elle ne tient pas compte de ce que les autres joueurs demandent au même tour.
+- **Mesure avant et après :** les mesures du registre faites avant ce commit valent pour le candidat scellé. Le jeu remanié se mesure avec les bots de ce commit des deux côtés.
+

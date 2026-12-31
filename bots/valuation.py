@@ -767,7 +767,40 @@ def evaluate_state_candidat(
 
     # Estimation générique des pertes attendues évitées selon la proximité de ★ (0 si cercle pur)
     ct = state.central_track
-    if ct is not None and not state.candidat_suppress_central_stop:
+    remanie = state.central_track_bis is not None or state.config.eveil_seuil_palets is not None
+    if ct is not None and remanie and not state.candidat_suppress_central_stop:
+        # Remaniement : deux Présages possibles, et un second compteur (palets retirés) pour l'Éveil.
+        # On retient le Présage le plus avancé ; l'avancée d'un Éveil est bridée par la part de palets acquise.
+        obj_mult_r = {
+            ObjectiveMode.CONSERVATION_PURE: 0.6,
+            ObjectiveMode.SEUIL: 0.8,
+            ObjectiveMode.EQUILIBRE: 1.0,
+            ObjectiveMode.TRIOMPHE_PRIORITAIRE: 1.8,
+        }[objective]
+        avoided_r = float(rem_turns) * 0.55 * float(max(1, n_active_sectors))
+        if check_central_stop(state)[0]:
+            val += avoided_r * obj_mult_r
+        else:
+            best_r = 0.0
+            seuils_p = state.config.eveil_seuil_palets
+            for ct_r in (state.central_track, state.central_track_bis):
+                if ct_r is None:
+                    continue
+                init_r = max(1, ct_r.initial_steps)
+                prog_r = max(0.0, min(1.0, float(init_r - ct_r.remaining) / float(init_r)))
+                if ct_r.famille == "EVEIL" and seuils_p is not None:
+                    seuil_p = max(1, seuils_p[state.config.n_players - 3])
+                    prog_r *= max(0.0, min(1.0, float(state.palets_retires) / float(seuil_p)))
+                contrib_r = avoided_r * (prog_r ** 1.5) * obj_mult_r
+                if (
+                    ct_r.remaining <= 3
+                    and (jr_ts := state.tiles.get(ct_r.jumelle_id)) is not None
+                    and jr_ts.status == STATUS_EN_REPOUSSE
+                ):
+                    contrib_r += 0.45 * obj_mult_r
+                best_r = max(best_r, contrib_r)
+            val += best_r
+    elif ct is not None and not state.candidat_suppress_central_stop:
         obj_mult = {
             ObjectiveMode.CONSERVATION_PURE: 0.6,
             ObjectiveMode.SEUIL: 0.8,

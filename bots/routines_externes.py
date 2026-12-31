@@ -77,7 +77,7 @@ class RoutineSpec:
     tenir: str = "TOUJOURS"  # TOUJOURS | JAMAIS | COEUR_OU_ABATTEUSE
     duel: str = "JAMAIS"  # JAMAIS | CIBLE | PREMIERE_POSE
     de_oiseaux: str = "MOINS_AVANCE"  # PREMIER | MOINS_AVANCE | PARABLE
-    piege: str = "JAMAIS"  # JAMAIS | REFLEXE | SOUS_MACHINE | COEUR
+    piege: str = "JAMAIS"  # JAMAIS | REFLEXE | SOUS_MACHINE | COEUR | COEUR_OU_DEVANT
     infiltrer: str = "JAMAIS"  # JAMAIS | REFLEXE
     chantier: str = "NON"  # NON | BATIR_ENRACINER | BATIR_SEUL
     pouvoirs: str = "PASSER"  # PASSER | PIRE_MENACE
@@ -85,7 +85,10 @@ class RoutineSpec:
     cible_neutralisee: str = "IGNOREE"
     # Gardien à Oublis bâti à plusieurs au premier tour, puis servi en première vague :
     # AUCUNE | GARDIEN_OUBLI_BINOME (les deux premiers Peuples qui ont un pion) | GARDIEN_OUBLI_TOUS
+    # | GARDIEN_OUBLI_SOLO (le premier Peuple seulement : la réponse à « une seule proie par tour »)
     carte: str = "AUCUNE"
+    # Recette de contrôle du second compteur de l'Éveil : NON | LISIERE (laisse passer les Bulldozers en lisière)
+    sacrifice: str = "NON"
     description: str = ""
 
     def avec(self, **kw: Any) -> RoutineSpec:
@@ -283,7 +286,10 @@ class RoutineAgent:
         if sec is None:
             return None
         die = obs.own_dice[self._de_index(obs)]
-        return menace_de(obs, sec, piece.subtype, die, garder_neutralisee=self.spec.cible_neutralisee == "GARDEE")
+        m = menace_de(obs, sec, piece.subtype, die, garder_neutralisee=self.spec.cible_neutralisee == "GARDEE")
+        if m is not None and self.spec.sacrifice == "LISIERE" and m.mtype != MACHINE_ABATTEUSE and m.rang <= 3:
+            return None  # palets offerts au second compteur : le pion reste libre pour d'autres Parades
+        return m
 
     def _parade_atteignable(self, obs: Any, m: Menace, *, mes_pions: int) -> bool:
         """La Parade est-elle atteignable avec ce que je vois + `mes_pions` (+ Duel, + Tenir si je suis chez moi) ?"""
@@ -423,7 +429,7 @@ class RoutineAgent:
             (s for s in range(len(obs.hands)) if obs.hands[s] >= 1 or s in carte.occupants),
             key=lambda s: _ur(obs, s),
         )
-        return a if me in dispos[:2] else None
+        return a if me in dispos[: 1 if self.spec.carte == "GARDIEN_OUBLI_SOLO" else 2] else None
 
     def _tuile_chantier(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
         """Tuile À construire préférée parmi celles de mes liens : Nid > Gardien > Rêve, puis plus petit numéro."""
@@ -730,8 +736,10 @@ class RoutineAgent:
             enr.sort(key=lambda a: _cle_chantier(str(a[1])))
             return enr[0]
         me = obs.observer_seat
-        if sp.piege == "COEUR" and obs.observer_peuple == "REPTILES":
+        if sp.piege in ("COEUR", "COEUR_OU_DEVANT") and obs.observer_peuple == "REPTILES":
             a_coeur = self._piege_sur_un_coeur(obs, legal)
+            if a_coeur is None and sp.piege == "COEUR_OU_DEVANT":
+                a_coeur = self._piege_devant_une_machine(obs, legal)
             if a_coeur is not None:
                 return a_coeur
         if sp.piege in ("REFLEXE", "SOUS_MACHINE") and obs.observer_peuple == "REPTILES":
@@ -771,6 +779,21 @@ class RoutineAgent:
             if best is None or key < best[0]:
                 best = (key, dest)
         return mine if best is None else best[1]
+
+    def _piege_devant_une_machine(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
+        """À défaut de Cœur permis : la parcelle permise la plus proche du Cœur qu'une machine n'a pas dépassée."""
+        best: tuple[tuple[int, int, int], Action] | None = None
+        for a in legal:
+            if a[0] != "TENDRE_PIEGE":
+                continue
+            sec, rang = int(a[4]), int(a[5])
+            mach = machine_la_plus_avancee(obs.rayons[sec])
+            if mach is None or mach.pos > rang:
+                continue
+            key = (-rang, _ur(obs, sec), 0 if a[3] == "RESERVE" else 1)
+            if best is None or key < best[0]:
+                best = (key, a)
+        return None if best is None else best[1]
 
     def _piege_sur_un_coeur(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
         """Piège de réserve sur un Cœur libre, dans le secteur dont la machine est la plus avancée."""
@@ -922,6 +945,35 @@ ROUTINES.update(
 
 # Sonde nommée : la routine principale privée du geste que les deux études désignent comme point d'appui.
 ROUTINES["R33_SANS_TENIR"] = ROUTINES["R33"].avec(code="R33_SANS_TENIR", nom="R33 sans jamais Tenir", tenir="JAMAIS")
+
+# --- Recettes de contrôle du remaniement du 31 décembre 2026 (une par règle nouvelle exposée à un exploit) ---
+ROUTINES["C_HARPIE_SOLO"] = ROUTINES["E1_HARPIE"].avec(
+    code="C_HARPIE_SOLO",
+    nom="Harpie servie par un seul joueur",
+    carte="GARDIEN_OUBLI_SOLO",
+    tenir="JAMAIS",
+    description="Recette de la Harpie ajustée à « une seule proie par tour » : un seul Défenseur la sert.",
+)
+ROUTINES["C_SACRIFICE_LISIERE"] = ROUTINES["R33"].avec(
+    code="C_SACRIFICE_LISIERE",
+    nom="Lisières sacrifiées",
+    tenir="JAMAIS",
+    sacrifice="LISIERE",
+    description=(
+        "R33 sans Tenir, qui laisse passer les Bulldozers sur les parcelles 1 à 3 pour remplir la Carte Présage "
+        "de palets, et garde ses pions pour les autres Parades."
+    ),
+)
+ROUTINES["C_APPEL_PIEGE"] = ROUTINES["R32"].avec(
+    code="C_APPEL_PIEGE",
+    nom="Appel du Piège",
+    tenir="JAMAIS",
+    piege="COEUR_OU_DEVANT",
+    description=(
+        "R32 sans Tenir : le pion sans cible se tient au plus près du Cœur de son secteur, ce qui appelle le Piège ; "
+        "les Reptiles le tendent sur un Cœur demandé, à défaut devant une machine."
+    ),
+)
 
 ROUTINE_KINDS: tuple[str, ...] = tuple(ROUTINES)
 # Les recettes que les deux études placent dans leur cadran d'alerte : simples, et au niveau d'une table attentive.

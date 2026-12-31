@@ -1859,9 +1859,7 @@ class SearchReferenceAgent:
                 (
                     (
                         tuple(s_ref.couches[rs] for rs in cfg_r.universal_seats),
-                        None
-                        if s_ref.central_track is None
-                        else s_ref.central_track.as_key(),
+                        s_ref._central_key(),
                     )
                     if cfg_r.ruleset_profile == RULESET_PROFILE_CANDIDAT
                     else ()
@@ -2030,7 +2028,7 @@ class SearchReferenceAgent:
                 tuple(s_ref.tiles[tid].status for tid in cfg_r.active_tiles),
                 tuple(s_ref.infiltre_in_bag[rs] for rs in cfg_r.universal_seats),
                 tuple(s_ref.couches[rs] for rs in cfg_r.universal_seats),
-                None if s_ref.central_track is None else s_ref.central_track.as_key(),
+                s_ref._central_key(),
                 tuple(
                     (UNIVERSAL_RANK[cfg_r.peuples[rs]], p.rang)
                     for rs in cfg_r.universal_seats

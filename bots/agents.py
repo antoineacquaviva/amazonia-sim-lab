@@ -50,7 +50,12 @@ from engine.core import (
     run_step4a_engagement,
     run_step4b_assaut,
 )
-from engine.fin_alternative import derived_seed
+from engine.fin_alternative import (
+    FAMILLE_EVEIL,
+    FAMILLE_SOMMEIL,
+    FIN_ALTERNATIVE_CARDS,
+    derived_seed,
+)
 from engine.regles import (
     check_triomphe_outcome,
     compute_combat_values,
@@ -3309,6 +3314,50 @@ class HeuristicParameterizedAgent:
 
         return (_cost(dice[0]), _cost(dice[1]))
 
+    def _presage_proche(self, obs: PlayerObservation, famille: str, reste_max: int) -> bool:
+        """Un Présage de cette famille est-il à `reste_max` crans ou moins de son Seuil ?
+
+        Tant que le remaniement est éteint (un seul Présage, pas de compteur de palets), la lecture d'origine est
+        conservée telle quelle : le Présage en jeu, quelle que soit sa famille.
+        """
+        cfg = obs.config
+        if not cfg.deux_presages and cfg.eveil_seuil_palets is None:
+            return obs.central_card_id is not None and (obs.central_remaining or 0) <= reste_max
+        for cid, rem in (
+            (obs.central_card_id, obs.central_remaining),
+            (obs.central_bis_card_id, obs.central_bis_remaining),
+        ):
+            if cid is None or FIN_ALTERNATIVE_CARDS[cid].famille != famille or (rem or 0) > reste_max:
+                continue
+            # Second compteur : sans assez de palets retirés, la Parade de plus n'arrête rien
+            if (
+                famille == FAMILLE_EVEIL
+                and cfg.eveil_seuil_palets is not None
+                and obs.palets_retires < cfg.eveil_seuil_palets[cfg.n_players - 3] - cfg.n_players
+            ):
+                continue
+            return True
+        return False
+
+    def _prime_appel_piege(self, obs: PlayerObservation, rs: int, rg: int) -> float:
+        """Option `piege_sur_demande` : un pion posé chez soi, devant une machine, appelle le Piège des Reptiles."""
+        cfg = obs.config
+        if rs != obs.observer_seat or obs.tour >= 7 or cfg.seat_of(PEUPLE_REPTILES) is None:
+            return 0.0
+        ray = obs.rayons[rs]
+        p = ray.parcelles[rg - 1]
+        if p.piege or not p.est_boisee or rs in p.defenseurs:
+            return 0.0
+        if obs.reserve_pieges <= 0 and not any(q.piege for r in obs.rayons for q in r.parcelles):
+            return 0.0
+        prime = 0.0
+        for mach in (ray.abatteuse, ray.bulldozer):
+            if mach.retiree:
+                continue
+            if rg in {_advance_obs_pos(ray, mach.pos, k) for k in (0, 1, 2)}:
+                prime = max(prime, 1.5 + 0.5 * float(p.arbres_debout) + (2.0 if rg == 5 else 0.0))
+        return prime
+
     def _score_wave_action_candidat(
         self,
         obs: PlayerObservation,
@@ -3340,6 +3389,8 @@ class HeuristicParameterizedAgent:
                 return -15.0
             ally_def = ally_tent_forest.get((rs, rg), 0) if ally_tent_forest else 0
             sc = self.forest_bonus
+            if cfg.piege_sur_demande:
+                sc += self._prime_appel_piege(obs, rs, rg)
             t_info = threats_by_ray[rs].get(rg)
             if t_info is not None:
                 force, dmg, _mt = t_info
@@ -3347,7 +3398,7 @@ class HeuristicParameterizedAgent:
                 new_d = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def + 1, with_duel=with_duel)
                 if cur_d < force <= new_d:
                     sc += 10.0 + 1.8 * float(dmg) + (4.5 if rg == 5 else 0.0) + (3.0 if obs.patron_ray == rs else 0.0)
-                    if obs.central_card_id is not None and (obs.central_remaining or 0) <= 3:
+                    if self._presage_proche(obs, FAMILLE_EVEIL, 3):
                         sc += 2.0
                 elif cur_d == force - 1 and new_d == force:
                     sc += 9.0 + 1.5 * float(dmg)
@@ -3404,7 +3455,7 @@ class HeuristicParameterizedAgent:
                     base_v += 2.2 * rem_f if not is_neut else 0.4
                 else:
                     base_v += 1.6 * rem_f if not is_neut else 0.4
-                if obs.central_card_id == tid:
+                if tid in (obs.central_card_id, obs.central_bis_card_id):
                     base_v += 1.5
                 if is_confirm and not with_tamb:
                     c_target = (
@@ -3446,7 +3497,7 @@ class HeuristicParameterizedAgent:
                         sc_r += 2.5 if occ_r == 1 else 1.0
                     if with_tamb:
                         sc_r += 1.2 if occ_r == 0 else -1.5
-                    if obs.central_card_id is not None and (obs.central_remaining or 0) <= 4:
+                    if self._presage_proche(obs, FAMILLE_SOMMEIL, 4):
                         sc_r += 1.2
                     return sc_r + pose_bonus
                 if td.famille == FAMILLE_GARDIEN and not is_neut and not to.in_bag and candidat_places_en_jeu(tid) == 2:
