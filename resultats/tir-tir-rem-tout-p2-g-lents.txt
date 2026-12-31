@@ -1,0 +1,7 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --profils-graines B4_EXPERT:2,B6_ROLLOUT:1 --plans naturel,force --config-json '{"tenir_coute_que_coute": false, "deux_presages": true, "eveil_seuil_palets": [6, 8, 10, 12], "coups_d_eclat": false, "harpie_une_proie": true, "piege_sur_demande": true}' --presage-seuils-json '{"#01": [4, 4, 6, 6], "#03": [5, 6, 6, 6], "#05": [3, 5, 6, 6], "#13": [5, 6, 7, 7], "#14": [4, 5, 6, 7], "#15": [5, 6, 7, 7], "#19": [3, 4, 4, 4], "#20": [2, 3, 3, 4], "#29": [3, 3, 4, 4]}' --workers 4 --graine 20261229
+Marche 2/3 [v1a-socle] : 2328 partie(s) en 1652.29 s | dnr=0 | holdout_violations=0
+  B4_EXPERT|force (n=1158, NORMAL) : score=65.69% | T1-T4=27.08% | T5-T6=40.35% | T7=32.57%
+  B4_EXPERT|naturel (n=394, NORMAL) : score=64.43% | T1-T4=26.65% | T5-T6=40.86% | T7=32.49%
+  B6_ROLLOUT|force (n=579, NORMAL) : score=71.44% | T1-T4=42.15% | T5-T6=41.23% | T7=16.62%
+  B6_ROLLOUT|naturel (n=197, NORMAL) : score=71.21% | T1-T4=34.01% | T5-T6=46.19% | T7=19.80%
+Machine : PyPy 3.11.17, 4 cœurs, 1653 s, code 0
