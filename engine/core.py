@@ -2824,6 +2824,8 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.palets_retires = int(obs.palets_retires)
     st.protection = {t: (int(s), bool(m)) for t, s, m in obs.protection}
     st.proteges_foret = dict(obs.proteges_foret)
+    st.marqueurs = list(obs.marqueurs) if obs.marqueurs else [0] * cfg.n_players
+    st.proteges_sieges = {k: list(v) for k, v in obs.proteges_sieges}
     st.fact_journal = None
     st.candidat_machine_flags = (
         {k: set(v) for k, v in obs.candidat_machine_flags}

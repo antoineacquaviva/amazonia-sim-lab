@@ -544,7 +544,12 @@ class _Politique:
                 # l'emplacement revient au Peuple le mieux placé dans l'ordre universel.
                 tid_p = a[1]
                 tenu = sim.protection.get(tid_p)
-                if dernier_tour or sim.wave == 1 and sim.config.tile_frontier_seats(tid_p)[0] != s or tenu is not None and tenu[0] != s and t.rang[tenu[0]] < t.rang[s]:
+                if (
+                    dernier_tour
+                    or sim.marqueurs[s] >= 2  # variante du marqueur gardé : deux marqueurs au plus par joueur
+                    or (sim.wave == 1 and sim.config.tile_frontier_seats(tid_p)[0] != s)
+                    or (tenu is not None and tenu[0] != s and t.rang[tenu[0]] < t.rang[s])
+                ):
                     seaux[M_RESTE].append(a)
                 else:
                     seaux[M_VEILLE].append(a)

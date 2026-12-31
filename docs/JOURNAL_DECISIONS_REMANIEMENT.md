@@ -104,7 +104,25 @@ L'auteur a aussi autorisé, explicitement, la modification directe des fichiers 
 - Campagne 2, 26 tirs `tir-rem3b-*`, 232 024 parties : `docs/RAPPORT_REMANIEMENT_CAMPAGNE_2.md`.
 - Un premier jet de 26 tirs (`tir-rem3-*`) est écarté : le joueur par anticipation n'y jouait pas la protection. Il a été corrigé (`docs/JOURNAL_DES_BOTS.md`, essai 15) et tous les tirs ont été rejoués.
 
-### 6.5 Ce qui n'est pas fait
+### 6.5 Après la campagne 2 — le marqueur gardé et le Seuil fixe
+
+Décision de l'auteur (31 décembre 2026, après lecture de la campagne 2) :
+
+| N° | Décision | Option |
+| --- | --- | --- |
+| 14 | Mesurer un marqueur **gardé jusqu'à la prochaine Parade réussie**, au lieu d'un marqueur rendu au Ménage. | `marqueur_jusqu_a_parade=True` |
+| 15 | Mesurer un **Seuil d'Éveil fixe**, le même à toutes les tailles de table (2 crans, puis 3). | `presage_seuils_override` |
+
+Hypothèses prises à l'écriture — à valider :
+- **H14.1. Le marqueur suit le joueur, pas le pion.** Au Ménage, le Défenseur rentre en main et son joueur détient un marqueur ; il le joue ensuite avec le Défenseur de son choix. À deux Défenseurs par joueur, la différence avec « le pion garde son marqueur » ne se voit que si le pion marqué part sur une Carte.
+- **H14.2. Deux marqueurs au plus par joueur**, un par Défenseur.
+- **H14.3. Un marqueur par pose**, sans le Duel.
+- **H14.4. Le marqueur part à la première Parade réussie de sa parcelle**, même si elle aurait tenu sans lui, et donne alors son cran. Un marqueur vaut donc exactement un cran ; l'hypothèse H8.2 (deux crans pour deux Combats) ne s'applique plus à la variante.
+- **H14.5. Un marqueur posé qui n'a pas paré** (Percée, ou aucun Combat) reste à son joueur.
+- **H14.6. L'emplacement se libère au Ménage**, puisque le Défenseur rentre en main ; « rester sur le Gardien » n'existe plus dans la variante.
+- **H15.1. Le cran de la Jumelle Enracinée reste actif** dans ces mesures : avec un Seuil de 2, une Jumelle Enracinée ramène l'Éveil à 1 cran.
+
+### 6.6 Ce qui n'est pas fait
 
 - Aucun Seuil n'est scellé ; `contracts/fin_alternative_v1.json` n'a pas bougé.
 - Le « grand soir » n'est pas écrit dans le moteur : il n'a été joué qu'en sonde locale.

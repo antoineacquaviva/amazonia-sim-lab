@@ -271,6 +271,8 @@ class GameConfig:
     eveil_compte: str = "PARADES"  # PARADES (chaque Parade) | PROTEGES (chaque protégé d'une Parade réussie)
     eveil_insectes: bool = False  # avec PROTEGES : chaque Insecte d'une Parade réussie vaut aussi un cran
     jumelle_cran: bool = True  # à False, une Jumelle Enracinée n'offre plus le dernier cran d'un Présage
+    # Variante de la protection : le marqueur rentre en main au Ménage et se garde jusqu'à une Parade réussie
+    marqueur_jusqu_a_parade: bool = False
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -624,6 +626,9 @@ class GameConfig:
         object.__setattr__(self, "eveil_compte", str(self.eveil_compte))
         object.__setattr__(self, "eveil_insectes", bool(self.eveil_insectes))
         object.__setattr__(self, "jumelle_cran", bool(self.jumelle_cran))
+        object.__setattr__(self, "marqueur_jusqu_a_parade", bool(self.marqueur_jusqu_a_parade))
+        if self.marqueur_jusqu_a_parade and not self.protection_gardien:
+            raise ValueError("marqueur_jusqu_a_parade exige protection_gardien=True")
         if self.eveil_compte not in ("PARADES", "PROTEGES"):
             raise ValueError(f"eveil_compte inconnu : {self.eveil_compte!r} (PARADES | PROTEGES)")
         if self.eveil_compte == "PROTEGES" and not self.protection_gardien:
@@ -1499,6 +1504,9 @@ class PlayerObservation:
     # Protection du Gardien (option `protection_gardien`) : (tuile, siège, marqué) et (parcelle, nombre de protégés)
     protection: tuple[tuple[str, int, bool], ...] = ()
     proteges_foret: tuple[tuple[tuple[int, int], int], ...] = ()
+    # Variante `marqueur_jusqu_a_parade` : marqueurs détenus par siège, et sièges des marqueurs posés par parcelle
+    marqueurs: tuple[int, ...] = ()
+    proteges_sieges: tuple[tuple[tuple[int, int], tuple[int, ...]], ...] = ()
     caiman_pos: tuple[int, int] | None = None
     candidat_matamata_pos: tuple[int, int] | None = None
     candidat_anaconda_machine: tuple[int, str] | None = None
@@ -1693,6 +1701,8 @@ class GameState:
         self.palets_retires: int = 0
         self.protection: dict[str, tuple[int, bool]] = {}
         self.proteges_foret: dict[tuple[int, int], int] = {}
+        self.marqueurs: list[int] = [0] * n
+        self.proteges_sieges: dict[tuple[int, int], list[int]] = {}
         self.fact_journal: Any = None
         self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
         self.candidat_parcel_bonus: dict[tuple[int, int], int] = {}
@@ -2285,6 +2295,8 @@ class GameState:
                 palets_retires=self.palets_retires,
                 protection=tuple(sorted((t, s, m) for t, (s, m) in self.protection.items())),
                 proteges_foret=tuple(sorted(self.proteges_foret.items())),
+                marqueurs=tuple(self.marqueurs),
+                proteges_sieges=tuple(sorted((k, tuple(v)) for k, v in self.proteges_sieges.items())),
                 caiman_pos=self.caiman_pos,
                 candidat_matamata_pos=self.candidat_matamata_pos,
                 candidat_anaconda_machine=self.candidat_anaconda_machine,
@@ -2310,6 +2322,8 @@ class GameState:
                 self.palets_retires,
                 tuple(sorted((t, s, m) for t, (s, m) in self.protection.items())),
                 tuple(sorted(self.proteges_foret.items())),
+                tuple(self.marqueurs),
+                tuple(sorted((k, tuple(v)) for k, v in self.proteges_sieges.items())),
             )
         if self.central_track_bis is None and self.config.eveil_seuil_palets is None:
             return base
@@ -2319,6 +2333,11 @@ class GameState:
     def proteges_marques(self, seat: int) -> tuple[str, ...]:
         """Gardiens où ce siège a un Défenseur marqué « protégé », prêt à sortir."""
         return tuple(sorted(t for t, (s, m) in self.protection.items() if s == seat and m))
+
+    def marqueurs_libres(self, seat: int) -> int:
+        """Variante `marqueur_jusqu_a_parade` : marqueurs de ce siège pas encore posés en forêt ce tour-ci."""
+        poses = sum(v.count(seat) for v in self.proteges_sieges.values())
+        return max(0, self.marqueurs[seat] - poses)
 
     def pions_proteges(self, seat: int) -> int:
         """Nombre de Défenseurs de ce siège posés sur un emplacement de protection."""
@@ -2350,6 +2369,8 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.protection = dict(self.protection)
         st.proteges_foret = dict(self.proteges_foret)
+        st.marqueurs = list(self.marqueurs)
+        st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
@@ -2371,6 +2392,8 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.protection = dict(self.protection)
         st.proteges_foret = dict(self.proteges_foret)
+        st.marqueurs = list(self.marqueurs)
+        st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
         st.fact_journal = None
         st.candidat_machine_flags = {
             k: set(v) for k, v in self.candidat_machine_flags.items()
@@ -2454,6 +2477,8 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.protection = dict(self.protection)
         st.proteges_foret = dict(self.proteges_foret)
+        st.marqueurs = list(self.marqueurs)
+        st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
@@ -2475,6 +2500,8 @@ class GameState:
         st.palets_retires = self.palets_retires
         st.protection = dict(self.protection)
         st.proteges_foret = dict(self.proteges_foret)
+        st.marqueurs = list(self.marqueurs)
+        st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
         st.fact_journal = None
         st.candidat_machine_flags = (
             {k: set(v) for k, v in self.candidat_machine_flags.items()}

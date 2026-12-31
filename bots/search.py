@@ -2171,6 +2171,8 @@ class SearchReferenceAgent:
                 par_parcelle.setdefault((int(a[1]), int(a[2])), a)
             fictives = tuple(("FORET", sec, rang, False) for (sec, rang) in par_parcelle)
             retenues = self._preselect_wave_candidates_classique(obs, fictives, wave=wave)
+            if obs.config.marqueur_jusqu_a_parade:
+                retenues = retenues[:2]  # variante : les mêmes parcelles sont déjà candidates sans marqueur
             for a in retenues:
                 if a[0] == "FORET":
                     out.append(par_parcelle[(int(a[1]), int(a[2]))])

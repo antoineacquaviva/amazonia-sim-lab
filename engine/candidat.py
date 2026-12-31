@@ -562,8 +562,12 @@ def _apply_wave_submissions_candidat(
             r_seat, p_rang = int(act[1]), int(act[2])
             use_duel = bool(act[3]) if len(act) >= 4 else False
             tid_prot = str(act[4]) if len(act) >= 5 else None
+            du_marqueur = tid_prot == MARQUEUR_EN_MAIN
             if tid_prot is None:
                 if state.hands[seat] <= 0:
+                    continue
+            elif du_marqueur:
+                if state.hands[seat] <= 0 or state.marqueurs_libres(seat) <= 0:
                     continue
             elif state.protection.get(tid_prot) != (seat, True):
                 continue
@@ -572,6 +576,20 @@ def _apply_wave_submissions_candidat(
                 continue
             if tid_prot is None:
                 state.hands[seat] -= 1
+            elif du_marqueur:
+                # Variante : le Défenseur vient de la main et porte un marqueur détenu par son joueur
+                state.hands[seat] -= 1
+                cle_m = (r_seat, p_rang)
+                state.proteges_foret[cle_m] = state.proteges_foret.get(cle_m, 0) + 1
+                state.proteges_sieges.setdefault(cle_m, []).append(seat)
+                _j_op(
+                    state,
+                    "P1_COEUR",
+                    "POSE_MUETTE",
+                    "rituel_joueur",
+                    "SORTIE_PROTEGE",
+                    detail=f"seat={seat};tile={MARQUEUR_EN_MAIN};secteur={r_seat};parcelle={p_rang};vague={wave}",
+                )
             else:
                 # Sortie d'un Défenseur marqué « protégé » : il garde son marqueur et compte double ce tour-ci
                 del state.protection[tid_prot]
@@ -683,6 +701,9 @@ def _apply_wave_submissions_candidat(
             )
 
 
+MARQUEUR_EN_MAIN: str = "MARQUEUR"  # cinquième élément d'une pose en forêt jouée avec un marqueur détenu
+
+
 def protection_emplacement_libre(state: GameState, tile_id: str) -> bool:
     """Option `protection_gardien` : l'emplacement de protection de ce Gardien bâti est-il libre ?"""
     ts = state.tiles[tile_id]
@@ -723,6 +744,11 @@ def _legal_wave_actions_protection(
     actions: list[Action] = list(_legal_wave_actions_main(state, seat, wave=wave)) if en_main else []
     if actions == [("PASSER",)]:
         actions = []
+    if cfg.marqueur_jusqu_a_parade and en_main and state.marqueurs_libres(seat) > 0:
+        # Variante : un marqueur détenu se joue avec n'importe quelle pose en forêt (sans le Duel)
+        actions.extend(
+            ("FORET", a[1], a[2], False, MARQUEUR_EN_MAIN) for a in tuple(actions) if a[0] == "FORET" and not a[3]
+        )
     if en_main:
         for tid in cfg.active_tiles:
             if protection_emplacement_libre(state, tid):
@@ -1594,6 +1620,11 @@ def _step3_process_machine_until_pause(
             n_proteges=n_proteges,
             n_insectes=ins_before,
         )
+        if cfg.marqueur_jusqu_a_parade and n_proteges > 0:
+            # Variante : les marqueurs de cette Parade sont défaussés ; un second Combat ici ne compte plus double
+            for s_m in state.proteges_sieges.pop((ms, p.rang), []):
+                state.marqueurs[s_m] = max(0, state.marqueurs[s_m] - 1)
+            state.proteges_foret.pop((ms, p.rang), None)
         if caiman_here:
             old_pos = mach.pos
             mach.pos = compute_recul_dest(ray, compute_recul_dest(ray, mach.pos))
@@ -2070,8 +2101,25 @@ def _candidat_menage(state: GameState) -> None:
         # Les marqueurs des protégés sortis en forêt retournent à la réserve ; ceux qui ont passé le Ménage sur un
         # emplacement de protection reçoivent le leur. Un Gardien retourné « À construire » rend son Défenseur.
         state.proteges_foret.clear()
+        state.proteges_sieges.clear()  # variante : un marqueur posé qui n'a pas paré reste à son joueur
         for tid in sorted(state.protection, key=lambda t: int(t[1:])):
             p_seat, p_marque = state.protection[tid]
+            if state.config.marqueur_jusqu_a_parade:
+                # Variante : le Défenseur rentre en main avec un marqueur (deux au plus par joueur)
+                del state.protection[tid]
+                state.hands[p_seat] += 1
+                n_def_ret += 1
+                if state.tiles[tid].status != STATUS_A_CONSTRUIRE:
+                    state.marqueurs[p_seat] = min(2, state.marqueurs[p_seat] + 1)
+                    _j_op(
+                        state,
+                        "P3_CARTE",
+                        tid,
+                        "rangement_arbitre",
+                        "MARQUEUR_PROTEGE",
+                        detail=f"seat={p_seat};tile={tid}",
+                    )
+                continue
             if state.tiles[tid].status == STATUS_A_CONSTRUIRE:
                 del state.protection[tid]
                 state.hands[p_seat] += 1

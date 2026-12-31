@@ -27,7 +27,9 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from engine.assises import UNIVERSAL_RANK
+from engine.candidat import MARQUEUR_EN_MAIN
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
+from engine.fin_alternative import FAMILLE_EVEIL, FIN_ALTERNATIVE_CARDS
 from engine.rng import MACHINE_ABATTEUSE, PIECE_KIND_MACHINE, BotRng
 from engine.state import STATUS_A_CONSTRUIRE, STATUS_ACTIF
 
@@ -303,6 +305,8 @@ class RoutineAgent:
         """La Parade est-elle atteignable avec ce que je vois + `mes_pions` (+ Duel, + Tenir si je suis chez moi) ?"""
         me = obs.observer_seat
         d = defense_visible(obs, m.secteur, m.rang) + mes_pions
+        if self.spec.protection != "NON" and mes_pions >= 1 and obs.marqueurs and obs.marqueurs[me] > 0:
+            d += 1  # variante du marqueur gardé : mon marqueur vaut un point de défense
         p = obs.rayons[m.secteur].parcelles[m.rang - 1]
         if (
             self.spec.duel in ("CIBLE", "PREMIERE_POSE")
@@ -344,6 +348,11 @@ class RoutineAgent:
         self, obs: Any, legal: tuple[Action, ...], dest: tuple[int, int] | None, *, duel: bool = False
     ) -> Action:
         """Rend l'action FORET voulue si elle est légale, sinon un repli déterministe simple."""
+        if dest is not None and self.spec.protection != "NON":
+            # Variante du marqueur gardé : la recette joue son marqueur avec toute pose voulue (il revient sinon)
+            for a_m in legal:
+                if a_m[0] == "FORET" and len(a_m) >= 5 and a_m[4] == MARQUEUR_EN_MAIN and (a_m[1], a_m[2]) == dest:
+                    return a_m
         if dest is not None:
             if duel:
                 a = ("FORET", dest[0], dest[1], True)
@@ -455,6 +464,21 @@ class RoutineAgent:
         """
         cfg = obs.config
         me = obs.observer_seat
+        if obs.marqueurs and obs.marqueurs[me] >= 2:
+            return None  # deux marqueurs au plus par joueur
+        # Pas de protection de trop : la table s'arrête quand ses marqueurs et ses protégés couvrent le reste du Seuil
+        if cfg.eveil_compte == "PROTEGES" and not cfg.sans_arret_presage:
+            for cid, reste in (
+                (obs.central_card_id, obs.central_remaining),
+                (obs.central_bis_card_id, obs.central_bis_remaining),
+            ):
+                if (
+                    cid is not None
+                    and reste is not None
+                    and FIN_ALTERNATIVE_CARDS[cid].famille == FAMILLE_EVEIL
+                    and sum(obs.marqueurs) + len(obs.protection) >= int(reste)
+                ):
+                    return None
         cands = [
             a
             for a in legal

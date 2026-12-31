@@ -669,9 +669,14 @@ def evaluate_state_candidat(
         if n_couches > 0:
             unit_cost = 1.35 if state.tour >= 6 else 1.65
             val -= unit_cost * float(n_couches)
-        if cfg.protection_gardien and state.protection:
-            # Un Défenseur sous protection comptera double à sa sortie : l'inverse d'un Défenseur couché
-            val += PRIME_PROTEGE_BAREME * (1.35 if state.tour >= 6 else 1.65) * float(len(state.protection))
+        if cfg.protection_gardien and (state.protection or any(state.marqueurs)):
+            # Un Défenseur sous protection comptera double à sa sortie : l'inverse d'un Défenseur couché.
+            # Variante : un marqueur détenu vaut autant.
+            val += (
+                PRIME_PROTEGE_BAREME
+                * (1.35 if state.tour >= 6 else 1.65)
+                * float(len(state.protection) + sum(state.marqueurs))
+            )
 
     # Secteurs, défense explicite du Cœur menacé, machines, pièges, insectes
     n_active_sectors = 0
@@ -813,7 +818,9 @@ def evaluate_state_candidat(
                         and tid_g not in state.protection
                         and CATALOG_30_TILES[tid_g].famille == FAMILLE_GARDIEN
                     )
-                    prepa = PRIME_EVEIL_PROTEGE * float(len(state.protection)) + PRIME_EVEIL_GARDIEN * float(libres)
+                    prepa = PRIME_EVEIL_PROTEGE * float(len(state.protection) + sum(state.marqueurs)) + PRIME_EVEIL_GARDIEN * float(
+                        libres
+                    )
                     prog_r = max(
                         0.0,
                         min(1.0, (float(init_r - ct_r.remaining) + min(prepa, float(max(0, ct_r.remaining)))) / float(init_r)),

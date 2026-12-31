@@ -310,3 +310,77 @@ def test_sans_le_cran_de_la_jumelle() -> None:
         assert check_central_stop(st)[0] is attendu
         st.central_track.remaining = 0
         assert check_central_stop(st)[0] is True
+
+
+VARIANTE: dict[str, Any] = {**COMPTEUR, "marqueur_jusqu_a_parade": True}
+
+
+def test_variante_validation() -> None:
+    with pytest.raises(ValueError):
+        GameConfig(peuples=CERCLE.peuples, ruleset_profile=RULESET_PROFILE_CANDIDAT, marqueur_jusqu_a_parade=True)
+    cfg = GameConfig(peuples=CERCLE.peuples, ruleset_profile=RULESET_PROFILE_CANDIDAT)
+    assert not cfg.marqueur_jusqu_a_parade
+
+
+def test_variante_le_marqueur_rentre_en_main_et_part_a_la_parade() -> None:
+    """Marqueur gardé jusqu'à la prochaine Parade réussie : gagné au Ménage, rendu à la Parade, un cran chacun."""
+    gagnes = joues = crans = 0
+    for seed in (4242, 4243, 4244):
+        st, _, ops = _jouer("C_PROTEGE_CYCLE", CERCLE.peuples, seed, presage_seuils_override=_seuils(99), **VARIANTE)
+        assert st.fact_journal is not None
+        tours = st.fact_journal.to_dict()["turns"]
+        # Au Ménage, les emplacements sont vides : les Défenseurs sont rentrés en main avec leur marqueur
+        assert all(tour["protection"] == [] for tour in tours[:-1])
+        assert all(0 <= m <= 2 for tour in tours for m in tour["marqueurs"])
+        gagnes_p = sum(op["action"] == "MARQUEUR_PROTEGE" for op in ops)
+        joues += sum(op["action"] == "SORTIE_PROTEGE" for op in ops)
+        crans_p = 0
+        vus_tour: dict[tuple[int, str, str], int] = {}
+        for i, op in enumerate(ops):
+            if op["action"] != "PARADE":
+                continue
+            x = _d(op)
+            k = int(x["proteges"])
+            cle = (op["tour"], x["secteur"], x["parcelle"])
+            if k > 0:
+                # Le marqueur est rendu à la première Parade : jamais deux Parades « avec protégé » au même endroit
+                assert cle not in vus_tour
+                vus_tour[cle] = k
+                assert ops[i + 1]["action"] == "AVANCE_PISTE_EVEIL" and int(_d(ops[i + 1])["delta"]) == k
+                crans_p += k
+        gagnes += gagnes_p
+        crans += crans_p
+        # Marqueurs gagnés = marqueurs rendus à une Parade + marqueurs encore détenus à la fin
+        assert gagnes_p >= crans_p
+        assert sum(st.marqueurs) <= gagnes_p - crans_p
+        assert audit_invariants(st) == []
+    assert gagnes > 0 and joues > 0 and crans > 0
+
+
+@pytest.mark.parametrize("prof", ("B3_ATTENTIF", "C_PROTEGE_CYCLE", "C_PROTEGE_LIBRE", "R33_SANS_TENIR", "B1_DEBUTANT"))
+def test_variante_parties_completes_3j_a_6j(prof: str) -> None:
+    for n_players in (3, 4, 5, 6):
+        circle = next(c for c in ALL_197_CIRCLES if c.n_players == n_players and _gardiens(c.peuples) >= 2)
+        st, res, _ = _jouer(prof, circle.peuples, 5600 + n_players, presage_seuils_override=_seuils(3, 6), **VARIANTE)
+        assert res.tour_fin >= 1 and audit_invariants(st) == []
+        assert st.fact_journal is not None
+        rep, _ = validate_fact_journal(st.fact_journal.to_dict(), strict_details=True)
+        assert rep.ok_contrat and rep.ok_comptable and rep.ok_tours and rep.ok_fin
+        assert rep.ok_details and not rep.detail_errors
+
+
+@pytest.mark.parametrize("prof", ("B4_EXPERT", "B6_ROLLOUT"))
+def test_variante_les_joueurs_a_recherche(prof: str) -> None:
+    circle = next(c for c in ALL_197_CIRCLES if c.n_players == 3 and _gardiens(c.peuples) >= 4)
+    st, res, _ = _jouer(prof, circle.peuples, 6601, presage_seuils_override=_seuils(2, 6), **VARIANTE)
+    assert res.tour_fin >= 1 and audit_invariants(st) == []
+
+
+@pytest.mark.parametrize("prof", ("C_PROTEGE_CYCLE", "B3_ATTENTIF"))
+def test_variante_symetrie_chirale_et_rotative(prof: str) -> None:
+    direct, miroir = (oc.peuples for oc in ALL_394_ORIENTED_CIRCLES if oc.circle_id == CERCLE.circle_id)
+    issues = []
+    for orient in (direct, miroir, direct[1:] + direct[:1], direct[2:] + direct[:2]):
+        st, res, _ = _jouer(prof, orient, 7701, presage_seuils_override=_seuils(3, 6), **VARIANTE)
+        issues.append((res.tour_fin, res.outcome, res.score_final, tuple(st.rayons[st.config.seat_of(p) or 0].total_arbres() for p in sorted(orient))))
+    assert issues[0] == issues[1] == issues[2] == issues[3], issues

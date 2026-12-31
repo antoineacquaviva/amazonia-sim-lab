@@ -115,13 +115,14 @@ Six options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 pour �
 
 ## 6. La protection du Gardien (second remaniement du 31 décembre 2026, éteinte par défaut)
 
-Quatre options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 après la campagne 1 (`docs/RAPPORT_REMANIEMENT_CAMPAGNE_1.md`). **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 6.
+Cinq options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 après la campagne 1 (`docs/RAPPORT_REMANIEMENT_CAMPAGNE_1.md`). **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 6.
 
 | Option | Défaut | Allumée, ce que joue le moteur |
 | --- | --- | --- |
 | `protection_gardien` | `False` | Chaque Gardien bâti (*En jeu* ou Enraciné, hors sac) porte un **emplacement de protection** pour 1 Défenseur. Voir le déroulé ci-dessous. |
 | `eveil_compte` | `"PARADES"` | À `"PROTEGES"` (exige `protection_gardien`), la piste d'un *Présage* d'Éveil n'avance plus à chaque Parade : elle avance d'1 cran par Défenseur protégé présent dans une Parade réussie. Les Seuils se donnent par `presage_seuils_override`. Le cran offert par une Jumelle Enracinée demeure. |
 | `eveil_insectes` | `False` | Variante (exige `eveil_compte="PROTEGES"`) : chaque Insecte présent dans une Parade réussie avance aussi la piste d'1 cran. |
+| `marqueur_jusqu_a_parade` | `False` | Variante de la protection (exige `protection_gardien`) : le marqueur se garde jusqu'à la prochaine Parade réussie. Voir « Variante du marqueur gardé » ci-dessous. |
 | `jumelle_cran` | `True` | À `False`, une Jumelle Enracinée n'offre plus le dernier cran : un *Présage* ne s'accomplit qu'à `remaining <= 0`. Vaut pour l'Éveil comme pour le Sommeil. |
 
 **Déroulé de la protection.**
@@ -130,5 +131,13 @@ Quatre options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 apr
 3. **Tours suivants.** Un Défenseur marqué peut sortir en forêt — action `("FORET", secteur, parcelle, False, tuile)`, à cinq éléments — ou rester sur sa Carte (`("PASSER",)`). Il sort en 1re vague dans son propre secteur, ou en 2e vague sur toute parcelle boisée si son joueur n'a plus de pion en main. Les droits de pose comptent les pions en main et les protégés marqués. L'emplacement est libre dès la vague suivante.
 4. **Assaut.** Un protégé sorti compte double : `+1 Défense` sur sa parcelle, à chaque Combat du tour. Le détail des opérations `PARADE` et `PERCEE` porte `proteges=k`.
 5. **Ménage suivant.** Le protégé sorti rentre en main comme les autres ; son marqueur est rendu, qu'il ait combattu ou non.
+
+**Variante du marqueur gardé (`marqueur_jusqu_a_parade`).** Les étapes 2 à 5 deviennent :
+- **Ménage.** Le Défenseur posé sur un emplacement de protection rentre en main, et son joueur reçoit un marqueur (deux au plus par joueur). L'emplacement est libre.
+- **Pose.** Un marqueur détenu se joue avec une pose en forêt d'un Défenseur tenu en main, en 1re ou 2e vague, sans le Duel : action `("FORET", secteur, parcelle, False, "MARQUEUR")`. Un marqueur par pose.
+- **Assaut.** Le marqueur vaut `+1 Défense` sur sa parcelle. À la première Parade réussie sur cette parcelle, il est défaussé et compte pour 1 cran d'Éveil (avec `eveil_compte="PROTEGES"`). Un second Combat sur la même parcelle ne compte plus double.
+- **Ménage suivant.** Un marqueur posé qui n'a pas paré reste à son joueur.
+
+`PlayerObservation` expose aussi `marqueurs` (par siège) et `proteges_sieges` ; le journal ajoute `marqueurs` à chaque tour.
 
 `PlayerObservation` expose `protection` (tuile, siège, marqué) et `proteges_foret` (parcelle, nombre de protégés sortis). Le journal M0.1 ajoute `protection_gardien`, `eveil_compte` et `eveil_insectes` aux métadonnées, `protection` à chaque tour, et les opérations `POSE_VAGUE1_PROTECTION`, `POSE_VAGUE2_PROTECTION`, `PROTECTION_MANQUEE`, `MARQUEUR_PROTEGE` et `SORTIE_PROTEGE`. L'invariant de conservation des Défenseurs compte les pions sous protection.

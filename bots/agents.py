@@ -3394,7 +3394,9 @@ class HeuristicParameterizedAgent:
             mon_rang = UNIVERSAL_RANK[cfg.peuples[me]]
             if any(UNIVERSAL_RANK[cfg.peuples[s]] < mon_rang for s in rivaux.get(tid, ())):
                 return -25.0
-        deja = sum(1 for _t, s, _m in obs.protection if s == me)
+        deja = sum(1 for _t, s, _m in obs.protection if s == me) + (obs.marqueurs[me] if obs.marqueurs else 0)
+        if deja >= 2:
+            return -25.0  # deux marqueurs au plus par joueur
         sc = PRIME_PROTEGER + 2.2 * rem_f - 1.5 * float(deja)
         if self._eveil_par_proteges(obs):
             sc += 0.4 * PRIME_CRAN_EVEIL + (1.0 if self._presage_proche(obs, FAMILLE_EVEIL, 3) else 0.0)
@@ -3446,6 +3448,36 @@ class HeuristicParameterizedAgent:
             return self._score_proteger_candidat(
                 obs, str(act[1]), wave=wave, is_last_turn=is_last_turn, rem_f=rem_f, rivaux=ally_tent_prot
             )
+        if est_sortie_protege(act) and cfg.marqueur_jusqu_a_parade:
+            # Variante : la même pose, jouée avec un marqueur détenu. Le marqueur revient s'il n'y a pas de Parade :
+            # on le joue quand il fait la Parade, ou quand une Parade déjà tenue lui vaut un cran d'Éveil.
+            sans = self._score_wave_action_candidat(
+                obs,
+                act[:4],
+                wave=wave,
+                threats_by_ray=threats_by_ray,
+                ally_tent_forest=ally_tent_forest,
+                ally_tent_tiles=ally_tent_tiles,
+                tile_map=tile_map,
+                pose_bonus=pose_bonus,
+                confirm_assignments=confirm_assignments,
+                ally_tent_prot=ally_tent_prot,
+            )
+            rs_m = int(act[1])
+            rg_m = int(act[2])
+            cran_m = PRIME_CRAN_EVEIL if self._eveil_par_proteges(obs) else 0.0
+            t_info_m = threats_by_ray[rs_m].get(rg_m)
+            if t_info_m is None:
+                return sans + (0.1 if cran_m > 0.0 else -0.5)
+            force_m, dmg_m, _mt_m = t_info_m
+            ally_m = ally_tent_forest.get((rs_m, rg_m), 0) if ally_tent_forest else 0
+            avec_pion = self._defense_candidat(obs, rs_m, rg_m, extra_pawns=ally_m + 1)
+            if avec_pion >= force_m:
+                return sans + (cran_m if cran_m > 0.0 else -0.5)
+            if avec_pion + 1 >= force_m:
+                sc_m = 10.5 + 1.8 * float(dmg_m) + (4.5 if rg_m == 5 else 0.0) + (3.0 if obs.patron_ray == rs_m else 0.0)
+                return sc_m + cran_m + (0.35 if rs_m == obs.observer_seat else 0.0)
+            return sans + 0.05
         if est_sortie_protege(act):
             # Sortie d'un Défenseur protégé : il compte double. Il ne sort que pour une Parade qu'il sait gagnée.
             rs = int(act[1])

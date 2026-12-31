@@ -126,6 +126,7 @@ class FactJournal:
             self.meta["protection_gardien"] = True
             self.meta["eveil_compte"] = str(cfg.eveil_compte)
             self.meta["eveil_insectes"] = bool(cfg.eveil_insectes)
+            self.meta["marqueur_jusqu_a_parade"] = bool(cfg.marqueur_jusqu_a_parade)
         if scenario_seed is not None:
             self.meta["scenario_seed"] = int(scenario_seed)
 
@@ -313,6 +314,8 @@ class FactJournal:
             turn_entry["protection"] = [
                 [str(t), int(sm[0]), bool(sm[1])] for t, sm in sorted(state.protection.items())
             ]
+            if getattr(state.config, "marqueur_jusqu_a_parade", False):
+                turn_entry["marqueurs"] = [int(x) for x in state.marqueurs]
         hist = getattr(state, "candidat_assaut_presages_history", None)
         if isinstance(hist, list) and 1 <= int(state.tour) <= len(hist):
             turn_entry["presages_fin_assaut"] = hist[int(state.tour) - 1]
