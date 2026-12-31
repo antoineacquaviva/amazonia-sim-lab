@@ -369,6 +369,8 @@ def _central_record_parade(
     parcel_rang: int,
     mtype: str,
     jeton_id: str = "",
+    n_proteges: int = 0,
+    n_insectes: int = 0,
 ) -> None:
     if state.candidat_suppress_central_stop:
         return
@@ -384,7 +386,12 @@ def _central_record_parade(
     if ct is None:
         return
     delta = record_central_parade(
-        state, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
+        state,
+        tactic_name=tactic_name,
+        parcel_rang=parcel_rang,
+        mtype=mtype,
+        n_proteges=n_proteges,
+        n_insectes=n_insectes,
     )
     if delta > 0:
         det = f"delta={delta};reste={ct.remaining}"
@@ -554,12 +561,30 @@ def _apply_wave_submissions_candidat(
         if kind == "FORET":
             r_seat, p_rang = int(act[1]), int(act[2])
             use_duel = bool(act[3]) if len(act) >= 4 else False
-            if state.hands[seat] <= 0:
+            tid_prot = str(act[4]) if len(act) >= 5 else None
+            if tid_prot is None:
+                if state.hands[seat] <= 0:
+                    continue
+            elif state.protection.get(tid_prot) != (seat, True):
                 continue
             p = state.rayons[r_seat].parcel(p_rang)
             if not p.est_boisee:
                 continue
-            state.hands[seat] -= 1
+            if tid_prot is None:
+                state.hands[seat] -= 1
+            else:
+                # Sortie d'un Défenseur marqué « protégé » : il garde son marqueur et compte double ce tour-ci
+                del state.protection[tid_prot]
+                cle_p = (r_seat, p_rang)
+                state.proteges_foret[cle_p] = state.proteges_foret.get(cle_p, 0) + 1
+                _j_op(
+                    state,
+                    "P3_CARTE",
+                    tid_prot,
+                    "rituel_joueur",
+                    "SORTIE_PROTEGE",
+                    detail=f"seat={seat};tile={tid_prot};secteur={r_seat};parcelle={p_rang};vague={wave}",
+                )
             p.defenseurs.append(seat)
             p.defenseurs.sort(key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]])
             if use_duel and state.duel_en_reserve and cfg.peuples[seat] == PEUPLE_MAMMIFERES:
@@ -581,6 +606,32 @@ def _apply_wave_submissions_candidat(
                 f"POSE_VAGUE{wave}_FORET",
                 detail=f"seat={seat};secteur={r_seat};parcelle={p_rang}",
             )
+        elif kind == "PROTEGER":
+            tid = str(act[1])
+            if state.hands[seat] <= 0 or not cfg.protection_gardien:
+                continue
+            state.hands[seat] -= 1
+            if protection_emplacement_libre(state, tid):
+                state.protection[tid] = (seat, False)
+                _j_op(
+                    state,
+                    "P3_CARTE",
+                    tid,
+                    "rituel_joueur",
+                    f"POSE_VAGUE{wave}_PROTECTION",
+                    detail=f"seat={seat};tile={tid}",
+                )
+            else:
+                # Emplacement pris dans la même vague par un Peuple placé avant : la pose est perdue ce tour-ci
+                state.surplus_debout[seat] += 1
+                _j_op(
+                    state,
+                    "P3_CARTE",
+                    tid,
+                    "rangement_arbitre",
+                    "PROTECTION_MANQUEE",
+                    detail=f"seat={seat};tile={tid}",
+                )
         elif kind == "TUILE":
             tid = str(act[1])
             use_tamb = bool(act[2]) if len(act) >= 3 else False
@@ -632,13 +683,71 @@ def _apply_wave_submissions_candidat(
             )
 
 
+def protection_emplacement_libre(state: GameState, tile_id: str) -> bool:
+    """Option `protection_gardien` : l'emplacement de protection de ce Gardien bâti est-il libre ?"""
+    ts = state.tiles[tile_id]
+    return (
+        CATALOG_30_TILES[tile_id].famille == FAMILLE_GARDIEN
+        and ts.status in (STATUS_ACTIF, STATUS_EN_REPOUSSE)
+        and not ts.in_bag
+        and tile_id not in state.protection
+    )
+
+
 def candidat_list_legal_wave_actions(
     state: GameState, seat: int, *, wave: int
 ) -> tuple[Action, ...]:
     """Liste canonique des actions légales en Pose muette (v1_0_candidat, C.1B sans plafond)."""
     cfg = state.config
+    if cfg.protection_gardien:
+        return _legal_wave_actions_protection(state, seat, wave=wave)
     if state.hands[seat] <= 0:
         return (("PASSER",),)
+    return _legal_wave_actions_main(state, seat, wave=wave)
+
+
+def _legal_wave_actions_protection(
+    state: GameState, seat: int, *, wave: int
+) -> tuple[Action, ...]:
+    """Poses légales avec la protection du Gardien.
+
+    - Un Défenseur en main se pose comme d'habitude, ou sur un emplacement de protection libre (`PROTEGER`).
+    - Un Défenseur marqué « protégé » peut sortir en forêt (`FORET` à cinq éléments, le dernier nommant son
+      Gardien) ou rester (`PASSER`). Il sort en 1re vague, ou en 2e si son joueur n'a plus de pion en main.
+    """
+    cfg = state.config
+    marques = state.proteges_marques(seat)
+    en_main = state.hands[seat] > 0
+    if not en_main and not marques:
+        return (("PASSER",),)
+    actions: list[Action] = list(_legal_wave_actions_main(state, seat, wave=wave)) if en_main else []
+    if actions == [("PASSER",)]:
+        actions = []
+    if en_main:
+        for tid in cfg.active_tiles:
+            if protection_emplacement_libre(state, tid):
+                actions.append(("PROTEGER", tid))
+    if marques and (wave == 1 or not en_main):
+        sector_range = (seat,) if wave == 1 else cfg.universal_seats
+        for r_seat in sector_range:
+            ray = state.rayons[r_seat]
+            if ray.est_rase:
+                continue
+            for p in ray.parcelles:
+                if p.est_boisee:
+                    for tid in marques:
+                        actions.append(("FORET", r_seat, p.rang, False, tid))
+        actions.append(("PASSER",))
+    if not actions:
+        return (("PASSER",),)
+    return tuple(actions)
+
+
+def _legal_wave_actions_main(
+    state: GameState, seat: int, *, wave: int
+) -> tuple[Action, ...]:
+    """Poses légales d'un Défenseur tenu en main."""
+    cfg = state.config
     actions: list[Action] = []
     is_mamm = cfg.peuples[seat] == PEUPLE_MAMMIFERES
     is_hum = cfg.peuples[seat] == PEUPLE_HUMAINS
@@ -830,8 +939,12 @@ def candidat_run_ecoute(
         raise RuntimeError(f"Pièce de sac inconnue : {bp!r}")
 
     # 1.2A : droits de pose figés juste après l'Écoute
-    state.wave1_available = [state.hands[s] >= 1 for s in range(n)]
-    state.wave2_available = [state.hands[s] >= 2 for s in range(n)]
+    dispo = [
+        state.hands[s] + (len(state.proteges_marques(s)) if cfg.protection_gardien else 0)
+        for s in range(n)
+    ]
+    state.wave1_available = [dispo[s] >= 1 for s in range(n)]
+    state.wave2_available = [dispo[s] >= 2 for s in range(n)]
     _j_op(
         state,
         "P1_COEUR",
@@ -1348,7 +1461,12 @@ def _step3_process_machine_until_pause(
         and state.tiles["#01"].status == STATUS_ACTIF
         and not cfg.is_tile_power_disabled("#01", etiquette=ETIQ_ASSAUT)
     )
-    bonus = state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0)
+    n_proteges = (
+        min(state.proteges_foret.get((ms, p.rang), 0), len(p.defenseurs))
+        if cfg.protection_gardien
+        else 0
+    )
+    bonus = state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0) + n_proteges
     ev = compute_combat_values(
         p.chiffre_grave,
         p.rang,
@@ -1431,6 +1549,8 @@ def _step3_process_machine_until_pause(
         f"defenseurs_seats={defs_str};insectes_presents={ins_before};"
         f"duel_actif={duel_act};caiman_actif={caim_act}"
     )
+    if cfg.protection_gardien:
+        combat_common = f"{combat_common};proteges={n_proteges}"
 
     # (e) Résolution de l'issue (0.1A)
     if defense >= force:
@@ -1471,6 +1591,8 @@ def _step3_process_machine_until_pause(
             parcel_rang=p.rang,
             mtype=mt,
             jeton_id=jid,
+            n_proteges=n_proteges,
+            n_insectes=ins_before,
         )
         if caiman_here:
             old_pos = mach.pos
@@ -1944,6 +2066,26 @@ def _candidat_menage(state: GameState) -> None:
             ts.tambour = False
             state.tambour_en_reserve = True
             tamb_ret = True
+    if state.config.protection_gardien:
+        # Les marqueurs des protégés sortis en forêt retournent à la réserve ; ceux qui ont passé le Ménage sur un
+        # emplacement de protection reçoivent le leur. Un Gardien retourné « À construire » rend son Défenseur.
+        state.proteges_foret.clear()
+        for tid in sorted(state.protection, key=lambda t: int(t[1:])):
+            p_seat, p_marque = state.protection[tid]
+            if state.tiles[tid].status == STATUS_A_CONSTRUIRE:
+                del state.protection[tid]
+                state.hands[p_seat] += 1
+                n_def_ret += 1
+            elif not p_marque:
+                state.protection[tid] = (p_seat, True)
+                _j_op(
+                    state,
+                    "P3_CARTE",
+                    tid,
+                    "rangement_arbitre",
+                    "MARQUEUR_PROTEGE",
+                    detail=f"seat={p_seat};tile={tid}",
+                )
     if n_def_ret > 0 or n_surplus_ret > 0 or duel_ret or tamb_ret:
         _j_op(
             state,

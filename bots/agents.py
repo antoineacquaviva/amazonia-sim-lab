@@ -86,6 +86,11 @@ from engine.state import (
 # --- Helpers canoniques & calcul analytique des menaces ---
 
 
+def est_sortie_protege(act: Any) -> bool:
+    """Option `protection_gardien` : pose en forêt d'un Défenseur protégé (cinq éléments, le dernier nomme son Gardien)."""
+    return isinstance(act, tuple) and bool(act) and act[0] == "FORET" and len(act) >= 5
+
+
 def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, ...]:
     """Clé canonique 100 % invariante par permutation/rotation des sièges."""
     if not isinstance(choice, tuple) or not choice:
@@ -95,12 +100,23 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         return ("ORDER", tuple(str(x) for x in choice))
     kind = str(first)
     if kind == "FORET":
+        if est_sortie_protege(choice):
+            # Sortie d'un Défenseur protégé : le Gardien quitté départage deux sorties vers la même parcelle
+            return (
+                "FORET",
+                UNIVERSAL_RANK[peuples[int(choice[1])]],
+                int(choice[2]),
+                1 if choice[3] else 0,
+                str(choice[4]),
+            )
         return (
             "FORET",
             UNIVERSAL_RANK[peuples[int(choice[1])]],
             int(choice[2]),
             1 if choice[3] else 0,
         )
+    if kind == "PROTEGER":
+        return ("PROTEGER", str(choice[1]))
     if kind == "TUILE":
         return ("TUILE", str(choice[1]), 1 if choice[2] else 0)
     if kind == "ENRACINER":
@@ -3205,6 +3221,8 @@ class HeuristicParameterizedAgent:
         p = obs.rayons[rs].parcelles[rang - 1]
         bonus_map = dict(obs.candidat_parcel_bonus) if obs.candidat_parcel_bonus else {}
         bonus = bonus_map.get((rs, rang), 0) + (1 if obs.caiman_pos == (rs, rang) else 0)
+        if obs.proteges_foret:
+            bonus += min(dict(obs.proteges_foret).get((rs, rang), 0), len(p.defenseurs))
         nb = len(p.defenseurs) + extra_pawns
         return compute_combat_values(
             p.chiffre_grave,
@@ -3339,6 +3357,49 @@ class HeuristicParameterizedAgent:
             return True
         return False
 
+    def _eveil_par_proteges(self, obs: PlayerObservation) -> bool:
+        """Option `eveil_compte='PROTEGES'` : un Présage d'Éveil compte-t-il les protégés dans cette partie ?"""
+        cfg = obs.config
+        if cfg.eveil_compte != "PROTEGES" or cfg.sans_arret_presage:
+            return False
+        return any(
+            cid is not None and FIN_ALTERNATIVE_CARDS[cid].famille == FAMILLE_EVEIL
+            for cid in (obs.central_card_id, obs.central_bis_card_id)
+        )
+
+    def _score_proteger_candidat(
+        self,
+        obs: PlayerObservation,
+        tid: str,
+        *,
+        wave: int,
+        is_last_turn: bool,
+        rem_f: float,
+        rivaux: dict[str, list[int]] | None,
+    ) -> float:
+        """Option `protection_gardien` : mettre un Défenseur sous la protection d'un Gardien bâti.
+
+        Le pion ne vaut rien ce tour-ci et comptera double au suivant : c'est la pose d'un pion qui n'a ni Parade
+        à compléter ni menace proche à contenir. En 1re vague, posée à l'aveugle, seul le gouverneur du Gardien se
+        présente (convention muette contre les doublons) ; en 2e vague, le Peuple le mieux placé dans l'ordre
+        universel garde l'emplacement.
+        """
+        cfg = obs.config
+        me = obs.observer_seat
+        if is_last_turn:
+            return -25.0
+        if wave == 1 and cfg.tile_frontier_seats(tid)[0] != me:
+            return -8.0
+        if rivaux:
+            mon_rang = UNIVERSAL_RANK[cfg.peuples[me]]
+            if any(UNIVERSAL_RANK[cfg.peuples[s]] < mon_rang for s in rivaux.get(tid, ())):
+                return -25.0
+        deja = sum(1 for _t, s, _m in obs.protection if s == me)
+        sc = PRIME_PROTEGER + 2.2 * rem_f - 1.5 * float(deja)
+        if self._eveil_par_proteges(obs):
+            sc += 0.4 * PRIME_CRAN_EVEIL + (1.0 if self._presage_proche(obs, FAMILLE_EVEIL, 3) else 0.0)
+        return sc
+
     def _prime_appel_piege(self, obs: PlayerObservation, rs: int, rg: int) -> float:
         """Option `piege_sur_demande` : un pion posé chez soi, devant une machine, appelle le Piège des Reptiles."""
         cfg = obs.config
@@ -3370,13 +3431,41 @@ class HeuristicParameterizedAgent:
         tile_map: dict[str, TileObs],
         pose_bonus: float,
         confirm_assignments: dict[int, str | None] | None = None,
+        ally_tent_prot: dict[str, list[int]] | None = None,
     ) -> float:
-        if act[0] == "PASSER":
-            return -50.0
         cfg = obs.config
         is_last_turn = obs.tour >= 7 or all(obs.col_sombre)
+        if act[0] == "PASSER":
+            if cfg.protection_gardien and any(s == obs.observer_seat and m for _t, s, m in obs.protection):
+                # Mon Défenseur protégé reste sous protection : il garde son marqueur pour un meilleur tour
+                return -6.0 if is_last_turn else (0.2 if wave == 1 else 1.0)
+            return -50.0
         is_confirm = wave == 2 and bool(obs.tentative_wave2)
         rem_f = 0.0 if is_last_turn else max(0.0, (7.0 - float(obs.tour)) / 6.0)
+        if act[0] == "PROTEGER":
+            return self._score_proteger_candidat(
+                obs, str(act[1]), wave=wave, is_last_turn=is_last_turn, rem_f=rem_f, rivaux=ally_tent_prot
+            )
+        if est_sortie_protege(act):
+            # Sortie d'un Défenseur protégé : il compte double. Il ne sort que pour une Parade qu'il sait gagnée.
+            rs = int(act[1])
+            rg = int(act[2])
+            t_info_p = threats_by_ray[rs].get(rg)
+            if t_info_p is None:
+                return -1.0 if not is_last_turn else 0.3 + 0.1 * float(rg)
+            force_p, dmg_p, _mt_p = t_info_p
+            ally_def_p = ally_tent_forest.get((rs, rg), 0) if ally_tent_forest else 0
+            cur_p = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def_p)
+            new_p = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def_p + 1) + 1
+            cran = PRIME_CRAN_EVEIL if self._eveil_par_proteges(obs) else 0.0
+            if cur_p < force_p <= new_p:
+                sc_p = 10.5 + 1.8 * float(dmg_p) + (4.5 if rg == 5 else 0.0) + (3.0 if obs.patron_ray == rs else 0.0)
+                return sc_p + cran + (0.35 if rs == obs.observer_seat else 0.0)
+            if cur_p >= force_p:
+                return (0.3 + cran) if cran > 0.0 else (-1.0 if not is_last_turn else 0.3)
+            if is_last_turn:
+                return 2.0 + 0.5 * float(dmg_p)
+            return -1.0
         if act[0] == "FORET":
             rs = int(act[1])
             rg = int(act[2])
@@ -3398,7 +3487,7 @@ class HeuristicParameterizedAgent:
                 new_d = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def + 1, with_duel=with_duel)
                 if cur_d < force <= new_d:
                     sc += 10.0 + 1.8 * float(dmg) + (4.5 if rg == 5 else 0.0) + (3.0 if obs.patron_ray == rs else 0.0)
-                    if self._presage_proche(obs, FAMILLE_EVEIL, 3):
+                    if cfg.eveil_compte == "PARADES" and self._presage_proche(obs, FAMILLE_EVEIL, 3):
                         sc += 2.0
                 elif cur_d == force - 1 and new_d == force:
                     sc += 9.0 + 1.5 * float(dmg)
@@ -3453,6 +3542,9 @@ class HeuristicParameterizedAgent:
                     base_v += 2.6 * rem_f if not is_neut else (1.1 * rem_f if not cfg.neutralize_nid_ponte else 0.0)
                 elif td.famille == FAMILLE_GARDIEN:
                     base_v += 2.2 * rem_f if not is_neut else 0.4
+                    if cfg.protection_gardien:
+                        # Un Gardien bâti ouvre un emplacement de protection, même si son pouvoir est neutralisé
+                        base_v += (PRIME_BATIR_POUR_PROTEGER + (PRIME_BATIR_POUR_EVEIL if self._eveil_par_proteges(obs) else 0.0)) * rem_f
                 else:
                     base_v += 1.6 * rem_f if not is_neut else 0.4
                 if tid in (obs.central_card_id, obs.central_bis_card_id):
@@ -3519,6 +3611,8 @@ class HeuristicParameterizedAgent:
                 return True
             if chosen_action[0] == "PASSER":
                 return True
+            if chosen_action[0] == "PROTEGER":
+                return False  # En réflexion : la passe de confirmation départage deux Peuples sur un emplacement
             if chosen_action[0] == "TUILE":
                 to_c = obs.tile(str(chosen_action[1]))
                 if to_c.status == STATUS_A_CONSTRUIRE:
@@ -3547,7 +3641,7 @@ class HeuristicParameterizedAgent:
             )
             new_d = self._defense_candidat(
                 obs, r_c, rg_c, extra_pawns=1, with_duel=bool(chosen_action[3])
-            )
+            ) + (1 if est_sortie_protege(chosen_action) else 0)
             return bool(is_crit_c and new_d >= force)
         if self.partner_reasoning == 0 or len(legal_actions) <= 1:
             return True
@@ -3653,6 +3747,7 @@ class HeuristicParameterizedAgent:
             )
             ally_tent_forest_c: dict[tuple[int, int], int] | None = None
             ally_tent_tiles_c: dict[str, list[tuple[int, bool]]] | None = None
+            ally_tent_prot_c: dict[str, list[int]] | None = None
             confirm_assign_c: dict[int, str | None] | None = None
             if wave == 2 and self.partner_reasoning >= 1 and obs.tentative_wave2:
                 confirm_assign_c = _candidat_confirm_assignments(
@@ -3662,6 +3757,7 @@ class HeuristicParameterizedAgent:
                 )
                 ally_tent_forest_c = {}
                 ally_tent_tiles_c = {}
+                ally_tent_prot_c = {}
                 for s_t, t_act in obs.tentative_wave2:
                     if s_t == obs.observer_seat or not t_act:
                         continue
@@ -3669,7 +3765,9 @@ class HeuristicParameterizedAgent:
                         key_f = (int(t_act[1]), int(t_act[2]))
                         ally_tent_forest_c[key_f] = ally_tent_forest_c.get(key_f, 0) + (
                             2 if bool(t_act[3]) else 1
-                        )
+                        ) + (1 if est_sortie_protege(t_act) else 0)
+                    elif t_act[0] == "PROTEGER":
+                        ally_tent_prot_c.setdefault(str(t_act[1]), []).append(int(s_t))
                     elif t_act[0] == "TUILE":
                         ally_tent_tiles_c.setdefault(str(t_act[1]), []).append(
                             (s_t, bool(t_act[2]))
@@ -3688,6 +3786,7 @@ class HeuristicParameterizedAgent:
                         tile_map=tile_map,
                         pose_bonus=pose_bonus,
                         confirm_assignments=confirm_assign_c,
+                        ally_tent_prot=ally_tent_prot_c,
                     ),
                 )
                 for act in legal_actions
@@ -4401,6 +4500,11 @@ class HeuristicParameterizedAgent:
 # un recalage de 90 à 120, le score officiel gagne 9,8 à 10 arbres (IC95 de +9,2 à +10,6), puis
 # plafonne. La valeur retenue est au milieu du plateau. Voir docs/PLAN_LABO_MESURE.md.
 ATTENTIVE_TILE_CALIBRATION = 100.0
+# Option `protection_gardien` : note de base d'une mise sous protection (réglée sur les graines d'exploration)
+PRIME_PROTEGER: float = 8.0
+PRIME_BATIR_POUR_PROTEGER: float = 0.0
+PRIME_BATIR_POUR_EVEIL: float = 0.0
+PRIME_CRAN_EVEIL: float = 4.0
 
 
 class AttentiveCoreAgent(HeuristicParameterizedAgent):

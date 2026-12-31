@@ -79,7 +79,9 @@ class RoutineSpec:
     de_oiseaux: str = "MOINS_AVANCE"  # PREMIER | MOINS_AVANCE | PARABLE
     piege: str = "JAMAIS"  # JAMAIS | REFLEXE | SOUS_MACHINE | COEUR | COEUR_OU_DEVANT
     infiltrer: str = "JAMAIS"  # JAMAIS | REFLEXE
-    chantier: str = "NON"  # NON | BATIR_ENRACINER | BATIR_SEUL
+    # NON | BATIR_ENRACINER | BATIR_SEUL | GARDIENS (le second pion bâtit d'abord, des Gardiens seulement,
+    # jusqu'à « joueurs moins un » Gardiens bâtis : recette de contrôle de la protection du Gardien)
+    chantier: str = "NON"
     pouvoirs: str = "PASSER"  # PASSER | PIRE_MENACE
     # Cible déjà neutralisée par un Anneau ou un Piège : IGNOREE (pion libre) | GARDEE (on y pose quand même)
     cible_neutralisee: str = "IGNOREE"
@@ -89,6 +91,9 @@ class RoutineSpec:
     carte: str = "AUCUNE"
     # Recette de contrôle du second compteur de l'Éveil : NON | LISIERE (laisse passer les Bulldozers en lisière)
     sacrifice: str = "NON"
+    # Option `protection_gardien` : NON | CYCLE (le second pion se met sous protection dès qu'un emplacement est
+    # libre) | LIBRE (seulement quand il n'a pas de cible). Le protégé sort sur la cible du secret s'il la tient.
+    protection: str = "NON"
     description: str = ""
 
     def avec(self, **kw: Any) -> RoutineSpec:
@@ -192,6 +197,9 @@ def defense_visible(obs: Any, secteur: int, rang: int) -> int:
     for key, b in obs.candidat_parcel_bonus:
         if tuple(key) == (secteur, rang):
             d += int(b)
+    for key, k in obs.proteges_foret:  # un Défenseur protégé déjà sorti compte double
+        if tuple(key) == (secteur, rang):
+            d += min(int(k), len(p.defenseurs))
     return d
 
 
@@ -383,6 +391,14 @@ class RoutineAgent:
                 self.secondes_poses_deplacees += 1  # compteur de lecture : pions déplacés à la confirmation
             return act_c
         me = obs.observer_seat
+        if sp.protection != "NON" and not any(a[0] in ("FORET", "TUILE") and len(a) <= 4 for a in legal):
+            # Plus de pion en main : mon protégé sort sur ma cible, ou reste sous protection
+            a_s = self._sortie_protege(obs, legal)
+            act_p = a_s if a_s is not None else (("PASSER",) if ("PASSER",) in legal else legal[0])
+            if wave == 2:
+                self._mem_set(obs, "cible_v2", None)
+                self._mem_set(obs, "v2", act_p)
+            return act_p
         if wave == 1:
             return self._vague1(obs, legal, me)
         act = self._vague2(obs, legal, me)
@@ -431,13 +447,52 @@ class RoutineAgent:
         )
         return a if me in dispos[: 1 if self.spec.carte == "GARDIEN_OUBLI_SOLO" else 2] else None
 
+    def _proteger(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
+        """Mise sous protection sur un Gardien de mes frontières, sans doublon.
+
+        Convention muette de la recette (pas une règle) : sur chaque Gardien, se présente son gouverneur aux tours
+        impairs et le voisin de celui-ci aux tours pairs. Deux pions ne visent donc jamais le même emplacement.
+        """
+        cfg = obs.config
+        me = obs.observer_seat
+        cands = [
+            a
+            for a in legal
+            if a[0] == "PROTEGER" and cfg.tile_frontier_seats(str(a[1]))[(int(obs.tour) + 1) % 2] == me
+        ]
+        if not cands:
+            return None
+        return min(cands, key=lambda a: int(str(a[1])[1:]))
+
+    def _sortie_protege(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
+        """Mon Défenseur protégé sort sur la cible de mon secret s'il y tient la Parade en comptant double."""
+        sorties = [a for a in legal if a[0] == "FORET" and len(a) >= 5]
+        if not sorties:
+            return None
+        m = self._ma_cible(obs)
+        if m is None or not self._parade_atteignable(obs, m, mes_pions=2):
+            return None
+        ici = [a for a in sorties if (int(a[1]), int(a[2])) == (m.secteur, m.rang)]
+        return min(ici, key=lambda a: int(str(a[4])[1:])) if ici else None
+
     def _tuile_chantier(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
         """Tuile À construire préférée parmi celles de mes liens : Nid > Gardien > Rêve, puis plus petit numéro."""
         me = obs.observer_seat
         mine = set(obs.config.lien_tiles(me))
         best: tuple[tuple[int, int], Action] | None = None
+        gardiens_seuls = self.spec.chantier == "GARDIENS"
+        if gardiens_seuls:
+            batis = sum(
+                1
+                for t in obs.tiles
+                if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_GARDIEN and t.status != STATUS_A_CONSTRUIRE
+            )
+            if batis >= len(obs.hands) - 1 or obs.tour >= 7:
+                return None
         for t in obs.tiles:
             if t.status != STATUS_A_CONSTRUIRE or t.tile_id not in mine:
+                continue
+            if gardiens_seuls and CATALOG_30_TILES[t.tile_id].famille != FAMILLE_GARDIEN:
                 continue
             a = ("TUILE", t.tile_id, False)
             if a not in legal:
@@ -463,6 +518,16 @@ class RoutineAgent:
             if a_carte is not None:
                 self._mem_set(obs, "cible_v2", None)
                 return a_carte
+        if sp.protection == "CYCLE":
+            a_prot = self._proteger(obs, legal)
+            if a_prot is not None:
+                self._mem_set(obs, "cible_v2", None)
+                return a_prot
+        if sp.chantier == "GARDIENS":
+            a_ch = self._tuile_chantier(obs, legal)
+            if a_ch is not None:
+                self._mem_set(obs, "cible_v2", None)
+                return a_ch
         m = self._ma_cible(obs)
         if m is not None and sp.pose == "CIBLE_COMPTEE":
             d_now = defense_visible(obs, m.secteur, m.rang)
@@ -476,6 +541,10 @@ class RoutineAgent:
         self._mem_set(obs, "cible_v2", m)
         if m is not None:
             return self._foret_ou_repli(obs, legal, (m.secteur, m.rang), duel=(sp.duel in ("CIBLE", "PREMIERE_POSE")))
+        if sp.protection == "LIBRE":
+            a_prot = self._proteger(obs, legal)
+            if a_prot is not None:
+                return a_prot
         if sp.chantier in ("BATIR_ENRACINER", "BATIR_SEUL"):
             a = self._tuile_chantier(obs, legal)
             if a is not None:
@@ -490,6 +559,8 @@ class RoutineAgent:
         conv = sp.convention
         if conv == "AUCUNE":
             return True
+        if chosen_action[0] in ("PROTEGER", "PASSER") or (chosen_action[0] == "FORET" and len(chosen_action) >= 5):
+            return True  # protection : mise, maintien ou sortie du protégé, toujours « Choix définitif »
         me = obs.observer_seat
         m = self._mem_get(obs, "cible_v2")
         if m is None:
@@ -565,7 +636,7 @@ class RoutineAgent:
 
         libre = m is None
         # 2) Chantier : les pions libres se regroupent sur une même tuile À construire
-        if libre and sp.chantier in ("BATIR_ENRACINER", "BATIR_SEUL") and mine[0] == "TUILE":
+        if libre and sp.chantier in ("BATIR_ENRACINER", "BATIR_SEUL", "GARDIENS") and mine[0] == "TUILE":
             compte: dict[str, int] = {}
             for s, a in tent.items():
                 if a[0] == "TUILE":
@@ -943,6 +1014,9 @@ ROUTINES.update(
     }
 )
 
+# --- Recettes de contrôle de la protection du Gardien (second remaniement du 31 décembre 2026) ---
+_C_PROT: dict[str, str] = {"tenir": "JAMAIS", "chantier": "GARDIENS"}
+
 # Sonde nommée : la routine principale privée du geste que les deux études désignent comme point d'appui.
 ROUTINES["R33_SANS_TENIR"] = ROUTINES["R33"].avec(code="R33_SANS_TENIR", nom="R33 sans jamais Tenir", tenir="JAMAIS")
 
@@ -963,6 +1037,33 @@ ROUTINES["C_SACRIFICE_LISIERE"] = ROUTINES["R33"].avec(
         "R33 sans Tenir, qui laisse passer les Bulldozers sur les parcelles 1 à 3 pour remplir la Carte Présage "
         "de palets, et garde ses pions pour les autres Parades."
     ),
+)
+ROUTINES["C_PROTEGE_CYCLE"] = ROUTINES["R33"].avec(
+    code="C_PROTEGE_CYCLE",
+    nom="Protection à la chaîne",
+    protection="CYCLE",
+    description=(
+        "R33 sans Tenir : les seconds pions bâtissent d'abord des Gardiens, jusqu'à « joueurs moins un », puis se "
+        "mettent sous protection dès qu'un emplacement est libre ; le protégé sort sur la cible du secret quand il y "
+        "tient la Parade en comptant double, sinon il attend."
+    ),
+    **_C_PROT,
+)
+ROUTINES["C_PROTEGE_LIBRE"] = ROUTINES["R33"].avec(
+    code="C_PROTEGE_LIBRE",
+    nom="Protection des pions libres",
+    protection="LIBRE",
+    description=(
+        "Même recette, mais seul un second pion sans cible se met sous protection : la mécanique de base jouée "
+        "sans rien sacrifier."
+    ),
+    **_C_PROT,
+)
+ROUTINES["C_BATISSEUR_GARDIENS"] = ROUTINES["R33"].avec(
+    code="C_BATISSEUR_GARDIENS",
+    nom="Bâtisseurs de Gardiens, sans protection",
+    description="Témoin des deux précédentes : mêmes Gardiens bâtis, aucun Défenseur mis sous protection.",
+    **_C_PROT,
 )
 ROUTINES["C_APPEL_PIEGE"] = ROUTINES["R32"].avec(
     code="C_APPEL_PIEGE",

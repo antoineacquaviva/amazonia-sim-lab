@@ -296,15 +296,27 @@ def _matches_sommeil_qualitatif(
 
 
 def record_central_parade(
-    state: GameState, *, tactic_name: str, parcel_rang: int, mtype: str
+    state: GameState,
+    *,
+    tactic_name: str,
+    parcel_rang: int,
+    mtype: str,
+    n_proteges: int = 0,
+    n_insectes: int = 0,
 ) -> int:
     """Enregistre une vraie Parade au Combat (Tenir inclus, hors Anneau/Piège/Matamata).
 
-    Retourne l'avance de la piste (0, 1 ou 2).
+    Retourne l'avance de la piste (0, 1 ou 2 ; avec `eveil_compte='PROTEGES'`, un cran par Défenseur protégé
+    présent, et par Insecte présent si `eveil_insectes`).
     """
     ct: CentralTrackState | None = track_of_famille(state, FAMILLE_EVEIL)
     if ct is None:
         return 0
+    if state.config.eveil_compte == "PROTEGES":
+        crans = int(n_proteges) + (int(n_insectes) if state.config.eveil_insectes else 0)
+        ct.remaining -= crans
+        ct.exploits_simples += crans
+        return crans
     is_double = state.config.coups_d_eclat and _matches_eveil_qualitatif(
         ct.card_id, tactic_name=tactic_name, parcel_rang=parcel_rang, mtype=mtype
     )
@@ -391,7 +403,7 @@ def _track_stop(state: GameState, ct: CentralTrackState) -> tuple[bool, str, str
         return (False, "", "")
     if ct.remaining <= 0:
         return (True, outcome, f"CENTRALE_ATTEINTE:{ct.card_id}:reste={ct.remaining}")
-    if ct.remaining == 1:
+    if ct.remaining == 1 and state.config.jumelle_cran:
         ts = state.tiles.get(ct.jumelle_id)
         if ts is not None and ts.status == STATUS_EN_REPOUSSE:
             return (True, outcome, f"CENTRALE_JUMELLE_ENRACINEE:{ct.card_id}")

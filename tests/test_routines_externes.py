@@ -83,7 +83,14 @@ def test_registre_des_routines() -> None:
     controles = {k for k in ROUTINE_KINDS if k.startswith("C_")}
     sondes = set(ROUTINE_KINDS) - etude2 - etude1 - controles
     assert len(etude2) == 16 and len(etude1) == 6 and sondes == {"R33_SANS_TENIR"}
-    assert controles == {"C_HARPIE_SOLO", "C_SACRIFICE_LISIERE", "C_APPEL_PIEGE"}
+    assert controles == {
+        "C_HARPIE_SOLO",
+        "C_SACRIFICE_LISIERE",
+        "C_APPEL_PIEGE",
+        "C_PROTEGE_CYCLE",
+        "C_PROTEGE_LIBRE",
+        "C_BATISSEUR_GARDIENS",
+    }
     assert get_spec("R33_SANS_TENIR") == get_spec("R33").avec(code="R33_SANS_TENIR", nom="R33 sans jamais Tenir", tenir="JAMAIS")
     assert "R42" not in ROUTINES, "Le chantier tournant dépend de la numérotation des sièges : non repris"
     assert set(ROUTINES_ALERTE) <= set(ROUTINE_KINDS)

@@ -112,3 +112,23 @@ Six options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 pour �
 | `piege_sur_demande` | `False` | *Tendre un Piège* (depuis la réserve ou par déplacement) n'est possible que sur une parcelle où se tient un Défenseur du Peuple auquel appartient le secteur. Les Cartes qui posent ou échangent un Piège et le Piège de départ ne changent pas. |
 
 `PlayerObservation` expose le second *Présage* (`central_bis_card_id`, `central_bis_remaining`, `central_bis_initial_steps`) et le compteur `palets_retires`. Le journal M0.1 ajoute `presage_bis_*` et `eveil_seuil_palets` aux métadonnées, `presage_bis_restant` et `palets_retires` à chaque tour, seulement quand l'option correspondante est allumée.
+
+## 6. La protection du Gardien (second remaniement du 31 décembre 2026, éteinte par défaut)
+
+Quatre options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 après la campagne 1 (`docs/RAPPORT_REMANIEMENT_CAMPAGNE_1.md`). **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 6.
+
+| Option | Défaut | Allumée, ce que joue le moteur |
+| --- | --- | --- |
+| `protection_gardien` | `False` | Chaque Gardien bâti (*En jeu* ou Enraciné, hors sac) porte un **emplacement de protection** pour 1 Défenseur. Voir le déroulé ci-dessous. |
+| `eveil_compte` | `"PARADES"` | À `"PROTEGES"` (exige `protection_gardien`), la piste d'un *Présage* d'Éveil n'avance plus à chaque Parade : elle avance d'1 cran par Défenseur protégé présent dans une Parade réussie. Les Seuils se donnent par `presage_seuils_override`. Le cran offert par une Jumelle Enracinée demeure. |
+| `eveil_insectes` | `False` | Variante (exige `eveil_compte="PROTEGES"`) : chaque Insecte présent dans une Parade réussie avance aussi la piste d'1 cran. |
+| `jumelle_cran` | `True` | À `False`, une Jumelle Enracinée n'offre plus le dernier cran : un *Présage* ne s'accomplit qu'à `remaining <= 0`. Vaut pour l'Éveil comme pour le Sommeil. |
+
+**Déroulé de la protection.**
+1. **Pose (1re ou 2e vague).** Un Défenseur tenu en main peut être posé sur un emplacement de protection libre : action `("PROTEGER", tuile)`. Tout Peuple peut se poser sur tout Gardien bâti. Le Gardien garde son pouvoir. Si deux Peuples visent le même emplacement dans la même vague, le premier dans l'ordre universel le garde ; le pion de l'autre part en `surplus_debout` et lui revient au Ménage.
+2. **Ménage.** Les Défenseurs posés sur un emplacement de protection ne rentrent pas en main. Chacun reçoit un marqueur « protégé » (opération `MARQUEUR_PROTEGE`). Si son Gardien est retourné *À construire*, le Défenseur rentre en main sans marqueur.
+3. **Tours suivants.** Un Défenseur marqué peut sortir en forêt — action `("FORET", secteur, parcelle, False, tuile)`, à cinq éléments — ou rester sur sa Carte (`("PASSER",)`). Il sort en 1re vague dans son propre secteur, ou en 2e vague sur toute parcelle boisée si son joueur n'a plus de pion en main. Les droits de pose comptent les pions en main et les protégés marqués. L'emplacement est libre dès la vague suivante.
+4. **Assaut.** Un protégé sorti compte double : `+1 Défense` sur sa parcelle, à chaque Combat du tour. Le détail des opérations `PARADE` et `PERCEE` porte `proteges=k`.
+5. **Ménage suivant.** Le protégé sorti rentre en main comme les autres ; son marqueur est rendu, qu'il ait combattu ou non.
+
+`PlayerObservation` expose `protection` (tuile, siège, marqué) et `proteges_foret` (parcelle, nombre de protégés sortis). Le journal M0.1 ajoute `protection_gardien`, `eveil_compte` et `eveil_insectes` aux métadonnées, `protection` à chaque tour, et les opérations `POSE_VAGUE1_PROTECTION`, `POSE_VAGUE2_PROTECTION`, `PROTECTION_MANQUEE`, `MARQUEUR_PROTEGE` et `SORTIE_PROTEGE`. L'invariant de conservation des Défenseurs compte les pions sous protection.

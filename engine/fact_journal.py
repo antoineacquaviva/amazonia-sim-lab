@@ -122,6 +122,10 @@ class FactJournal:
             self.meta["presage_bis_seuil_initial"] = int(ct_bis.initial_steps)
         if cfg is not None and getattr(cfg, "eveil_seuil_palets", None) is not None:
             self.meta["eveil_seuil_palets"] = int(cfg.eveil_seuil_palets[cfg.n_players - 3])
+        if cfg is not None and getattr(cfg, "protection_gardien", False):
+            self.meta["protection_gardien"] = True
+            self.meta["eveil_compte"] = str(cfg.eveil_compte)
+            self.meta["eveil_insectes"] = bool(cfg.eveil_insectes)
         if scenario_seed is not None:
             self.meta["scenario_seed"] = int(scenario_seed)
 
@@ -305,6 +309,10 @@ class FactJournal:
             turn_entry["presage_bis_restant"] = int(ct_bis.remaining)
         if getattr(state.config, "eveil_seuil_palets", None) is not None:
             turn_entry["palets_retires"] = int(state.palets_retires)
+        if getattr(state.config, "protection_gardien", False):
+            turn_entry["protection"] = [
+                [str(t), int(sm[0]), bool(sm[1])] for t, sm in sorted(state.protection.items())
+            ]
         hist = getattr(state, "candidat_assaut_presages_history", None)
         if isinstance(hist, list) and 1 <= int(state.tour) <= len(hist):
             turn_entry["presages_fin_assaut"] = hist[int(state.tour) - 1]

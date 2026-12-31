@@ -64,3 +64,43 @@ L'auteur a aussi autorisé, explicitement, la modification directe des fichiers 
 - Aucune grille de Seuils n'est étalonnée carte par carte ni taille par taille. L'instrument `marche2-candidat` ne rend pas encore le détail par taille de table ; il faudra le lui ajouter avant un réglage fin.
 - Aucun Seuil n'est scellé. `contracts/fin_alternative_v1.json` n'a pas bougé.
 - Le livret de règles et la feuille de route ne sont pas mis à jour : ils le seront après validation des résultats par l'auteur.
+
+## 6. Second remaniement — la protection du Gardien (31 décembre 2026, après la campagne 1)
+
+### 6.1 Décisions de l'auteur
+
+| N° | Décision | Option |
+| --- | --- | --- |
+| 7 | L'Éveil à deux compteurs (palets retirés) est écarté, et les coups d'éclat avec lui : ils ne sont plus rejoués. | `eveil_seuil_palets=None`, `coups_d_eclat=False` |
+| 8 | **Sous la protection du Gardien.** Chaque Gardien bâti a un emplacement pour un Défenseur. Le Défenseur y est retenu un tour, reçoit un marqueur « protégé » au Ménage, puis compte double à sa sortie en forêt. Le Gardien garde son pouvoir. C'est la mécanique de base, jouable sans *Présage*. | `protection_gardien=True` |
+| 9 | Le *Présage* d'Éveil, mode avancé : chaque Défenseur protégé présent dans une Parade réussie avance le compteur d'un cran. | `eveil_compte="PROTEGES"` |
+| 10 | Variante à mesurer : chaque Insecte présent dans une Parade réussie avance aussi le compteur d'un cran. | `eveil_insectes=True` |
+| 11 | Réponses au questionnaire : le Défenseur marqué **peut rester** sur son Gardien ; **tout Peuple** peut se poser sur tout Gardien bâti ; en **première ou seconde vague** ; **un cran par protégé et par Insecte** d'une même Parade. | — |
+| 12 | Les *Présages* restent jumelés à leur Carte (pas de *Présage* générique). Le « grand soir » est mis de côté, hors campagne. | — |
+| 13 | Campagne 2 : la protection seule, le Sommeil à 60 % et à 70 % des Seuils scellés. | — |
+
+### 6.2 Hypothèses prises à l'écriture — à valider
+
+- **H8.1. Le marqueur ne bouge qu'au Ménage.** Il est posé sur le Défenseur qui a passé un Ménage sur l'emplacement, et rendu au Ménage du tour où ce Défenseur est sorti, qu'il ait combattu ou non.
+- **H8.2. Deux Combats le même tour.** Tant qu'il porte son marqueur, un protégé compte double à chaque Combat de sa parcelle, et chaque Parade réussie donne son cran. Deux machines arrêtées sur la même parcelle par le même protégé font donc deux crans.
+- **H8.3. Sortie.** En première vague le protégé sort chez lui, comme toute pose de première vague ; en seconde vague il sort où il veut, mais seulement si son joueur n'a plus de pion en main (un pion en main se pose d'abord). « Rester » est toujours permis.
+- **H8.4. Emplacement libéré.** Un autre Défenseur peut s'y poser à la vague suivante, pas dans la même vague.
+- **H8.5. Deux pions sur un emplacement.** Le premier Peuple dans l'ordre universel le garde ; l'autre a perdu sa pose pour le tour et récupère son pion au Ménage.
+- **H8.6. Le Duel** ne se pose qu'avec un Défenseur venu de la main, pas avec un protégé qui sort.
+- **H8.7. Gardien parti au sac** : on ne peut pas s'y poser ; un Défenseur déjà dessus y reste et garde ses droits. **Gardien retourné « À construire »** : son Défenseur rentre en main au Ménage, sans marqueur.
+- **H8.8. Compte double** : `+1 Défense` par protégé présent sur la parcelle, en plus de sa présence ; rien d'autre ne change (Duel, Insectes, Piège sur demande).
+- **H9.1. Seuils du compteur.** Passés en mémoire, jamais écrits au contrat : « joueurs moins un » (`2 / 3 / 4 / 5`), « joueurs » (`3 / 4 / 5 / 6`) et « joueurs plus un » (`4 / 5 / 6 / 7`), les mêmes pour les six *Présages* d'Éveil.
+- **H9.2. Le cran de la Jumelle Enracinée** reste acquis, comme dans le candidat scellé.
+- **H10.1. Variante Insectes** : tout Insecte présent dans la Parade compte, y compris ceux que la Termitière maintient sur sa parcelle.
+- **H11.1. Le cran de la Jumelle Enracinée, mis en question.** Pendant l'écriture, l'auteur a dit craindre d'avoir gardé « une règle qui alourdit et qui n'est peut-être pas utile ». Une option `jumelle_cran` permet de jouer sans ce cran offert ; la campagne 2 la mesure en variante, pour l'Éveil et le Sommeil ensemble. Par défaut, rien ne change.
+
+### 6.3 Bots et recettes
+
+- Adaptations des bots : `docs/JOURNAL_DES_BOTS.md`, essai 15.
+- Recettes de contrôle (`bots/routines_externes.py`) : `C_PROTEGE_CYCLE` (protection à la chaîne), `C_PROTEGE_LIBRE` (seuls les pions sans cible) et leur témoin `C_BATISSEUR_GARDIENS` (mêmes Gardiens bâtis, aucune protection).
+
+### 6.4 Ce qui n'est pas fait
+
+- Aucun Seuil n'est scellé ; `contracts/fin_alternative_v1.json` n'a pas bougé.
+- Le « grand soir » n'est pas écrit dans le moteur : il n'a été joué qu'en sonde locale.
+- Le livret et la feuille de route ne sont pas mis à jour.

@@ -485,6 +485,8 @@ def _build_fast_world_state(
     else:
         st.central_track_bis = None
     st.palets_retires = int(obs.palets_retires)
+    st.protection = {t: (int(s), bool(m)) for t, s, m in obs.protection}
+    st.proteges_foret = dict(obs.proteges_foret)
     st.fact_journal = None
     st.candidat_machine_flags = (
         {k: set(v) for k, v in obs.candidat_machine_flags}

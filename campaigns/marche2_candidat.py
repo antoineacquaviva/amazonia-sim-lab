@@ -443,6 +443,96 @@ def _run_pool(worker_fn: Any, tasks: Sequence[tuple[Any, ...]], workers: int) ->
 # --- Workers picklables top-level ---
 
 
+_USAGES: tuple[str, ...] = (
+    "gardiens_batis",
+    "nids_batis",
+    "reves_batis",
+    "parades",
+    "parades_avec_insecte",
+    "parades_avec_protege",
+    "mises_sous_protection",
+    "sorties_de_protege",
+    "protections_manquees",
+    "pieges_tendus",
+    "pieges_declenches",
+    "oublis",
+    "oublis_par_un_gardien",
+)
+
+
+def _usages_d_une_partie(journal: dict[str, Any]) -> dict[str, int]:
+    """Compteurs d'usage lus dans le journal d'une partie (lecture seule, aucune règle)."""
+    u = dict.fromkeys(_USAGES, 0)
+    turns = journal.get("turns") or []
+    if turns:
+        for tid, etat in turns[-1].get("tuiles_etat", {}).items():
+            if etat == "A_CONSTRUIRE":
+                continue
+            fam = CATALOG_30_TILES[tid].famille
+            u["nids_batis" if fam == FAMILLE_NID else ("gardiens_batis" if fam == "GARDIEN" else "reves_batis")] += 1
+    for op in journal.get("operations") or []:
+        act = op.get("action", "")
+        if act == "PARADE":
+            u["parades"] += 1
+            det = op.get("detail", "")
+            if "insectes_presents=0" not in det:
+                u["parades_avec_insecte"] += 1
+            if "proteges=" in det and "proteges=0" not in det:
+                u["parades_avec_protege"] += 1
+        elif act in ("POSE_VAGUE1_PROTECTION", "POSE_VAGUE2_PROTECTION"):
+            u["mises_sous_protection"] += 1
+        elif act == "SORTIE_PROTEGE":
+            u["sorties_de_protege"] += 1
+        elif act == "PROTECTION_MANQUEE":
+            u["protections_manquees"] += 1
+        elif act.startswith("TENDRE_PIEGE"):
+            u["pieges_tendus"] += 1
+        elif act == "DECLENCHEMENT_PIEGE":
+            u["pieges_declenches"] += 1
+        elif act == "OUBLI_MACHINE":
+            u["oublis"] += 1
+            src = str(op.get("source", ""))
+            if src in CATALOG_30_TILES and CATALOG_30_TILES[src].famille == "GARDIEN":
+                u["oublis_par_un_gardien"] += 1
+    return u
+
+
+def _detail_d_une_cellule(
+    vals: list[tuple[int, float, float, int, str, dict[str, int]]],
+) -> dict[str, Any]:
+    """Détail d'une cellule profil x plan : fins anticipées par famille, tailles de table, usages par partie."""
+
+    def bloc(sel: list[tuple[int, float, float, int, str, dict[str, int]]]) -> dict[str, Any]:
+        w = sum(x[2] for x in sel)
+        if w <= 0:
+            return {"n": 0}
+
+        def part(cond: Any) -> float:
+            return round(100.0 * sum(x[2] for x in sel if cond(x)) / w, 2)
+
+        return {
+            "n": len(sel),
+            "score_pct_moy": round(100.0 * sum(x[1] * x[2] for x in sel) / w, 3),
+            "t1_t4_pct": part(lambda x: x[3] <= 4),
+            "t5_t6_pct": part(lambda x: 5 <= x[3] <= 6),
+            "t7_pct": part(lambda x: x[3] == 7),
+            "fin_eveil_pct": part(lambda x: x[3] <= 6 and "EVEIL" in x[4]),
+            "fin_sommeil_pct": part(lambda x: x[3] <= 6 and "SOMMEIL" in x[4]),
+        }
+
+    tout = bloc(vals)
+    w_tot = sum(x[2] for x in vals)
+    usages = {
+        k: (round(sum(x[5][k] * x[2] for x in vals) / w_tot, 3) if w_tot > 0 else 0.0) for k in _USAGES
+    }
+    return {
+        "fin_eveil_pct": tout.get("fin_eveil_pct", 0.0),
+        "fin_sommeil_pct": tout.get("fin_sommeil_pct", 0.0),
+        "par_taille": {str(n): bloc([x for x in vals if x[0] == n]) for n in (3, 4, 5, 6)},
+        "usages_par_partie": usages,
+    }
+
+
 def _worker_standard_game(task: tuple[Any, ...]) -> dict[str, Any]:
     (
         volet,
@@ -848,6 +938,7 @@ def executer_marche2(
                             )
             rows = _run_pool(_worker_standard_game, tasks, workers)
             stats_acc: dict[tuple[str, str], list[tuple[float, float, int, str]]] = {}
+            detail_acc: dict[tuple[str, str], list[tuple[int, float, float, int, str, dict[str, int]]]] = {}
             for row in rows:
                 n_games += 1
                 total_dnr += int(row["dnr"])
@@ -868,6 +959,16 @@ def executer_marche2(
                 stats_acc.setdefault((row["profil"], row["plan"]), []).append(
                     (float(r["ratio_score"]), float(row["weight"]), int(r["tour_fin"]), str(r["outcome"]))
                 )
+                detail_acc.setdefault((row["profil"], row["plan"]), []).append(
+                    (
+                        int(j["meta"]["n_players"]),
+                        float(r["ratio_score"]),
+                        float(row["weight"]),
+                        int(r["tour_fin"]),
+                        str(r["outcome"]),
+                        _usages_d_une_partie(j),
+                    )
+                )
             par_cellule: dict[str, dict[str, Any]] = {}
             for (prof, plan_n), vals in sorted(stats_acc.items()):
                 w_tot = sum(w for _, w, _, _ in vals)
@@ -885,6 +986,7 @@ def executer_marche2(
                     "t5_t6_pct": round((t56_w / w_tot) * 100.0, 2) if w_tot > 0 else 0.0,
                     "t7_pct": round((t7_w / w_tot) * 100.0, 2) if w_tot > 0 else 0.0,
                 }
+                par_cellule[f"{prof}|{plan_n}"].update(_detail_d_une_cellule(detail_acc[(prof, plan_n)]))
             synthese = {"cellules": par_cellule}
 
         elif volet == "p1-ablation":
@@ -1287,6 +1389,13 @@ def formater_constat_marche2(res: dict[str, Any]) -> str:
             lines.append(
                 f"  {k} (n={c['n']}, {c['difficulty']}) : score={c['score_pct_moy']:.2f}% | T1-T4={c['t1_t4_pct']:.2f}% | T5-T6={c['t5_t6_pct']:.2f}% | T7={c['t7_pct']:.2f}%"
             )
+            if "par_taille" in c:
+                tailles = " | ".join(
+                    f"{n}J {c['par_taille'][n]['score_pct_moy']:.1f}%" for n in ("3", "4", "5", "6") if c["par_taille"][n].get("n")
+                )
+                lines.append(
+                    f"      fins anticipées : Éveil {c['fin_eveil_pct']:.1f}% | Sommeil {c['fin_sommeil_pct']:.1f}% ; score par taille : {tailles}"
+                )
     elif "par_tuile" in syn:
         lines.append(f"  Trios P1 : {syn.get('n_trios_total', 0)} sur tuiles={len(syn.get('tuiles', []))}")
     elif "par_profil" in syn:

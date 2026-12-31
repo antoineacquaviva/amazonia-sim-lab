@@ -24,6 +24,7 @@ from bots.agents import (
     candidat_fast_default_choice,
     candidat_fast_finish_turn,
     compute_wave2_confirm_assignments,
+    est_sortie_protege,
 )
 from bots.beliefs import sample_belief_worlds
 from bots.valuation import (
@@ -2126,6 +2127,60 @@ class SearchReferenceAgent:
     # --- Phase de Silence : pré-sélection diversifiée + moyenne sur mondes pondérés ---
 
     def _preselect_wave_candidates(
+        self,
+        obs: PlayerObservation,
+        legal_actions: tuple[Action, ...],
+        *,
+        wave: int,
+    ) -> tuple[Action, ...]:
+        """Présélection des poses ; avec `protection_gardien`, ajoute les poses propres à la protection.
+
+        Les poses d'un Défenseur tenu en main suivent la présélection d'origine. S'y ajoutent : chaque mise sous
+        protection possible, le choix de laisser son protégé sur sa Carte, et les sorties d'un protégé vers les
+        parcelles que la présélection d'origine retient pour une pose en forêt.
+        """
+        if not obs.config.protection_gardien:
+            return self._preselect_wave_candidates_classique(obs, legal_actions, wave=wave)
+        classiques = tuple(a for a in legal_actions if a[0] in ("FORET", "TUILE") and not est_sortie_protege(a))
+        proteger = tuple(a for a in legal_actions if a[0] == "PROTEGER")
+        sorties = tuple(a for a in legal_actions if est_sortie_protege(a))
+        if not proteger and not sorties:
+            return self._preselect_wave_candidates_classique(obs, legal_actions, wave=wave)
+        out: list[Action] = []
+        if classiques:
+            out.extend(self._preselect_wave_candidates_classique(obs, classiques, wave=wave))
+        # Conventions muettes contre les doublons, les mêmes que la table attentive : en 1re vague seul le
+        # gouverneur du Gardien se présente ; en confirmation, le Peuple le mieux placé garde l'emplacement.
+        cfg_p = obs.config
+        moi = obs.observer_seat
+        if wave == 1:
+            proteger = tuple(a for a in proteger if cfg_p.tile_frontier_seats(str(a[1]))[0] == moi)
+        elif obs.tentative_wave2:
+            mon_rang = UNIVERSAL_RANK[cfg_p.peuples[moi]]
+            pris = {
+                str(t_act[1])
+                for s_t, t_act in obs.tentative_wave2
+                if s_t != moi and t_act and t_act[0] == "PROTEGER" and UNIVERSAL_RANK[cfg_p.peuples[s_t]] < mon_rang
+            }
+            proteger = tuple(a for a in proteger if str(a[1]) not in pris)
+        out.extend(sorted(proteger, key=lambda a: _action_tie_key(obs, a))[:2])
+        if sorties:
+            # Une sortie par parcelle : le Gardien de plus petit numéro (les protégés d'un même joueur se valent)
+            par_parcelle: dict[tuple[int, int], Action] = {}
+            for a in sorted(sorties, key=lambda x: _action_tie_key(obs, x)):
+                par_parcelle.setdefault((int(a[1]), int(a[2])), a)
+            fictives = tuple(("FORET", sec, rang, False) for (sec, rang) in par_parcelle)
+            retenues = self._preselect_wave_candidates_classique(obs, fictives, wave=wave)
+            for a in retenues:
+                if a[0] == "FORET":
+                    out.append(par_parcelle[(int(a[1]), int(a[2]))])
+        if ("PASSER",) in legal_actions:
+            out.append(("PASSER",))
+        if not out:
+            return tuple(sorted(legal_actions, key=lambda a: _action_tie_key(obs, a)))
+        return tuple(out)
+
+    def _preselect_wave_candidates_classique(
         self,
         obs: PlayerObservation,
         legal_actions: tuple[Action, ...],

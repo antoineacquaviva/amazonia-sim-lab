@@ -123,3 +123,18 @@ Entrée écrite par Claude. Les règles sont décrites dans `docs/REGLES_V1_CAND
 - **Ce que les bots ne savent pas faire :** le bot attentif ne se sert pas de la Harpie féroce (constat du 31 décembre sur 66 départs : aucun Oubli par cette Carte) ; ce défaut précède le remaniement. Aucun bot ne vise délibérément le second compteur de l'Éveil. La prime d'appel du Piège est un réflexe, pas un calcul : elle ne tient pas compte de ce que les autres joueurs demandent au même tour.
 - **Mesure avant et après :** les mesures du registre faites avant ce commit valent pour le candidat scellé. Le jeu remanié se mesure avec les bots de ce commit des deux côtés.
 
+
+### 15. La protection du Gardien : ce que les bots en font (31 déc. 2026)
+
+**Pourquoi.** L'auteur a décidé de mesurer une règle nouvelle, éteinte par défaut : un Défenseur retenu un tour sur un Gardien bâti compte double au tour suivant, et, en mode avancé, chaque protégé d'une Parade réussie avance le *Présage* d'Éveil (`docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 6). Sans adaptation, aucun bot ne jouerait ces poses. Options éteintes, rien ne change : les 653 parties témoins sont identiques.
+
+**Ce qui a été fait.**
+- **Table attentive et famille heuristique** (`bots/agents.py`). Trois notes nouvelles : la mise sous protection (`PRIME_PROTEGER`, pour un pion qui n'a ni Parade à compléter ni menace proche), le maintien du protégé sur sa Carte, et sa sortie, notée seulement quand il tient la Parade en comptant double. En première vague, posée à l'aveugle, seul le gouverneur du Gardien se présente ; en seconde vague la mise est « En réflexion », et la passe de confirmation laisse l'emplacement au Peuple le mieux placé dans l'ordre universel. Ce sont des conventions de bots, pas des règles.
+- **Réglage, sur les graines d'exploration** (394 parties par essai, `B3_ATTENTIF`, jeu remanié). Sans compteur : 55,5 % d'Arbres sauvés sans la règle, 55,4 à 55,6 % avec, selon la note. Avec le compteur à « joueurs moins un » : 56,3 % sans prime de construction, 55,5 à 55,8 % quand on pousse le bot à bâtir pour l'Éveil. Bâtir un Gardien de plus par partie coûte à ce bot environ un point et demi. Les primes retenues n'ajoutent donc **aucune incitation à bâtir** (`PRIME_BATIR_POUR_PROTEGER = 0`, `PRIME_BATIR_POUR_EVEIL = 0`).
+- **Bots à recherche** (`bots/search.py`, `bots/valuation.py`). La présélection des poses ajoute les mises sous protection, le maintien et les sorties du protégé. Le barème commun compte un Défenseur sous protection comme l'inverse d'un Défenseur couché, et lit l'Éveil qui se prépare : un demi-cran par Défenseur sous protection, un cinquième par emplacement libre.
+- **Recettes de contrôle** (`bots/routines_externes.py`) : `C_PROTEGE_CYCLE`, `C_PROTEGE_LIBRE` et leur témoin `C_BATISSEUR_GARDIENS`, avec une convention de tour pair ou impair pour ne jamais viser à deux le même emplacement.
+
+**Ce que les bots ne savent pas faire.**
+- Les bots à recherche regardent un tour devant eux. Bâtir, protéger, sortir, parer : ce plan en quatre tours leur échappe en grande partie. Sur 24 parties locales, `B4_EXPERT` bâtit 0,2 Gardien par partie et se met sous protection une fois sur vingt-cinq parties. Leur faible usage de la règle dit donc autant leur horizon que la règle.
+- Les partenaires simulés dans la recherche ne se mettent jamais sous protection.
+- Aucun bot ne garde un protégé en réserve pour une attaque précise du Cœur : il sort dès qu'il sait tenir une Parade.

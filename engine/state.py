@@ -266,6 +266,11 @@ class GameConfig:
     coups_d_eclat: bool = True
     harpie_une_proie: bool = False
     piege_sur_demande: bool = False
+    # Second remaniement (31 déc. 2026) : la protection du Gardien, éteinte par défaut
+    protection_gardien: bool = False  # emplacement de protection sur chaque Gardien bâti ; le protégé compte double
+    eveil_compte: str = "PARADES"  # PARADES (chaque Parade) | PROTEGES (chaque protégé d'une Parade réussie)
+    eveil_insectes: bool = False  # avec PROTEGES : chaque Insecte d'une Parade réussie vaut aussi un cran
+    jumelle_cran: bool = True  # à False, une Jumelle Enracinée n'offre plus le dernier cran d'un Présage
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -615,6 +620,16 @@ class GameConfig:
         object.__setattr__(self, "coups_d_eclat", bool(self.coups_d_eclat))
         object.__setattr__(self, "harpie_une_proie", bool(self.harpie_une_proie))
         object.__setattr__(self, "piege_sur_demande", bool(self.piege_sur_demande))
+        object.__setattr__(self, "protection_gardien", bool(self.protection_gardien))
+        object.__setattr__(self, "eveil_compte", str(self.eveil_compte))
+        object.__setattr__(self, "eveil_insectes", bool(self.eveil_insectes))
+        object.__setattr__(self, "jumelle_cran", bool(self.jumelle_cran))
+        if self.eveil_compte not in ("PARADES", "PROTEGES"):
+            raise ValueError(f"eveil_compte inconnu : {self.eveil_compte!r} (PARADES | PROTEGES)")
+        if self.eveil_compte == "PROTEGES" and not self.protection_gardien:
+            raise ValueError("eveil_compte='PROTEGES' exige protection_gardien=True")
+        if self.eveil_insectes and self.eveil_compte != "PROTEGES":
+            raise ValueError("eveil_insectes exige eveil_compte='PROTEGES'")
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
@@ -1481,6 +1496,9 @@ class PlayerObservation:
     central_bis_remaining: int | None = None
     central_bis_initial_steps: int | None = None
     palets_retires: int = 0
+    # Protection du Gardien (option `protection_gardien`) : (tuile, siège, marqué) et (parcelle, nombre de protégés)
+    protection: tuple[tuple[str, int, bool], ...] = ()
+    proteges_foret: tuple[tuple[tuple[int, int], int], ...] = ()
     caiman_pos: tuple[int, int] | None = None
     candidat_matamata_pos: tuple[int, int] | None = None
     candidat_anaconda_machine: tuple[int, str] | None = None
@@ -1673,6 +1691,8 @@ class GameState:
         self.central_track: Any = None
         self.central_track_bis: Any = None
         self.palets_retires: int = 0
+        self.protection: dict[str, tuple[int, bool]] = {}
+        self.proteges_foret: dict[tuple[int, int], int] = {}
         self.fact_journal: Any = None
         self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
         self.candidat_parcel_bonus: dict[tuple[int, int], int] = {}
@@ -2263,6 +2283,8 @@ class GameState:
                     else None
                 ),
                 palets_retires=self.palets_retires,
+                protection=tuple(sorted((t, s, m) for t, (s, m) in self.protection.items())),
+                proteges_foret=tuple(sorted(self.proteges_foret.items())),
                 caiman_pos=self.caiman_pos,
                 candidat_matamata_pos=self.candidat_matamata_pos,
                 candidat_anaconda_machine=self.candidat_anaconda_machine,
@@ -2280,10 +2302,27 @@ class GameState:
     def _central_key(self) -> Any:
         """Clé de la ou des pistes de Présage ; inchangée tant que les options du remaniement sont éteintes."""
         base = None if self.central_track is None else self.central_track.as_key()
+        if self.config.protection_gardien:
+            bis_p = None if self.central_track_bis is None else self.central_track_bis.as_key()
+            return (
+                base,
+                bis_p,
+                self.palets_retires,
+                tuple(sorted((t, s, m) for t, (s, m) in self.protection.items())),
+                tuple(sorted(self.proteges_foret.items())),
+            )
         if self.central_track_bis is None and self.config.eveil_seuil_palets is None:
             return base
         bis = None if self.central_track_bis is None else self.central_track_bis.as_key()
         return (base, bis, self.palets_retires)
+
+    def proteges_marques(self, seat: int) -> tuple[str, ...]:
+        """Gardiens où ce siège a un Défenseur marqué « protégé », prêt à sortir."""
+        return tuple(sorted(t for t, (s, m) in self.protection.items() if s == seat and m))
+
+    def pions_proteges(self, seat: int) -> int:
+        """Nombre de Défenseurs de ce siège posés sur un emplacement de protection."""
+        return sum(1 for s, _m in self.protection.values() if s == seat)
 
     def clone(self) -> GameState:
         st = GameState(self.config, _empty=True)
@@ -2309,6 +2348,8 @@ class GameState:
         st.reserve_insectes = self.reserve_insectes
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
+        st.protection = dict(self.protection)
+        st.proteges_foret = dict(self.proteges_foret)
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
@@ -2328,6 +2369,8 @@ class GameState:
             None if self.central_track_bis is None else self.central_track_bis.clone()
         )
         st.palets_retires = self.palets_retires
+        st.protection = dict(self.protection)
+        st.proteges_foret = dict(self.proteges_foret)
         st.fact_journal = None
         st.candidat_machine_flags = {
             k: set(v) for k, v in self.candidat_machine_flags.items()
@@ -2409,6 +2452,8 @@ class GameState:
         st.reserve_insectes = self.reserve_insectes
         st.seat_draws = [sd.clone() for sd in self.seat_draws]
         st.palets_retires = self.palets_retires
+        st.protection = dict(self.protection)
+        st.proteges_foret = dict(self.proteges_foret)
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
@@ -2428,6 +2473,8 @@ class GameState:
             None if self.central_track_bis is None else self.central_track_bis.clone()
         )
         st.palets_retires = self.palets_retires
+        st.protection = dict(self.protection)
+        st.proteges_foret = dict(self.proteges_foret)
         st.fact_journal = None
         st.candidat_machine_flags = (
             {k: set(v) for k, v in self.candidat_machine_flags.items()}
@@ -3141,7 +3188,7 @@ def audit_invariants(state: GameState) -> list[str]:
             errs.append(f"Nombre négatif de Défenseurs couchés siège {s} : {c_s}")
         if sd_s < 0:
             errs.append(f"Nombre négatif de surplus_debout siège {s} : {sd_s}")
-        def_counts[s] += c_s + sd_s
+        def_counts[s] += c_s + sd_s + state.pions_proteges(s)
         expected_s = exp_defs + extra_board_defs[s]
         if def_counts[s] != expected_s:
             errs.append(
