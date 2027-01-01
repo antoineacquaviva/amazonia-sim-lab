@@ -17,6 +17,7 @@ from bots.automates import AUTOMATE_KINDS, make_automate_agent
 from bots.famille3 import FAMILLE3_KINDS, PRIME_EQUILIBRE_PCT, make_famille3_agent
 from bots.routines_externes import ROUTINE_KINDS, make_routine
 from bots.search import SearchReferenceAgent
+from bots.surcouches import SURCOUCHE_KINDS, SURCOUCHES, envelopper
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
 from engine.assises import UNIVERSAL_RANK, normalize_peuple
 from engine.core import Action, Agent
@@ -62,6 +63,8 @@ AGENT_KINDS: tuple[str, ...] = (
     *AUTOMATE_KINDS,
     # Recettes des deux études externes de robustesse (R00..R41, E1_*)
     *ROUTINE_KINDS,
+    # Tables à projet : un joueur du panel, plus les gestes d'une recette (mini-plateau des fins anticipées)
+    *SURCOUCHE_KINDS,
     # 3e famille indépendante (déroulement moteur sans barème)
     *FAMILLE3_KINDS,
 )
@@ -453,6 +456,17 @@ def make_agent(
 
     if kind in ROUTINE_KINDS:
         return make_routine(kind, bot_seed=bot_seed)
+
+    if kind in SURCOUCHE_KINDS:
+        base = make_agent(
+            SURCOUCHES[kind][0],
+            bot_seed=bot_seed,
+            objective=objective,
+            target_ratio=target_ratio,
+            weights=weights,
+            convention_entraide=convention_entraide,
+        )
+        return envelopper(kind, base)
 
     raise ValueError(f"Profil d'agent inconnu : {kind!r}")
 

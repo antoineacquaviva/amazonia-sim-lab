@@ -216,7 +216,7 @@ Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
 ### 8.4 Ce qui n'est pas fait
 
 - Les joueurs simulés n'ont appris que l'essentiel (`docs/JOURNAL_DES_BOTS.md`, essais 16 et 17) : ils lisent la défense d'un jeton posé et savent qu'une Parade avec jeton remplit la zone Éveil ; ils ne surveillent pas la zone A et n'économisent pas les pions Oubli.
-- Les recettes de contrôle sont écrites (`bots/routines_externes.py` : `C_CHAINE_SOBRE`, `C_REVES_SECRET`, `C_REVES_COMPLET`, `C_MIXTE`, en plus de `C_PROTEGE_CYCLE`). Elles remplacent les maquettes des sondes, sans les reproduire au geste près.
+- Les recettes de contrôle sont écrites. Celles des sondes sont reprises geste pour geste dans `bots/surcouches.py` (`S_REVES_SIMPLE`, `S_REVES_COMPLET`, `S_MIXTE`, `S_EVEIL`, plus `S_SOMMEIL`) et redonnent leurs chiffres. Les automates de `bots/routines_externes.py` (`C_CHAINE_SOBRE`, `C_REVES_SECRET`, `C_REVES_COMPLET`, `C_MIXTE`) sont des versions simplifiées, plus faibles côté Rêves.
 - Aucun chiffre n'est réglé : la campagne du 1er janvier 2027 mesure les leviers un à un.
 - Les cinq Cartes à exceptions ne sont pas écrites.
 - Le livret n'est pas mis à jour.

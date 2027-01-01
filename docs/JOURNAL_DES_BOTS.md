@@ -178,3 +178,20 @@ Entrée écrite par Claude. Les règles sont décrites dans `docs/REGLES_V1_CAND
 **Premier regard (197 tables, graines d'exploration, réglages provisoires).** Fins anticipées et Arbres sauvés : table attentive 5 % et 57 % ; chaîne sans plafond 10 % et 42 % ; chaîne sobre 14 % et 44 % ; Rêves sur secret 12 % et 56 % ; Rêves complète 14 % et 57 % ; mixte 10 % et 43 %. Aucune fin avant le Tour 5.
 
 **Ce que les bots ne savent toujours pas faire.** Surveiller la zone A ; économiser les pions Oubli ; compter les jetons qui restent sur une Carte ; choisir entre bâtir un Gardien de plus et garder un pion en forêt.
+
+### 18. Les tables à projet : les recettes des sondes, reprises geste pour geste (1er janv. 2027)
+
+**Pourquoi.** La première vague de la campagne (14 tirs `mp1-*`) a montré que les recettes de Rêves de l'essai 17, écrites comme de simples automates, étaient bien plus faibles que celles des sondes locales : 17 % de fins et 56 % d'Arbres sauvés pour la recette complète, contre 45 % et 66 % dans la sonde. Une campagne jouée avec la version faible aurait conclu à tort que le Sommeil résiste.
+
+**Ce qui a été fait.** Un nouveau module, `bots/surcouches.py` : une table à projet est un joueur du panel, plus quelques gestes qui prennent la main quand ils s'appliquent. C'est la forme exacte des sondes. Cinq profils, inscrits au panel, sans numéro de Carte :
+- `S_REVES_SIMPLE` et `S_REVES_COMPLET` : la recette de Rêves par-dessus `C_APPEL_PIEGE` (chantier par paires fixes, Tambour des Humains, deux pions sur le Rêve de ma case secrète ; la complète ajoute les Rêves chercheurs, le Rêve poussé hors de la dernière case, le Gardien à Oublis et les deux Nids à Oublis) ;
+- `S_MIXTE` : la recette de Rêves complète par-dessus `C_CHAINE_SOBRE` ;
+- `S_EVEIL` : la table attentive qui vise l'Éveil (deux Gardiens bâtis aux Tours 1 et 2, un pion en consigne dès que possible, le jeton joué là où elle aurait posé un pion) ;
+- `S_SOMMEIL` : la table attentive qui joue la recette de Rêves complète. Ce profil est nouveau ; les quatre autres viennent des sondes.
+
+Les parties témoins n'incluent pas ces profils, comme pour les recettes : 653 parties identiques.
+
+**Contrôle.** Sur les 197 tables d'exploration et le réglage provisoire, les profils repris redonnent les chiffres des sondes : Rêves simple 25 % de fins et 61 % d'Arbres, Rêves complète 45 % et 66 %, mixte 34 % et 57 %, table qui vise l'Éveil 18 % et 56 %.
+
+**À retenir.** Les automates `C_REVES_SECRET`, `C_REVES_COMPLET` et `C_MIXTE` de l'essai 17 restent inscrits, mais ce sont des versions simplifiées : pour juger la résistance du Sommeil, lire les profils `S_*`.
+
