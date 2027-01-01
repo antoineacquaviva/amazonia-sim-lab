@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--plans",
+    "naturel",
+    "--profils-graines",
+    "B7_CHOIX:1,B7_EVEIL:1,B7_SOMMEIL:1,B1_DEBUTANT:2,B3_ATTENTIF:3,T_EVEIL:3,T_SOMMEIL:3,R_EVEIL:3,R_REVES:3,R_JETONS:3,B7_EVEIL_SEC:3,B7_SOMMEIL_SEC:3",
+    "--config-json",
+    "{\"tenir_coute_que_coute\":false,\"coups_d_eclat\":false,\"harpie_une_proie\":true,\"piege_sur_demande\":true,\"protection_gardien\":true,\"jeton_special\":true,\"pions_oubli\":[1,1,1,1,1,0],\"mini_plateau\":true,\"zone_a\":[3,4,4,5],\"zone_b\":[5,5,5,5],\"zone_eveil\":[2,2,2,2],\"zone_sommeil\":[5,5,5,5]}",
+    "--question",
+    "Mini-plateau, seconde campagne, c2v-z8"
+  ]
+}
