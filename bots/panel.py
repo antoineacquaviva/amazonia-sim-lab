@@ -36,6 +36,9 @@ PROJET_KINDS: dict[str, tuple[tuple[str, ...], int]] = {
     "B7_SOMMEIL_X2": (("SOMMEIL",), 2),
     "B7_SOMMEIL_X4": (("SOMMEIL",), 4),
     "B7_SOMMEIL_X0": (("SOMMEIL",), 0),
+    "B7_EVEIL": (("EVEIL",), 1),
+    "B7_EVEIL_X0": (("EVEIL",), 0),
+    "B7_CHOIX": (("SOMMEIL", "EVEIL"), 1),
 }
 AGENT_KINDS: tuple[str, ...] = (
     # Bornes & aléatoires

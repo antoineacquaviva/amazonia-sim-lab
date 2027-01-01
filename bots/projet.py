@@ -70,12 +70,12 @@ _REVES = tuple(
 DEFAUT: dict[str, Any] = dict(
     D=0, d_utile=0, B=0, W=0, P=0, H=0, N=0, ordre="HNB", max_tuiles=9, dernier_chantier=5,
     g=0, k=0, m=0, gmax=2, g_dernier=2, k_dernier=5, k_v1=0,
-    soutien=2, assurance=1, garde_v1=0, parade_avant=0, renoncer=6, acc=None, approche_avant=0, garde_v2=0,
+    soutien=2, assurance=1, garde_v1=0, parade_avant=0, renoncer=6, acc=None, approche_avant=0, garde_v2=0, j=0, k_tous=0, g_paires=0, g_harpie=0,
 )
 
 
 class TableProjet(_Table):
-    __slots__ = ("gardiens", "humains", "ordre_s", "pions")
+    __slots__ = ("gardiens", "gardiens_h", "humains", "ordre_s", "pions")
 
     def __init__(self, cfg: GameConfig) -> None:
         super().__init__(cfg)
@@ -83,6 +83,7 @@ class TableProjet(_Table):
         actives = set(cfg.active_tiles)
         self.humains = cfg.seat_of("HUMAINS")
         self.gardiens = tuple(sorted((t for t in actives if self.famille[t] == FAMILLE_GARDIEN), key=_num))
+        self.gardiens_h = tuple(sorted(self.gardiens, key=lambda t: (t != _GARDIEN_OUBLI, _num(t))))
         self.ordre_s = {
             "H": tuple(t for t in (_GARDIEN_OUBLI,) if t in actives),
             "N": tuple(t for t in _NIDS_OUBLI if t in actives),
@@ -117,6 +118,10 @@ class PolitiqueProjet(_Politique):
     # ---- gestes
     def geste(self, sim: GameState, s: int, vague: int, legal: tuple[Action, ...]) -> Action | None:
         R = self.R
+        if R["j"]:
+            a = self._jeton_sur_ma_menace(sim, s, legal)
+            if a is not None:
+                return a
         if R["D"] or R["W"] or R["H"] or R["P"]:
             a = self._servir(sim, s, vague, legal)
             if a is not None:
@@ -133,6 +138,22 @@ class PolitiqueProjet(_Politique):
                 if R["approche_avant"] and seaux[M_APPROCHE]:
                     return seaux[M_APPROCHE][0]
             return self._chantier(sim, s, legal)
+        return None
+
+    def _jeton_sur_ma_menace(self, sim: GameState, s: int, legal: tuple[Action, ...]) -> Action | None:
+        """Un jeton spécial en main va d'abord parer la machine dont je connais la cible."""
+        if sim.fins is None or not sim.jetons_speciaux_en_main(s):
+            return None
+        m = self.menace(sim, s)
+        if m is None:
+            return None
+        r, rg, seuil, _col = m
+        manque = seuil - self.t.defense(sim, r, rg)
+        if manque > 2 + (1 if sim.hands[s] else 0):
+            return None
+        for a in legal:
+            if a[0] == "FORET" and len(a) >= 5 and a[1] == r and a[2] == rg:
+                return a
         return None
 
     def _servir(self, sim: GameState, s: int, vague: int, legal: tuple[Action, ...]) -> Action | None:
@@ -204,6 +225,12 @@ class PolitiqueProjet(_Politique):
         else:
             hum = None
         rangs = [x for x in t.sieges if x != hum]
+        if R["g_paires"] and R["g"]:
+            pris = self._gardien_a_batir(sim)
+            if pris is not None:
+                lien = sim.config.tile_lien_seats(pris)
+                rangs = [x for x in rangs if x not in lien]
+                cibles = [c for c in cibles if c != pris]
         if s not in rangs:
             return None
         i = rangs.index(s) // 2
@@ -212,22 +239,43 @@ class PolitiqueProjet(_Politique):
         a = ("TUILE", cibles[i], False)
         return a if a in legal else None
 
+    def _gardien_a_batir(self, sim: GameState) -> str | None:
+        t: TableProjet = self.t  # type: ignore[assignment]
+        R = self.R
+        if sim.tour > R["g_dernier"]:
+            return None
+        if sum(1 for tid in t.gardiens if sim.tiles[tid].status != STATUS_A_CONSTRUIRE) >= R["gmax"]:
+            return None
+        for tid in t.gardiens_h if R["g_harpie"] else t.gardiens:
+            if sim.tiles[tid].status == STATUS_A_CONSTRUIRE and not sim.tiles[tid].in_bag:
+                return tid
+        return None
+
     def _eveil(self, sim: GameState, s: int, vague: int, legal: tuple[Action, ...]) -> Action | None:
         t: TableProjet = self.t  # type: ignore[assignment]
         R = self.R
         cfg = sim.config
-        if vague == 2 and R["g"] and sim.tour <= R["g_dernier"]:
-            batis = sum(1 for tid in t.gardiens if sim.tiles[tid].status != STATUS_A_CONSTRUIRE)
-            if batis < R["gmax"]:
-                a_batir = [tid for tid in t.gardiens if sim.tiles[tid].status == STATUS_A_CONSTRUIRE and not sim.tiles[tid].in_bag]
-                if a_batir and s in cfg.tile_lien_seats(a_batir[0]):
-                    a = ("TUILE", a_batir[0], False)
-                    if a in legal:
-                        return a
+        if vague == 2 and R["g"]:
+            tid_g = self._gardien_a_batir(sim)
+            if tid_g is not None and s in cfg.tile_lien_seats(tid_g):
+                a = ("TUILE", tid_g, False)
+                if a in legal:
+                    return a
         if (vague == 2 or R["k_v1"]) and R["k"] and sim.tour <= R["k_dernier"] and not any(siege == s for siege, _m in sim.protection.values()):
-            c = [a for a in legal if a[0] == "PROTEGER" and cfg.tile_lien_seats(a[1])[(sim.tour + 1) % 2] == s]
-            if c:
-                return min(c, key=lambda a: _num(a[1]))
+            libres = [a for a in legal if a[0] == "PROTEGER"]
+            if R["k_tous"]:
+                # Convention : le i-ième Gardien libre revient au i-ième Peuple sans consigne, en tournant à chaque tour
+                tenus = {siege for siege, _m in sim.protection.values()}
+                file = [x for x in t.sieges if x not in tenus]
+                if libres and s in file:
+                    i = (file.index(s) - sim.tour) % len(file)
+                    libres.sort(key=lambda a: _num(a[1]))
+                    if i < len(libres):
+                        return libres[i]
+            else:
+                c = [a for a in libres if cfg.tile_lien_seats(a[1])[(sim.tour + 1) % 2] == s]
+                if c:
+                    return min(c, key=lambda a: _num(a[1]))
         return None
 
     def pose(self, sim: GameState, s: int, vague: int, legal: tuple[Action, ...]) -> Action:
@@ -373,12 +421,19 @@ class PolitiqueProjet(_Politique):
         for (r, rg), n in apport.items():
             p = sim.rayons[r].parcelles[rg - 1]
             manque = p.chiffre_grave - t.defense(sim, r, rg) - n
-            if manque_min <= manque <= manque_max:
+            if manque_min <= manque <= manque_max or (manque_max == 0 and manque < 0 and self.R["j"]):
                 besoins.append(((manque, -p.arbres_debout, t.rang[r], rg), (r, rg), manque))
         besoins.sort()
         for _cle, (r, rg), manque in besoins:
             if len(libres) < max(1, manque):
                 continue
+            if self.R["j"]:
+                porteurs = [x for x in libres if sim.jetons_speciaux_en_main(x)]
+                if porteurs:  # un jeton vaut deux, et toute Parade réussie le fait compter
+                    x = porteurs[0]
+                    libres.remove(x)
+                    attendues[x] = ("FORET", r, rg, False, sim.jetons_speciaux_en_main(x)[0])
+                    continue
             for _ in range(max(1, manque)):
                 attendues[libres.pop(0)] = ("FORET", r, rg, False)
 
@@ -434,8 +489,10 @@ def _table_projet(cfg: GameConfig) -> TableProjet:
     return TableProjet(cfg)
 
 
+_SOCLE: dict[str, Any] = dict(D=1, B=1, W=1, P=1, H=1, N=1, ordre="BNH", garde_v1=1, garde_v2=1, parade_avant=1, renoncer=20, acc=[[2, 0, 40, 400], [2, 0, 40, 400]])
 PLANS: dict[str, dict[str, Any]] = {
-    PLAN_SOMMEIL: dict(D=1, B=1, W=1, P=1, H=1, N=1, ordre="BNH", garde_v1=1, garde_v2=1, parade_avant=1, renoncer=20, acc=[[2, 0, 40, 400], [2, 0, 40, 400]]),
+    PLAN_SOMMEIL: _SOCLE,
+    PLAN_EVEIL: {**_SOCLE, "g": 1, "k": 1, "m": 1, "k_v1": 1, "j": 1, "k_tous": 1, "g_harpie": 1},
 }
 BUDGET_PLAN = 12
 
