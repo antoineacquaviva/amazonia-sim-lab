@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5762 mesures, 388 calculs. 6 à jour, 0 à rejouer, 5756 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5768 mesures, 389 calculs. 6 à jour, 0 à rejouer, 5762 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -29,6 +29,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_EVEIL | 60.99 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES_DB | 65.23 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES | 66.62 %, descriptif | 197 parties |
+
+## tir-mp3-essai-surc-7t
+
+1 janv. 2027 · historique · commit `ad898ac` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines X_B6_REVES:1,X_B6_REVES_DB:1,X_B6_D:1,X_B6_EVEIL:1,X_B6_EVEIL_KM:1,B6_ROLLOUT:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"sans_arret_presage":true} --question Mini-plateau, seconde campagne, mp3-essai-surc-7t`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 63.15 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_D | 63.96 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_EVEIL_KM | 62.55 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_EVEIL | 60.20 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES_DB | 63.73 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES | 64.61 %, descriptif | 197 parties |
 
 ## tir-mp2-usage-unique
 
