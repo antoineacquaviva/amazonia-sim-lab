@@ -1,0 +1,13 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines S_REVES_SIMPLE:3,S_REVES_COMPLET:3,S_MIXTE:3,S_EVEIL:3,S_SOMMEIL:3 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[2,2,2,2,2,0],"mini_plateau":true}' --question 'Mini-plateau des fins anticipees, reglage mp2-pions10'
+Marche 2/3 [v1a-socle] : 2955 partie(s) en 37.95 s | dnr=0 | holdout_violations=0
+  S_EVEIL|naturel (n=591, NORMAL) : score=56.28% | T1-T4=0.00% | T5-T6=17.43% | T7=82.57%
+      fins anticipées : Éveil 17.3% | Sommeil 0.2% ; score par taille : 3J 55.8% | 4J 56.4% | 5J 56.8% | 6J 55.8%
+  S_MIXTE|naturel (n=591, NORMAL) : score=66.17% | T1-T4=0.00% | T5-T6=56.35% | T7=43.65%
+      fins anticipées : Éveil 10.3% | Sommeil 46.0% ; score par taille : 3J 61.3% | 4J 65.0% | 5J 67.5% | 6J 67.1%
+  S_REVES_COMPLET|naturel (n=591, NORMAL) : score=73.53% | T1-T4=0.00% | T5-T6=73.94% | T7=26.06%
+      fins anticipées : Éveil 0.0% | Sommeil 73.9% ; score par taille : 3J 68.6% | 4J 70.9% | 5J 74.9% | 6J 75.5%
+  S_REVES_SIMPLE|naturel (n=591, NORMAL) : score=66.52% | T1-T4=0.00% | T5-T6=50.93% | T7=49.07%
+      fins anticipées : Éveil 0.0% | Sommeil 50.9% ; score par taille : 3J 59.6% | 4J 60.2% | 5J 66.8% | 6J 73.2%
+  S_SOMMEIL|naturel (n=591, NORMAL) : score=72.76% | T1-T4=0.00% | T5-T6=59.90% | T7=40.10%
+      fins anticipées : Éveil 3.5% | Sommeil 56.4% ; score par taille : 3J 67.0% | 4J 70.5% | 5J 74.0% | 6J 74.9%
+Machine : PyPy 3.11.17, 4 cœurs, 38 s, code 0
