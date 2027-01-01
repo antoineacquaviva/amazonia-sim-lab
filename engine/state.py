@@ -284,7 +284,9 @@ class GameConfig:
     marqueur_jusqu_a_parade: bool = False
     # Mini-plateau des fins anticipées (règle à l'essai du 1er janv. 2027 ; tout est éteint par défaut)
     jeton_special: bool = False  # variante de la protection : Défenseur en consigne, jeton qui vaut 2 en forêt
-    jetons_par_peuple: int = 2  # réserve de jetons spéciaux de chaque Peuple, pour toute la partie
+    jeton_reserve: str = "GARDIEN"  # GARDIEN (chaque Carte Gardien apporte ses jetons) | PEUPLE (variante)
+    jetons_par_gardien: int = 2  # jetons spéciaux posés sur chaque Carte Gardien, pour toute la partie
+    jetons_par_peuple: int = 2  # variante PEUPLE : réserve de jetons de chaque Peuple, pour toute la partie
     jeton_usage_unique: bool = False  # variante : tout jeton engagé quitte le jeu, même sans Parade
     pions_oubli: Any = None  # [case 1, .., case 6] : pions Oubli posés sur la piste ; None = règle éteinte
     mini_plateau: bool = False  # zones A et B, zone Éveil et zone Sommeil ; remplace les Présages
@@ -657,9 +659,13 @@ class GameConfig:
         object.__setattr__(self, "jeton_special", bool(self.jeton_special))
         object.__setattr__(self, "jeton_usage_unique", bool(self.jeton_usage_unique))
         object.__setattr__(self, "mini_plateau", bool(self.mini_plateau))
-        jpp = self.jetons_par_peuple
-        if isinstance(jpp, bool) or not isinstance(jpp, int) or jpp < 1:
-            raise ValueError(f"jetons_par_peuple invalide : {jpp!r} (attendu un entier >= 1)")
+        for nom_j in ("jetons_par_peuple", "jetons_par_gardien"):
+            val_j = getattr(self, nom_j)
+            if isinstance(val_j, bool) or not isinstance(val_j, int) or val_j < 1:
+                raise ValueError(f"{nom_j} invalide : {val_j!r} (attendu un entier >= 1)")
+        object.__setattr__(self, "jeton_reserve", str(self.jeton_reserve))
+        if self.jeton_reserve not in ("GARDIEN", "PEUPLE"):
+            raise ValueError(f"jeton_reserve inconnu : {self.jeton_reserve!r} (GARDIEN | PEUPLE)")
         if self.jeton_special and (not self.protection_gardien or self.marqueur_jusqu_a_parade):
             raise ValueError("jeton_special exige protection_gardien=True, sans marqueur_jusqu_a_parade")
         if self.jeton_usage_unique and not self.jeton_special:
@@ -1492,6 +1498,7 @@ class FinsObs:
     """Vue publique du jeton spécial, des pions Oubli et du mini-plateau des fins anticipées."""
 
     jetons_reserve: tuple[int, ...] = ()
+    jetons_gardien: tuple[tuple[str, int], ...] = ()
     jetons_sortis: tuple[int, ...] = ()
     jetons_perdus: tuple[int, ...] = ()
     jetons_foret: tuple[tuple[tuple[int, int], tuple[str, ...]], ...] = ()
@@ -1506,6 +1513,15 @@ class FinsObs:
     sommeil_arbres: int = 0
     tour_zones: int = 0
 
+    def nb_jetons(self, secteur: int, rang: int) -> int:
+        """Jetons spéciaux posés sur cette parcelle (chacun vaut 2 en défense)."""
+        cle = (secteur, rang)
+        return sum(len(v) for k, v in self.jetons_foret if k == cle) + sum(len(v) for k, v in self.jetons_pares if k == cle)
+
+    def jetons_poses(self) -> frozenset[str]:
+        """Gardiens dont le jeton est posé en forêt ce tour-ci, paré ou non."""
+        return frozenset(t for _k, v in self.jetons_foret for t in v) | frozenset(t for _k, v in self.jetons_pares for t in v)
+
 
 class FinsState:
     """État du jeton spécial, des pions Oubli et du mini-plateau (options éteintes par défaut).
@@ -1518,6 +1534,7 @@ class FinsState:
     __slots__ = (
         "eveil_arbres",
         "jetons_foret",
+        "jetons_gardien",
         "jetons_pares",
         "jetons_perdus",
         "jetons_reserve",
@@ -1534,7 +1551,19 @@ class FinsState:
 
     def __init__(self, config: GameConfig) -> None:
         n = config.n_players
-        self.jetons_reserve: list[int] = [int(config.jetons_par_peuple) if config.jeton_special else 0] * n
+        par_peuple = config.jeton_special and config.jeton_reserve == "PEUPLE"
+        par_gardien = config.jeton_special and config.jeton_reserve == "GARDIEN"
+        self.jetons_reserve: list[int] = [int(config.jetons_par_peuple) if par_peuple else 0] * n
+        # Règle : chaque Carte Gardien de la table apporte ses jetons, posés sur elle
+        self.jetons_gardien: dict[str, int] = (
+            {
+                t: int(config.jetons_par_gardien)
+                for t in config.active_tiles
+                if CATALOG_30_TILES[t].famille == FAMILLE_GARDIEN
+            }
+            if par_gardien
+            else {}
+        )
         self.jetons_sortis: list[int] = [0] * n
         self.jetons_perdus: list[int] = [0] * n
         self.jetons_foret: dict[tuple[int, int], list[str]] = {}
@@ -1552,6 +1581,7 @@ class FinsState:
     def clone(self) -> FinsState:
         st = object.__new__(FinsState)
         st.jetons_reserve = self.jetons_reserve.copy()
+        st.jetons_gardien = self.jetons_gardien.copy()
         st.jetons_sortis = self.jetons_sortis.copy()
         st.jetons_perdus = self.jetons_perdus.copy()
         st.jetons_foret = {k: list(v) for k, v in self.jetons_foret.items()} if self.jetons_foret else {}
@@ -1579,6 +1609,7 @@ class FinsState:
     def as_key(self) -> tuple[Any, ...]:
         return (
             tuple(self.jetons_reserve),
+            tuple(sorted(self.jetons_gardien.items())),
             tuple(self.jetons_sortis),
             tuple(self.jetons_perdus),
             tuple(sorted((k, tuple(v)) for k, v in self.jetons_foret.items())),
@@ -1594,6 +1625,7 @@ class FinsState:
     def to_obs(self) -> FinsObs:
         return FinsObs(
             jetons_reserve=tuple(self.jetons_reserve),
+            jetons_gardien=tuple(sorted(self.jetons_gardien.items())),
             jetons_sortis=tuple(self.jetons_sortis),
             jetons_perdus=tuple(self.jetons_perdus),
             jetons_foret=tuple(sorted((k, tuple(v)) for k, v in self.jetons_foret.items())),
@@ -1613,6 +1645,7 @@ class FinsState:
     def from_obs(cls, obs: FinsObs) -> FinsState:
         st = object.__new__(cls)
         st.jetons_reserve = list(obs.jetons_reserve)
+        st.jetons_gardien = dict(obs.jetons_gardien)
         st.jetons_sortis = list(obs.jetons_sortis)
         st.jetons_perdus = list(obs.jetons_perdus)
         st.jetons_foret = {k: list(v) for k, v in obs.jetons_foret}
@@ -2546,6 +2579,15 @@ class GameState:
             return ()
         poses = self.fins.jetons_poses()
         return tuple(sorted(t for t, (s, m) in self.protection.items() if s == seat and m and t not in poses))
+
+    def jeton_special_disponible(self, seat: int, tile_id: str) -> bool:
+        """Option `jeton_special` : un jeton attend-il le Défenseur que ce siège poserait en consigne sur ce Gardien ?"""
+        fins = self.fins
+        if fins is None:
+            return False
+        if self.config.jeton_reserve == "GARDIEN":
+            return fins.jetons_gardien.get(tile_id, 0) > 0
+        return fins.jetons_reserve[seat] - self.consignes_en_attente(seat) > 0
 
     def consignes_en_attente(self, seat: int) -> int:
         """Option `jeton_special` : Défenseurs de ce siège posés ce tour-ci sur un Gardien, jeton pas encore pris."""
@@ -3500,7 +3542,13 @@ def audit_invariants(state: GameState) -> list[str]:
     fins = state.fins
     if fins is not None:
         if cfg.jeton_special:
-            for s in range(n):
+            if cfg.jeton_reserve == "GARDIEN":
+                en_cours_g = sum(1 for _sj, mj in state.protection.values() if mj)
+                tot_g = sum(fins.jetons_gardien.values()) + en_cours_g + sum(fins.jetons_sortis) + sum(fins.jetons_perdus)
+                attendu_g = cfg.jetons_par_gardien * len(fins.jetons_gardien)
+                if tot_g != attendu_g or any(v < 0 for v in fins.jetons_gardien.values()):
+                    errs.append(f"Conservation des jetons spéciaux violée : {tot_g} != {attendu_g}")
+            for s in range(n) if cfg.jeton_reserve == "PEUPLE" else ():
                 en_cours = sum(1 for sj, mj in state.protection.values() if sj == s and mj)
                 tot_j = fins.jetons_reserve[s] + en_cours + fins.jetons_sortis[s] + fins.jetons_perdus[s]
                 if tot_j != cfg.jetons_par_peuple or fins.jetons_reserve[s] < 0:

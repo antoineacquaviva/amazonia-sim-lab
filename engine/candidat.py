@@ -824,7 +824,7 @@ def _legal_wave_actions_jeton(
     """Poses légales avec le jeton spécial (`jeton_special`).
 
     - Un Défenseur en main se pose comme d'habitude, ou en consigne sur un Gardien bâti libre (`PROTEGER`), tant
-      que son Peuple a encore un jeton en réserve.
+      que cette Carte porte encore un jeton (variante `jeton_reserve="PEUPLE"` : tant que son Peuple en a un).
     - Un jeton tenu en main se pose seul, en forêt seulement : chez soi en 1re vague, partout en 2e (`FORET` à
       cinq éléments, le dernier nommant le Gardien où attend son Défenseur). Il n'est jamais obligatoire : qui
       n'a plus que des jetons en main peut passer.
@@ -838,9 +838,9 @@ def _legal_wave_actions_jeton(
     actions: list[Action] = list(_legal_wave_actions_main(state, seat, wave=wave)) if en_main else []
     if actions == [("PASSER",)]:
         actions = []
-    if en_main and fins is not None and fins.jetons_reserve[seat] - state.consignes_en_attente(seat) > 0:
+    if en_main and fins is not None:
         for tid in cfg.active_tiles:
-            if protection_emplacement_libre(state, tid):
+            if protection_emplacement_libre(state, tid) and state.jeton_special_disponible(seat, tid):
                 actions.append(("PROTEGER", tid))
     if jetons:
         sector_range = (seat,) if wave == 1 else cfg.universal_seats
@@ -2206,13 +2206,15 @@ def _menage_jetons_speciaux(state: GameState) -> int:
     1. Un jeton qui a réussi une Parade quitte le jeu : son Défenseur en consigne revient en main, le Gardien est libre.
     2. Un jeton posé qui n'a pas paré revient en main. Variante `jeton_usage_unique` : il est défaussé, et son
        Défenseur revient lui aussi.
-    3. Un Défenseur posé ce tour-ci sur un Gardien y reste en consigne : son joueur prend un jeton de sa réserve.
-       Un Gardien retourné « À construire » rend son Défenseur, et son jeton non joué retourne à la réserve.
+    3. Un Défenseur posé ce tour-ci sur un Gardien y reste en consigne : son joueur prend un jeton sur la Carte.
+       Un Gardien retourné « À construire » rend son Défenseur, et son jeton non joué retourne sur la Carte.
+       Variante `jeton_reserve="PEUPLE"` : le jeton vient de la réserve du Peuple, et y retourne.
     """
     fins = state.fins
     if fins is None:
         return 0
     revenus = 0
+    par_gardien = state.config.jeton_reserve == "GARDIEN"
     for cle in sorted(fins.jetons_pares):
         for tid in fins.jetons_pares[cle]:
             if tid not in state.protection:
@@ -2243,7 +2245,9 @@ def _menage_jetons_speciaux(state: GameState) -> int:
             del state.protection[tid]
             state.hands[seat] += 1
             revenus += 1
-            if marque:
+            if marque and par_gardien:
+                fins.jetons_gardien[tid] = fins.jetons_gardien.get(tid, 0) + 1
+            elif marque:
                 fins.jetons_reserve[seat] += 1
             _j_op(
                 state,
@@ -2254,7 +2258,11 @@ def _menage_jetons_speciaux(state: GameState) -> int:
                 detail=f"seat={seat};tile={tid};sort={'RESERVE' if marque else 'SANS_JETON'}",
             )
         elif not marque:
-            if fins.jetons_reserve[seat] > 0:
+            if par_gardien and fins.jetons_gardien.get(tid, 0) > 0:
+                fins.jetons_gardien[tid] -= 1
+                state.protection[tid] = (seat, True)
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_PRIS", detail=f"seat={seat};tile={tid}")
+            elif not par_gardien and fins.jetons_reserve[seat] > 0:
                 fins.jetons_reserve[seat] -= 1
                 state.protection[tid] = (seat, True)
                 _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_PRIS", detail=f"seat={seat};tile={tid}")

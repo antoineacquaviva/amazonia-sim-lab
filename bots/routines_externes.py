@@ -53,6 +53,17 @@ _GARDIEN_OUBLI_PAR_DEFENSEUR: str = next(
 )
 
 
+# Deux Rêves « chercheurs », reconnus par leur lien : l'un attire un jeton Machine sur sa case, l'autre change de case.
+_REVE_QUI_ATTIRE: str | None = next(
+    (tid for tid, td in CATALOG_30_TILES.items() if td.famille == FAMILLE_REVE and td.gouverneur == "HUMAINS" and td.voisin == "ENTITES"),
+    None,
+)
+_REVE_QUI_GLISSE: str | None = next(
+    (tid for tid, td in CATALOG_30_TILES.items() if td.famille == FAMILLE_REVE and td.gouverneur == "ENTITES" and td.voisin == "OISEAUX"),
+    None,
+)
+
+
 def _ur(obs: Any, seat: int) -> int:
     """Rang universel du Peuple d'un siège : seule clé de départage admise entre secteurs."""
     return UNIVERSAL_RANK[obs.config.peuples[seat]]
@@ -83,7 +94,13 @@ class RoutineSpec:
     infiltrer: str = "JAMAIS"  # JAMAIS | REFLEXE
     # NON | BATIR_ENRACINER | BATIR_SEUL | GARDIENS (le second pion bâtit d'abord, des Gardiens seulement,
     # jusqu'à « joueurs moins un » Gardiens bâtis : recette de contrôle de la protection du Gardien)
+    # | REVES (des Rêves seulement) | GARDIENS_PUIS_REVES (les Gardiens jusqu'au plafond, puis les Rêves)
     chantier: str = "NON"
+    # Plafond de Gardiens bâtis par la table pour les chantiers GARDIENS et GARDIENS_PUIS_REVES ; 0 = joueurs moins un
+    gardiens_max: int = 0
+    # Recette de Rêves : NON | SECRET (quand le dé de ma machine secrète tombe sur la case d'un Rêve en jeu qui peut
+    # Oublier, mes deux pions y vont) | COMPLET (en plus, les deux Rêves chercheurs sont servis et utilisés)
+    reves: str = "NON"
     pouvoirs: str = "PASSER"  # PASSER | PIRE_MENACE
     # Cible déjà neutralisée par un Anneau ou un Piège : IGNOREE (pion libre) | GARDEE (on y pose quand même)
     cible_neutralisee: str = "IGNOREE"
@@ -202,7 +219,23 @@ def defense_visible(obs: Any, secteur: int, rang: int) -> int:
     for key, k in obs.proteges_foret:  # un Défenseur protégé déjà sorti compte double
         if tuple(key) == (secteur, rang):
             d += min(int(k), len(p.defenseurs))
+    if obs.fins is not None:
+        d += 2 * obs.fins.nb_jetons(secteur, rang)  # un jeton spécial déjà posé vaut 2
     return d
+
+
+def case_peut_oublier(obs: Any, col: int) -> bool:
+    """Un Rêve servi sur cette case peut-il Oublier ? Cases 1 à 5 sans pions Oubli ; sinon, il faut un pion."""
+    if obs.fins is not None and obs.config.pions_oubli is not None:
+        return 1 <= col <= len(obs.fins.pions_oubli) and obs.fins.pions_oubli[col - 1] > 0
+    return 1 <= col <= 5
+
+
+def reves_en_jeu(obs: Any) -> list[Any]:
+    return sorted(
+        (t for t in obs.tiles if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_REVE and t.status == STATUS_ACTIF),
+        key=lambda t: int(t.tile_id[1:]),
+    )
 
 
 def arbres_menaces(obs: Any, m: Menace) -> int:
@@ -269,6 +302,11 @@ class RoutineAgent:
         sp = self.spec
         if sp.pose == "HASARD":
             return int(self.rng.randbelow(obs.observer_peuple, 2))
+        if sp.reves != "NON" and piece is not None and piece.kind == PIECE_KIND_MACHINE:
+            cases = {t.reve_col for t in reves_en_jeu(obs) if case_peut_oublier(obs, t.reve_col)}
+            for i, d in enumerate(dice):
+                if d in cases:
+                    return i  # le dé qui envoie ma machine sur la case d'un Rêve
         if sp.de_oiseaux == "PREMIER" or piece is None or piece.kind != PIECE_KIND_MACHINE:
             return 0
         t0 = obs.tactics[dice[0] - 1]
@@ -351,8 +389,13 @@ class RoutineAgent:
         if dest is not None and self.spec.protection != "NON":
             # Variante du marqueur gardé : la recette joue son marqueur avec toute pose voulue (il revient sinon)
             for a_m in legal:
-                if a_m[0] == "FORET" and len(a_m) >= 5 and a_m[4] == MARQUEUR_EN_MAIN and (a_m[1], a_m[2]) == dest:
-                    return a_m
+                if (
+                    a_m[0] == "FORET"
+                    and len(a_m) >= 5
+                    and (a_m[4] == MARQUEUR_EN_MAIN or obs.config.jeton_special)
+                    and (a_m[1], a_m[2]) == dest
+                ):
+                    return a_m  # avec `jeton_special` : le jeton se pose seul, le pion reste pour l'autre vague
         if dest is not None:
             if duel:
                 a = ("FORET", dest[0], dest[1], True)
@@ -429,6 +472,10 @@ class RoutineAgent:
             a_carte = self._servir_carte(obs, legal, wave=1)
             if a_carte is not None:
                 return a_carte
+        if sp.reves != "NON":
+            a_reve = self._servir_reve(obs, legal)
+            if a_reve is not None:
+                return a_reve
         m = self._ma_cible(obs)
         if m is not None and m.secteur == me:
             if sp.pose == "CIBLE_COMPTEE" and not self._parade_atteignable(obs, m, mes_pions=2):
@@ -455,6 +502,65 @@ class RoutineAgent:
             key=lambda s: _ur(obs, s),
         )
         return a if me in dispos[: 1 if self.spec.carte == "GARDIEN_OUBLI_SOLO" else 2] else None
+
+    def _servir_reve(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
+        """Recette de Rêves : mes pions vont sur le Rêve dont la case recevra ma machine secrète, s'il peut Oublier.
+
+        Avec `reves="COMPLET"`, à défaut, les deux Peuples du lien servent aussi les deux Rêves chercheurs.
+        """
+        me = obs.observer_seat
+        piece = obs.own_drawn_piece
+        if piece is not None and piece.kind == PIECE_KIND_MACHINE and obs.own_dice:
+            sec = obs.config.seat_of(piece.peuple)
+            if sec is not None and not obs.rayons[sec].est_rase:
+                col = obs.own_dice[self._de_index(obs)]
+                for t in reves_en_jeu(obs):
+                    if t.reve_col == col and case_peut_oublier(obs, col) and len(t.occupants) < 2:
+                        a: Action = ("TUILE", t.tile_id, False)
+                        if a in legal:
+                            return a
+        if self.spec.reves == "COMPLET":
+            for t in reves_en_jeu(obs):
+                if t.tile_id not in (_REVE_QUI_ATTIRE, _REVE_QUI_GLISSE) or len(t.occupants) >= 2 or me in t.occupants:
+                    continue
+                if me not in obs.config.tile_lien_seats(t.tile_id):
+                    continue
+                utile = t.reve_col > 1 if t.tile_id == _REVE_QUI_GLISSE else case_peut_oublier(obs, t.reve_col)
+                a = ("TUILE", t.tile_id, False)
+                if utile and a in legal:
+                    return a
+        return None
+
+    def _pouvoir_reves(self, obs: Any, tile_id: str, opts: tuple[Action, ...]) -> Action | None:
+        """Recette de Rêves complète : les deux Rêves chercheurs, servis par deux pions, vont chercher un Oubli."""
+        t = next((x for x in obs.tiles if x.tile_id == tile_id), None)
+        if t is None or len(t.occupants) < 2:
+            return None
+        couvertes = {
+            x.reve_col for x in reves_en_jeu(obs) if x.tile_id != tile_id and len(x.occupants) >= 2 and case_peut_oublier(obs, x.reve_col)
+        }
+        machines = [
+            (ray.seat, m.mtype, m.track_col, m.pos)
+            for ray in obs.rayons
+            for m in (ray.abatteuse, ray.bulldozer)
+            if m.track_col > 0
+        ]
+        attirer = [a for a in opts if a[0] == "ATTIRER"]
+        if attirer and case_peut_oublier(obs, t.reve_col):
+            pos = {(s, mt): (c, p) for s, mt, c, p in machines}
+            libres = [a for a in attirer if pos.get((int(a[1]), str(a[2])), (0, 0))[0] not in couvertes]
+            if libres:  # la machine la plus avancée, égalités dans l'ordre des Peuples
+                return min(libres, key=lambda a: (-pos[(int(a[1]), str(a[2]))][1], _ur(obs, int(a[1])), str(a[2])))
+        glisser = [a for a in opts if a[0] == "COL"]
+        if glisser:
+            par_case: dict[int, int] = {}
+            for _s, _mt, c, _p in machines:
+                if c not in couvertes and case_peut_oublier(obs, c):
+                    par_case[c] = par_case.get(c, 0) + 1
+            meilleure = max(glisser, key=lambda a: (par_case.get(int(a[1]), 0), int(a[1])))
+            if par_case.get(int(meilleure[1]), 0) > par_case.get(int(t.reve_col), 0):
+                return meilleure
+        return None
 
     def _proteger(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
         """Mise sous protection sur un Gardien de mes frontières, sans doublon.
@@ -504,19 +610,33 @@ class RoutineAgent:
         me = obs.observer_seat
         mine = set(obs.config.lien_tiles(me))
         best: tuple[tuple[int, int], Action] | None = None
-        gardiens_seuls = self.spec.chantier == "GARDIENS"
-        if gardiens_seuls:
+        mode = self.spec.chantier
+        familles: tuple[str, ...] | None = None
+        if mode in ("GARDIENS", "REVES", "GARDIENS_PUIS_REVES"):
+            if obs.tour >= 7:
+                return None
             batis = sum(
                 1
                 for t in obs.tiles
                 if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_GARDIEN and t.status != STATUS_A_CONSTRUIRE
             )
-            if batis >= len(obs.hands) - 1 or obs.tour >= 7:
-                return None
+            plafond = int(self.spec.gardiens_max) or (len(obs.hands) - 1)
+            if mode == "GARDIENS":
+                if batis >= plafond:
+                    return None
+                familles = (FAMILLE_GARDIEN,)
+            elif mode == "REVES":
+                familles = (FAMILLE_REVE,)
+            else:
+                a_faire = any(
+                    t.status == STATUS_A_CONSTRUIRE and t.tile_id in mine and CATALOG_30_TILES[t.tile_id].famille == FAMILLE_GARDIEN
+                    for t in obs.tiles
+                )
+                familles = (FAMILLE_GARDIEN,) if (batis < plafond and a_faire) else (FAMILLE_REVE,)
         for t in obs.tiles:
             if t.status != STATUS_A_CONSTRUIRE or t.tile_id not in mine:
                 continue
-            if gardiens_seuls and CATALOG_30_TILES[t.tile_id].famille != FAMILLE_GARDIEN:
+            if familles is not None and CATALOG_30_TILES[t.tile_id].famille not in familles:
                 continue
             a = ("TUILE", t.tile_id, False)
             if a not in legal:
@@ -542,12 +662,18 @@ class RoutineAgent:
             if a_carte is not None:
                 self._mem_set(obs, "cible_v2", None)
                 return a_carte
+        if sp.reves != "NON":
+            a_reve = self._servir_reve(obs, legal)
+            if a_reve is not None:
+                self._mem_set(obs, "cible_v2", None)
+                self._mem_set(obs, "reve_v2", True)
+                return a_reve
         if sp.protection == "CYCLE":
             a_prot = self._proteger(obs, legal)
             if a_prot is not None:
                 self._mem_set(obs, "cible_v2", None)
                 return a_prot
-        if sp.chantier == "GARDIENS":
+        if sp.chantier in ("GARDIENS", "REVES", "GARDIENS_PUIS_REVES"):
             a_ch = self._tuile_chantier(obs, legal)
             if a_ch is not None:
                 self._mem_set(obs, "cible_v2", None)
@@ -585,6 +711,8 @@ class RoutineAgent:
             return True
         if chosen_action[0] in ("PROTEGER", "PASSER") or (chosen_action[0] == "FORET" and len(chosen_action) >= 5):
             return True  # protection : mise, maintien ou sortie du protégé, toujours « Choix définitif »
+        if self._mem_get(obs, "reve_v2"):
+            return True  # recette de Rêves : le pion posé sur le Rêve de ma case n'en bouge plus
         me = obs.observer_seat
         m = self._mem_get(obs, "cible_v2")
         if m is None:
@@ -610,6 +738,8 @@ class RoutineAgent:
         if mine is None or mine not in legal:
             mine = legal[0]
             self.decisions_non_retrouvees += 1
+        if self._mem_get(obs, "reve_v2") and mine in legal:
+            return mine  # recette de Rêves : le pion posé sur le Rêve de ma case n'en bouge plus
         locked = {int(s) for s in obs.wave2_locked_seats}
         conv = sp.convention
         m = self._mem_get(obs, "cible_v2")
@@ -660,7 +790,11 @@ class RoutineAgent:
 
         libre = m is None
         # 2) Chantier : les pions libres se regroupent sur une même tuile À construire
-        if libre and sp.chantier in ("BATIR_ENRACINER", "BATIR_SEUL", "GARDIENS") and mine[0] == "TUILE":
+        if (
+            libre
+            and sp.chantier in ("BATIR_ENRACINER", "BATIR_SEUL", "GARDIENS", "REVES", "GARDIENS_PUIS_REVES")
+            and mine[0] == "TUILE"
+        ):
             compte: dict[str, int] = {}
             for s, a in tent.items():
                 if a[0] == "TUILE":
@@ -736,6 +870,10 @@ class RoutineAgent:
             ch = self._pouvoir_pire_menace(obs, context, tile_id, opts)
             if ch is not None:
                 return ch
+        if sp.reves == "COMPLET" and tile_id in (_REVE_QUI_ATTIRE, _REVE_QUI_GLISSE):
+            ch_r = self._pouvoir_reves(obs, tile_id, opts)
+            if ch_r is not None:
+                return ch_r
         if sp.carte != "AUCUNE" and tile_id == _GARDIEN_OUBLI_PAR_DEFENSEUR:
             oublis = [a for a in opts if a[0] == "OUBLIER"]
             if oublis:  # dès que possible, dans l'ordre des Peuples, Abatteuse avant Bulldozer
@@ -1097,6 +1235,48 @@ ROUTINES["C_APPEL_PIEGE"] = ROUTINES["R32"].avec(
     description=(
         "R32 sans Tenir : le pion sans cible se tient au plus près du Cœur de son secteur, ce qui appelle le Piège ; "
         "les Reptiles le tendent sur un Cœur demandé, à défaut devant une machine."
+    ),
+)
+
+# --- Recettes de contrôle du mini-plateau des fins anticipées (1er janvier 2027) ---
+ROUTINES["C_CHAINE_SOBRE"] = ROUTINES["C_PROTEGE_CYCLE"].avec(
+    code="C_CHAINE_SOBRE",
+    nom="Consignes à la chaîne, deux Gardiens",
+    gardiens_max=2,
+    description=(
+        "Protection à la chaîne, mais la table cesse de bâtir à deux Gardiens : la course aux jetons sans la course "
+        "aux Gardiens."
+    ),
+)
+ROUTINES["C_REVES_SECRET"] = ROUTINES["C_APPEL_PIEGE"].avec(
+    code="C_REVES_SECRET",
+    nom="Rêves sur secret",
+    chantier="REVES",
+    reves="SECRET",
+    description=(
+        "Appel du Piège, mais les seconds pions bâtissent d'abord les Rêves ; quand le dé de ma machine secrète "
+        "tombe sur la case d'un Rêve en jeu qui peut Oublier, mes deux pions y vont : l'Oubli est garanti, sans aide."
+    ),
+)
+ROUTINES["C_REVES_COMPLET"] = ROUTINES["C_REVES_SECRET"].avec(
+    code="C_REVES_COMPLET",
+    nom="Rêves sur secret, chercheurs et Gardien à Oublis",
+    reves="COMPLET",
+    carte="GARDIEN_OUBLI_SOLO",
+    description=(
+        "Rêves sur secret, plus : les deux Rêves chercheurs servis par les Peuples de leur lien (l'un attire la "
+        "machine la plus avancée sur sa case, l'autre rejoint la case la plus chargée), et le Gardien à Oublis bâti "
+        "au premier tour puis servi par un pion."
+    ),
+)
+ROUTINES["C_MIXTE"] = ROUTINES["C_CHAINE_SOBRE"].avec(
+    code="C_MIXTE",
+    nom="Deux Gardiens, puis les Rêves",
+    chantier="GARDIENS_PUIS_REVES",
+    reves="COMPLET",
+    description=(
+        "Consignes à la chaîne sur deux Gardiens, puis la recette de Rêves complète : la table vise les deux fins "
+        "anticipées à la fois."
     ),
 )
 

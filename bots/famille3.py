@@ -65,7 +65,7 @@ from engine.core import (
     run_step2_pose_et_revelation,
     run_wave2_and_reveal,
 )
-from engine.fin_alternative import derived_seed
+from engine.fin_alternative import derived_seed, fin_eveil_ouverte, taille_zone
 from engine.regles import (
     compute_advance_dest,
     compute_combat_values,
@@ -357,6 +357,8 @@ class _Table:
                 bonus_g += 1
             if sim.proteges_foret:
                 bonus_g += min(sim.proteges_foret.get((ms, rang), 0), nb)  # un protégé sorti compte double
+            if sim.fins is not None:
+                bonus_g += 2 * sim.fins.nb_jetons(ms, rang)  # un jeton spécial déjà posé vaut 2
             return compute_combat_values(
                 p.chiffre_grave,
                 rang,
@@ -540,6 +542,14 @@ class _Politique:
             sim.config.eveil_compte == "PROTEGES"
             and not sim.config.sans_arret_presage
             and any(ct is not None and ct.famille == "EVEIL" for ct in (sim.central_track, sim.central_track_bis))
+        ) or (
+            # Mini-plateau : un jeton qui pare remplit la zone Éveil, tant qu'elle est ouverte et pas pleine
+            sim.config.mini_plateau
+            and sim.config.jeton_special
+            and not sim.config.sans_arret_presage
+            and sim.fins is not None
+            and fin_eveil_ouverte(sim.config)
+            and sim.fins.zone_eveil < taille_zone(sim.config, "zone_eveil")
         )
         for a in legal:
             genre = a[0]

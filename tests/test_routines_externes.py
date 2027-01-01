@@ -90,6 +90,11 @@ def test_registre_des_routines() -> None:
         "C_PROTEGE_CYCLE",
         "C_PROTEGE_LIBRE",
         "C_BATISSEUR_GARDIENS",
+        # Recettes de contrôle du mini-plateau des fins anticipées (1er janvier 2027)
+        "C_CHAINE_SOBRE",
+        "C_REVES_SECRET",
+        "C_REVES_COMPLET",
+        "C_MIXTE",
     }
     assert get_spec("R33_SANS_TENIR") == get_spec("R33").avec(code="R33_SANS_TENIR", nom="R33 sans jamais Tenir", tenir="JAMAIS")
     assert "R42" not in ROUTINES, "Le chantier tournant dépend de la numérotation des sièges : non repris"
@@ -244,3 +249,61 @@ def test_harpie_batie_a_plusieurs_puis_servie_en_binome() -> None:
     tous = gestes_sur_la_carte("E1_HARPIE+carte=GARDIEN_OUBLI_TOUS")
     assert max(n for (_, action), n in tous.items() if action == "POSE_VAGUE1_TUILE") == 4
     assert not gestes_sur_la_carte("E1_SECRET_EQUIPE")
+
+
+# --- Recettes de contrôle du mini-plateau des fins anticipées (1er janvier 2027) ---
+_MINI = {
+    "tenir_coute_que_coute": False,
+    "coups_d_eclat": False,
+    "harpie_une_proie": True,
+    "piege_sur_demande": True,
+    "protection_gardien": True,
+    "jeton_special": True,
+    "pions_oubli": (1, 1, 1, 1, 1, 0),
+    "mini_plateau": True,
+}
+
+
+def _jouer_mini(code: str, peuples: tuple[str, ...], sc_seed: int) -> tuple[GameState, Counter[str]]:
+    cfg = GameConfig(
+        peuples=peuples,
+        difficulty="NORMAL",
+        ruleset_profile=RULESET_PROFILE_CANDIDAT,
+        central_card_override=None,
+        **_MINI,  # type: ignore[arg-type]
+    )
+    st = GameState(cfg, record_journal=True)
+    play_game(st, GameScenario.generate(sc_seed), make_routine(code, bot_seed=3), check_invariants=True)
+    assert st.fact_journal is not None
+    return st, Counter(str(op["action"]) for op in st.fact_journal.to_dict()["operations"])
+
+
+@pytest.mark.parametrize("code", ["C_CHAINE_SOBRE", "C_REVES_SECRET", "C_REVES_COMPLET", "C_MIXTE"])
+def test_recettes_du_mini_plateau_jouent_une_partie_entiere(code: str) -> None:
+    """Chaque recette joue sous le mini-plateau sans geste illégal, et aussi sous le jeu candidat d'origine."""
+    for sc_seed in (4242, 4243):
+        st, _g = _jouer_mini(code, CERCLE_MR.peuples, sc_seed)
+        assert st.fins is not None
+    _jouer(code, CERCLE_MR.peuples, 4242, 3)
+
+
+def test_chaine_sobre_s_arrete_a_deux_gardiens() -> None:
+    """La course aux jetons sans la course aux Gardiens : jamais plus de deux Gardiens bâtis, et des jetons pris."""
+    pris = 0
+    for sc_seed in (4242, 4243, 4244):
+        st, gestes = _jouer_mini("C_CHAINE_SOBRE", CERCLE_MR.peuples, sc_seed)
+        batis = [t for t in st.tiles.values() if CATALOG_30_TILES[t.tile_id].famille == "GARDIEN" and t.status != "A_CONSTRUIRE"]
+        assert len(batis) <= 2
+        pris += gestes["JETON_PRIS"]
+    assert pris > 0
+
+
+def test_recette_de_reves_ne_batit_que_des_reves_et_oublie() -> None:
+    """Rêves sur secret : aucun Gardien ni Nid bâti, et des Oublis payés d'un pion."""
+    pions = 0
+    for sc_seed in (4242, 4243, 4244):
+        st, gestes = _jouer_mini("C_REVES_SECRET", CERCLE_MR.peuples, sc_seed)
+        hors_reves = [t for t in st.tiles.values() if CATALOG_30_TILES[t.tile_id].famille != "REVE" and t.status != "A_CONSTRUIRE"]
+        assert hors_reves == []
+        pions += gestes["PION_OUBLI"]
+    assert pions > 0

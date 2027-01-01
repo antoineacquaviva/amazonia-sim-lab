@@ -129,6 +129,8 @@ class FactJournal:
             self.meta["marqueur_jusqu_a_parade"] = bool(cfg.marqueur_jusqu_a_parade)
         if cfg is not None and getattr(cfg, "jeton_special", False):
             self.meta["jeton_special"] = True
+            self.meta["jeton_reserve"] = str(cfg.jeton_reserve)
+            self.meta["jetons_par_gardien"] = int(cfg.jetons_par_gardien)
             self.meta["jetons_par_peuple"] = int(cfg.jetons_par_peuple)
             self.meta["jeton_usage_unique"] = bool(cfg.jeton_usage_unique)
         if cfg is not None and getattr(cfg, "pions_oubli", None) is not None:
@@ -330,6 +332,7 @@ class FactJournal:
         if fins is not None:
             turn_entry["fins"] = {
                 "jetons_reserve": [int(x) for x in fins.jetons_reserve],
+                "jetons_gardien": {str(t): int(v) for t, v in sorted(fins.jetons_gardien.items())},
                 "jetons_sortis": [int(x) for x in fins.jetons_sortis],
                 "jetons_perdus": [int(x) for x in fins.jetons_perdus],
                 "pions_oubli": [int(x) for x in fins.pions_oubli],

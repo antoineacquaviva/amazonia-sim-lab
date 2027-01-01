@@ -161,3 +161,20 @@ Entrée écrite par Claude. Les règles sont décrites dans `docs/REGLES_V1_CAND
 - Économiser les pions Oubli, ou éviter de servir un Rêve sur une case sans pion (la table attentive et les recettes ne le voient pas).
 - Compter les jetons qui restent à leur Peuple.
 
+### 17. Le mini-plateau : l'essentiel appris, et quatre recettes de contrôle (1er janv. 2027)
+
+**Pourquoi.** L'auteur a adopté « deux jetons par Carte Gardien » et demandé la suite : recettes de contrôle, puis campagne. Une campagne jouée par des joueurs qui lisent mal un jeton posé mesurerait leur maladresse, pas la règle.
+
+**Ce qui a été fait.** Tout est gardé par les options : éteintes, aucune décision ne change (653 parties témoins identiques).
+- **Défense d'un jeton posé.** La table attentive et les bots à recherche (`bots/agents.py`), le joueur par anticipation (`bots/famille3.py`) et les recettes (`bots/routines_externes.py`) comptent `+2` par jeton spécial déjà posé sur une parcelle.
+- **Viser l'Éveil.** Avec le mini-plateau, la prime « ce protégé qui pare fait avancer l'Éveil » s'applique au jeton tant que la fin Éveil est ouverte et que sa zone n'est pas pleine ; elle reprend telle quelle la prime de l'essai 15.
+- **Les recettes posent leur jeton où elles le veulent** : le jeton part seul sur la parcelle choisie, le Défenseur reste pour l'autre vague.
+- **Quatre recettes de contrôle**, sans numéro de Carte (les Cartes sont reconnues par leur famille et leur lien) :
+  - `C_CHAINE_SOBRE` : consignes à la chaîne, mais la table cesse de bâtir à deux Gardiens ;
+  - `C_REVES_SECRET` : les seconds pions bâtissent les Rêves ; quand le dé de ma machine secrète tombe sur la case d'un Rêve en jeu qui peut encore Oublier, mes deux pions y vont (les Oiseaux choisissent le dé qui le permet) ;
+  - `C_REVES_COMPLET` : la même, plus les deux Rêves chercheurs servis par les Peuples de leur lien, et le Gardien à Oublis bâti d'abord ;
+  - `C_MIXTE` : deux Gardiens à la chaîne, puis la recette de Rêves complète.
+
+**Premier regard (197 tables, graines d'exploration, réglages provisoires).** Fins anticipées et Arbres sauvés : table attentive 5 % et 57 % ; chaîne sans plafond 10 % et 42 % ; chaîne sobre 14 % et 44 % ; Rêves sur secret 12 % et 56 % ; Rêves complète 14 % et 57 % ; mixte 10 % et 43 %. Aucune fin avant le Tour 5.
+
+**Ce que les bots ne savent toujours pas faire.** Surveiller la zone A ; économiser les pions Oubli ; compter les jetons qui restent sur une Carte ; choisir entre bâtir un Gardien de plus et garder un pion en forêt.

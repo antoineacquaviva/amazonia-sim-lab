@@ -55,6 +55,8 @@ from engine.fin_alternative import (
     FAMILLE_SOMMEIL,
     FIN_ALTERNATIVE_CARDS,
     derived_seed,
+    fin_eveil_ouverte,
+    taille_zone,
 )
 from engine.regles import (
     check_triomphe_outcome,
@@ -3223,6 +3225,8 @@ class HeuristicParameterizedAgent:
         bonus = bonus_map.get((rs, rang), 0) + (1 if obs.caiman_pos == (rs, rang) else 0)
         if obs.proteges_foret:
             bonus += min(dict(obs.proteges_foret).get((rs, rang), 0), len(p.defenseurs))
+        if obs.fins is not None:
+            bonus += 2 * obs.fins.nb_jetons(rs, rang)  # un jeton spécial déjà posé vaut 2
         nb = len(p.defenseurs) + extra_pawns
         return compute_combat_values(
             p.chiffre_grave,
@@ -3360,6 +3364,15 @@ class HeuristicParameterizedAgent:
     def _eveil_par_proteges(self, obs: PlayerObservation) -> bool:
         """Option `eveil_compte='PROTEGES'` : un Présage d'Éveil compte-t-il les protégés dans cette partie ?"""
         cfg = obs.config
+        if cfg.mini_plateau:
+            # Mini-plateau : un jeton qui pare remplit la zone Éveil, tant qu'elle est ouverte et pas pleine
+            return bool(
+                cfg.jeton_special
+                and not cfg.sans_arret_presage
+                and obs.fins is not None
+                and fin_eveil_ouverte(cfg)
+                and obs.fins.zone_eveil < taille_zone(cfg, "zone_eveil")
+            )
         if cfg.eveil_compte != "PROTEGES" or cfg.sans_arret_presage:
             return False
         return any(

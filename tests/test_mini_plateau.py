@@ -132,7 +132,10 @@ class _Pilote:
                 assert CATALOG_30_TILES[str(a[1])].famille == FAMILLE_GARDIEN
                 assert tuile.status != STATUS_A_CONSTRUIRE and not tuile.in_bag
                 assert str(a[1]) not in etat and obs.hands[me] >= 1
-                assert fins.jetons_reserve[me] - attente > 0, "pas de consigne sans jeton en réserve"
+                if obs.config.jeton_reserve == "GARDIEN":
+                    assert dict(fins.jetons_gardien)[str(a[1])] > 0, "pas de consigne sur un Gardien sans jeton"
+                else:
+                    assert fins.jetons_reserve[me] - attente > 0, "pas de consigne sans jeton en réserve"
             elif a[0] == "FORET" and len(a) >= 5:
                 assert str(a[4]) in en_main, "seul un jeton tenu en main peut se poser"
                 assert not a[3], "le Duel n'accompagne pas le jeton"
@@ -211,6 +214,8 @@ def test_defauts_inchanges_et_validation() -> None:
         {"protection_gardien": True, "marqueur_jusqu_a_parade": True, "jeton_special": True},
         {"protection_gardien": True, "jeton_usage_unique": True},
         {"jetons_par_peuple": 0},
+        {"jetons_par_gardien": 0},
+        {"jeton_reserve": "BOITE"},
         {"pions_oubli": (1, 1, 1)},
         {"pions_oubli": (1, 1, 1, 1, 1, -1)},
         {"mini_plateau": True, "zone_a": (3, 4, 5)},
@@ -279,9 +284,10 @@ def test_jeton_cinematique_consigne_jeton_parade_retour() -> None:
             assert x["destination"] == "BOITE"  # sans mini-plateau, le jeton va dans la boîte
             if pare["tour"] < 7:
                 assert any(r["tour"] == pare["tour"] and _d(r)["tile"] == x["tile"] and _d(r)["sort"] == "PARE" for r in retours)
-        # Deux jetons par Peuple pour toute la partie
-        assert max(Counter(_d(p)["seat"] for p in pris).values()) <= 2
-        assert st.fins is not None and all(0 <= r <= 2 for r in st.fins.jetons_reserve)
+        # Chaque Carte Gardien apporte deux jetons pour toute la partie
+        assert max(Counter(_d(p)["tile"] for p in pris).values()) <= 2
+        assert st.fins is not None and all(0 <= r <= 2 for r in st.fins.jetons_gardien.values())
+        assert set(st.fins.jetons_gardien) == {t for t in st.config.active_tiles if CATALOG_30_TILES[t].famille == FAMILLE_GARDIEN}
         assert audit_invariants(st) == []
         vus.update(op["action"] for op in ops)
     assert vus["JETON_REPRIS"] > 0, "un jeton qui ne pare pas revient en main"
@@ -616,3 +622,31 @@ def test_la_prolongation_jusqu_au_tour_7_reste_disponible() -> None:
             assert st.projected_t7_result.tour_fin == 7
             assert audit_invariants(st) == []
     assert vues > 0
+
+
+def test_un_gardien_apporte_ses_deux_jetons_puis_se_ferme() -> None:
+    """Règle : deux jetons par Carte Gardien. Quand ils sont partis, plus personne ne peut s'y mettre en consigne."""
+    fermes = 0
+    for seed in range(4242, 4250):
+        st, _, ops = _jouer("", CERCLE.peuples, seed, agent=_pilote("C_PROTEGE_CYCLE", gardiens=1), **JETON)
+        assert st.fins is not None
+        for tuile, reste in st.fins.jetons_gardien.items():
+            pris = [op for op in ops if op["action"] == "JETON_PRIS" and _d(op)["tile"] == tuile]
+            rendus = [op for op in ops if op["action"] == "RETOUR_CONSIGNE" and _d(op)["tile"] == tuile and _d(op)["sort"] == "RESERVE"]
+            assert reste == 2 - len(pris) + len(rendus) >= 0
+            # Un seul jeton d'une Carte est dehors à la fois : le second ne sort qu'après le retour du premier
+            tours = sorted(op["tour"] for op in pris)
+            assert len(set(tours)) == len(tours)
+            fermes += reste == 0 and tuile not in st.protection
+        assert audit_invariants(st) == []
+    assert fermes > 0
+
+
+def test_variante_jetons_par_peuple() -> None:
+    """`jeton_reserve="PEUPLE"` : deux jetons par Peuple, quel que soit le Gardien."""
+    for seed in (4242, 4243, 4244):
+        st, _, ops = _jouer("", CERCLE.peuples, seed, agent=_pilote("C_PROTEGE_CYCLE"), jeton_reserve="PEUPLE", **JETON)
+        assert st.fins is not None and not st.fins.jetons_gardien
+        pris = [op for op in ops if op["action"] == "JETON_PRIS"]
+        assert pris and max(Counter(_d(p)["seat"] for p in pris).values()) <= 2
+        assert all(0 <= r <= 2 for r in st.fins.jetons_reserve) and audit_invariants(st) == []

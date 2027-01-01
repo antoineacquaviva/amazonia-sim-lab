@@ -187,6 +187,7 @@ Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
 | 30 | **Pions Oubli** posés sur les cases de la Piste des Tactiques : un seul pion par Oubli, et toutes les machines de la case sont Oubliées ; case vide, plus d'Oubli ; un Rêve servi sur une case vide glisse sans Oublier ; les Cartes qui Oublient prennent un pion sur la case du jeton visé (a priori) ; la case 6 n'a plus de règle à part. Le pion retiré va dans la zone Sommeil, ou dans la boîte. | `pions_oubli`, `zone_sommeil` |
 | 31 | **Tous les chiffres sont des leviers à tester**, y compris la taille de A, que rien ne fixe au nombre de joueurs. | — |
 | 32 | Les cinq Cartes à exceptions (décision 20) restent hors des premiers tests. | — |
+| 33 | **Les jetons appartiennent au Gardien** : chaque Carte Gardien apporte ses **deux** jetons, que n'importe quel joueur peut venir prendre en y mettant un Défenseur en consigne. Les deux jetons par Peuple sont gardés en variante. | `jeton_reserve`, `jetons_par_gardien` |
 
 ### 8.3 Hypothèses prises à l'écriture — à valider
 
@@ -195,8 +196,11 @@ Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
 - **H27.3. Le jeton n'est jamais obligatoire.** Un joueur qui n'a plus que des jetons en main peut passer. Avec un Défenseur en main, il doit poser, le Défenseur ou le jeton.
 - **H27.4. Un jeton qui a paré défend encore sa parcelle jusqu'au Ménage**, contre une seconde machine du même Assaut. Il n'est compté qu'une fois.
 - **H27.5. Parcelle vidée.** Le jeton qui s'y trouvait est traité au Ménage comme les autres : repris, ou défaussé avec la variante.
-- **H27.6. Gardien retourné « À construire »** : son Défenseur revient au Ménage, et son jeton non joué retourne à la réserve. **Gardien parti au sac** : le Défenseur en consigne y reste.
+- **H27.6. Gardien retourné « À construire »** : son Défenseur revient au Ménage, et son jeton non joué retourne sur la Carte (dans la variante, à la réserve du Peuple). **Gardien parti au sac** : le Défenseur en consigne y reste.
 - **H27.7. Pas de consigne sans jeton en réserve**, en comptant les consignes posées le même tour.
+- **H33.1. Un jeton à la fois par Carte Gardien.** L'emplacement de consigne est unique : le second jeton d'une Carte ne se prend qu'après le départ du premier (Parade réussie, ou défausse avec la variante).
+- **H33.2. Carte vidée de ses deux jetons** : plus de consigne possible sur elle ; son pouvoir continue.
+- **H33.3. Un même joueur peut tenir des jetons de plusieurs Gardiens**, et prendre les deux jetons d'une même Carte l'un après l'autre : rien ne limite un Peuple, c'est le nombre de Gardiens bâtis qui borne la table.
 - **H27.8. Deux Peuples sur le même emplacement dans la même vague** : règle H8.5, inchangée.
 - **H27.9. Compatibilité avec les *Présages*.** Sans mini-plateau et avec `eveil_compte="PROTEGES"`, chaque jeton qui pare avance le *Présage* d'Éveil d'un cran.
 - **H30.1. Un Rêve servi sur une case sans machine ne retire aucun pion.**
@@ -211,9 +215,9 @@ Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
 
 ### 8.4 Ce qui n'est pas fait
 
-- Les joueurs simulés ne connaissent pas ces règles : ils jouent le jeton comme l'ancien protégé qui compte double, lisent mal la défense d'un jeton déjà posé, ne surveillent pas la zone A et n'économisent pas les pions Oubli (`docs/JOURNAL_DES_BOTS.md`, essai 16).
-- Les recettes de contrôle des sondes (recette de Rêves, chaîne limitée, table qui vise l'Éveil) ne sont pas encore écrites dans `bots/routines_externes.py`.
-- Aucune campagne n'est jouée sur cette branche ; aucun chiffre n'est réglé.
+- Les joueurs simulés n'ont appris que l'essentiel (`docs/JOURNAL_DES_BOTS.md`, essais 16 et 17) : ils lisent la défense d'un jeton posé et savent qu'une Parade avec jeton remplit la zone Éveil ; ils ne surveillent pas la zone A et n'économisent pas les pions Oubli.
+- Les recettes de contrôle sont écrites (`bots/routines_externes.py` : `C_CHAINE_SOBRE`, `C_REVES_SECRET`, `C_REVES_COMPLET`, `C_MIXTE`, en plus de `C_PROTEGE_CYCLE`). Elles remplacent les maquettes des sondes, sans les reproduire au geste près.
+- Aucun chiffre n'est réglé : la campagne du 1er janvier 2027 mesure les leviers un à un.
 - Les cinq Cartes à exceptions ne sont pas écrites.
 - Le livret n'est pas mis à jour.
 - Le registre des mesures n'est pas touché : aucune équivalence n'est déclarée pour cette branche (`AGENTS.md`, section 5). Options éteintes, les 653 parties témoins sont identiques.

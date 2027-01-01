@@ -144,12 +144,14 @@ Cinq options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 aprè
 
 ## 7. Le mini-plateau des fins anticipées (règle à l'essai du 1er janvier 2027, éteinte par défaut)
 
-Neuf options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
+Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
 
 | Option | Défaut | Allumée, ce que joue le moteur |
 | --- | --- | --- |
 | `jeton_special` | `False` | Variante de la protection (exige `protection_gardien`, exclut `marqueur_jusqu_a_parade`) : le Défenseur posé sur un Gardien y reste **en consigne** et son joueur prend un **jeton spécial**. Voir le déroulé ci-dessous. |
-| `jetons_par_peuple` | `2` | Réserve de jetons spéciaux de chaque Peuple, pour toute la partie. |
+| `jeton_reserve` | `"GARDIEN"` | À qui sont les jetons. `"GARDIEN"` (règle adoptée le 1er janvier 2027) : chaque Carte Gardien apporte ses propres jetons. `"PEUPLE"` (variante) : chaque Peuple a sa réserve. |
+| `jetons_par_gardien` | `2` | Avec `jeton_reserve="GARDIEN"` : jetons posés sur chaque Carte Gardien, pour toute la partie. |
+| `jetons_par_peuple` | `2` | Avec `jeton_reserve="PEUPLE"` : réserve de jetons spéciaux de chaque Peuple, pour toute la partie. |
 | `jeton_usage_unique` | `False` | Variante : tout jeton engagé en forêt quitte le jeu à la fin du tour, même sans Parade, et son Défenseur revient lui aussi. |
 | `pions_oubli` | `None` | Grille `[case 1, …, case 6]` de pions Oubli posés sur la Piste des Tactiques. Chaque Oubli retire un pion de sa case ; sans pion, plus d'Oubli. |
 | `mini_plateau` | `False` | Quatre zones : A, B, Éveil, Sommeil. La partie s'arrête quand B est pleine et qu'une zone de fin ouverte est pleine. Les *Présages* et leurs Jumelles sont hors jeu : aucun n'est tiré, même si `central_card_override` en nomme un. |
@@ -161,8 +163,8 @@ Neuf options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Tou
 Les trois règles sont indépendantes : le jeton spécial et les pions Oubli appartiennent au jeu de base et se jouent sans le mini-plateau.
 
 **Déroulé du jeton spécial.**
-1. **Consigne (1re ou 2e vague).** Un Défenseur tenu en main se pose sur l'emplacement libre d'un Gardien bâti : action `("PROTEGER", tuile)`, la même que pour la protection. Elle n'est offerte que si son Peuple a encore un jeton en réserve. Le Gardien garde son pouvoir.
-2. **Ménage.** Le Défenseur reste sur le Gardien, en consigne. Son joueur prend un jeton de sa réserve (opération `JETON_PRIS`). L'emplacement reste occupé tant que ce jeton n'a pas quitté le jeu.
+1. **Consigne (1re ou 2e vague).** Un Défenseur tenu en main se pose sur l'emplacement libre d'un Gardien bâti : action `("PROTEGER", tuile)`, la même que pour la protection. Elle n'est offerte que si cette Carte Gardien porte encore un jeton (variante `jeton_reserve="PEUPLE"` : si son Peuple a encore un jeton en réserve). Le Gardien garde son pouvoir.
+2. **Ménage.** Le Défenseur reste sur le Gardien, en consigne. Son joueur prend un jeton sur la Carte Gardien (opération `JETON_PRIS` ; dans la variante, dans la réserve de son Peuple). L'emplacement reste occupé tant que ce jeton n'a pas quitté le jeu : une Carte Gardien sert donc ses deux jetons l'un après l'autre, à n'importe quel joueur, puis se ferme à la consigne. Son pouvoir, lui, continue.
 3. **Pose du jeton, aux tours suivants.** Le jeton se pose seul, à la place d'un Défenseur, en forêt seulement : action `("FORET", secteur, parcelle, False, tuile)`, où `tuile` nomme le Gardien de sa consigne. Dans son propre secteur en 1re vague, sur toute parcelle boisée en 2e. Jamais avec le Duel. Il n'est jamais obligatoire : un joueur qui n'a plus que des jetons en main peut passer.
 4. **Assaut.** Un jeton vaut `+2 Défense` sur sa parcelle, seul ou non. Ce n'est pas un Défenseur : il n'accompagne pas le Duel, ne compte pas pour le Piège sur demande et ne fait aucune action d'Accalmie. À la première Parade réussie de sa parcelle, il est compté (opération `JETON_PARE`) ; il défend encore cette parcelle jusqu'au Ménage.
 5. **Ménage.** Un jeton qui a paré quitte le jeu, et son Défenseur revient en main (`RETOUR_CONSIGNE`). Un jeton qui n'a pas paré revient en main (`JETON_REPRIS`) ; avec `jeton_usage_unique`, il est défaussé (`JETON_DEFAUSSE`) et son Défenseur revient. Un Gardien retourné *À construire* rend son Défenseur, et son jeton non joué retourne à la réserve.
