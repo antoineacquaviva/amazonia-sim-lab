@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5781 mesures, 394 calculs. 6 à jour, 0 à rejouer, 5775 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5798 mesures, 395 calculs. 6 à jour, 0 à rejouer, 5792 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,30 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-mp3-rec1-fin
+
+1 janv. 2027 · historique · commit `3802212` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines S_REVES_COMPLET:3,S_MIXTE:3,S_EVEIL:3,S_SOMMEIL:3,R_REVES:3,R_REVES_X:3,R_EVEIL_A:3,R_EVEIL_B:3,R_EVEIL_C:3,R_EVEIL_D:3,R_EVEIL_E:3,T_SOMMEIL:3,T_SOMMEIL_X:3,T_EVEIL_A:3,T_EVEIL_B:3,T_EVEIL_D:3,B3_ATTENTIF:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, mp3-rec1-fin`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 57.83 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL_A | 55.05 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL_B | 55.16 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL_C | 58.71 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL_D | 61.65 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL_E | 61.47 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_REVES_X | 66.41 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_REVES | 65.17 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_EVEIL | 56.20 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_MIXTE | 56.14 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_COMPLET | 64.42 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_SOMMEIL | 65.03 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_EVEIL_A | 56.83 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_EVEIL_B | 56.87 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_EVEIL_D | 61.64 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_SOMMEIL_X | 66.33 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_SOMMEIL | 66.24 %, descriptif | 591 parties |
 
 ## tir-mp3-menace-recettes
 
