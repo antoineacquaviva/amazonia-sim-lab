@@ -71,6 +71,7 @@ VOLETS_MARCHE2: tuple[str, ...] = (
     "p3-cooperation",
     "p3-clandestin",
     "v2-difficile",
+    "menace-piste",
 )
 BOT_ALIASES: dict[str, str] = {"B0_ALEATOIRE": "B0_UNIFORME"}
 P2_ETAPES_CIBLES: tuple[str, ...] = ("2_POSE", "3_OUVERTURE_ASSAUT", "4_CLOTURE")
@@ -457,6 +458,13 @@ _USAGES: tuple[str, ...] = (
     "pieges_declenches",
     "oublis",
     "oublis_par_un_gardien",
+    # Jeton spécial, pions Oubli et mini-plateau (0 partout quand ces options sont éteintes)
+    "pions_oubli",
+    "pions_oubli_t1_t3",
+    "jetons_pris",
+    "jetons_pares",
+    "arbres_zone_b",
+    "zone_a_pleine",
 )
 
 
@@ -489,6 +497,18 @@ def _usages_d_une_partie(journal: dict[str, Any]) -> dict[str, int]:
             u["pieges_tendus"] += 1
         elif act == "DECLENCHEMENT_PIEGE":
             u["pieges_declenches"] += 1
+        elif act == "PION_OUBLI":
+            u["pions_oubli"] += 1
+            if int(op.get("tour") or 0) <= 3:
+                u["pions_oubli_t1_t3"] += 1
+        elif act == "JETON_PRIS":
+            u["jetons_pris"] += 1
+        elif act == "JETON_PARE":
+            u["jetons_pares"] += 1
+        elif act == "ARBRE_ZONE_B":
+            u["arbres_zone_b"] += 1
+        elif act == "ZONE_A_PLEINE":
+            u["zone_a_pleine"] += 1
         elif act == "OUBLI_MACHINE":
             u["oublis"] += 1
             src = str(op.get("source", ""))
@@ -530,6 +550,28 @@ def _detail_d_une_cellule(
         "fin_sommeil_pct": tout.get("fin_sommeil_pct", 0.0),
         "par_taille": {str(n): bloc([x for x in vals if x[0] == n]) for n in (3, 4, 5, 6)},
         "usages_par_partie": usages,
+    }
+
+
+def _par_cercle(vals: Sequence[tuple[int, float, int, str]]) -> dict[str, list[int]]:
+    """Résultats par départ (ordre des cercles), pour comparer deux réglages table par table.
+
+    `score` : moyenne en dixièmes de point ; `eveil` et `sommeil` : nombre de fins anticipées ; `n` : parties.
+    """
+    acc: dict[int, list[float]] = {}
+    for cid, ratio, tour_fin, issue in vals:
+        a = acc.setdefault(cid, [0.0, 0.0, 0.0, 0.0])
+        a[0] += 1
+        a[1] += ratio
+        a[2] += tour_fin <= 6 and "EVEIL" in issue
+        a[3] += tour_fin <= 6 and "SOMMEIL" in issue
+    ordre = sorted(acc)
+    return {
+        "cercles": ordre,
+        "n": [int(acc[c][0]) for c in ordre],
+        "score": [round(1000.0 * acc[c][1] / acc[c][0]) for c in ordre],
+        "eveil": [int(acc[c][2]) for c in ordre],
+        "sommeil": [int(acc[c][3]) for c in ordre],
     }
 
 
@@ -939,6 +981,7 @@ def executer_marche2(
             rows = _run_pool(_worker_standard_game, tasks, workers)
             stats_acc: dict[tuple[str, str], list[tuple[float, float, int, str]]] = {}
             detail_acc: dict[tuple[str, str], list[tuple[int, float, float, int, str, dict[str, int]]]] = {}
+            cercle_acc: dict[tuple[str, str], list[tuple[int, float, int, str]]] = {}
             for row in rows:
                 n_games += 1
                 total_dnr += int(row["dnr"])
@@ -958,6 +1001,9 @@ def executer_marche2(
                 r = j["result"]
                 stats_acc.setdefault((row["profil"], row["plan"]), []).append(
                     (float(r["ratio_score"]), float(row["weight"]), int(r["tour_fin"]), str(r["outcome"]))
+                )
+                cercle_acc.setdefault((row["profil"], row["plan"]), []).append(
+                    (int(row["circle_id"]), float(r["ratio_score"]), int(r["tour_fin"]), str(r["outcome"]))
                 )
                 detail_acc.setdefault((row["profil"], row["plan"]), []).append(
                     (
@@ -987,6 +1033,7 @@ def executer_marche2(
                     "t7_pct": round((t7_w / w_tot) * 100.0, 2) if w_tot > 0 else 0.0,
                 }
                 par_cellule[f"{prof}|{plan_n}"].update(_detail_d_une_cellule(detail_acc[(prof, plan_n)]))
+                par_cellule[f"{prof}|{plan_n}"]["par_cercle"] = _par_cercle(cercle_acc[(prof, plan_n)])
             synthese = {"cellules": par_cellule}
 
         elif volet == "p1-ablation":
@@ -1327,6 +1374,21 @@ def executer_marche2(
                 },
             }
 
+        elif volet == "menace-piste":
+            # Import tardif : ce module lit lui-même les outils de la Marche 2
+            from campaigns.menace_piste import releve_d_une_partie, synthese_menace
+
+            men_tasks: list[tuple[Any, ...]] = []
+            for label, bot_kind in resolved_profils:
+                for rep_idx in range(seeds_per_prof.get(label, max(1, int(graines)))):
+                    for ns in nat_normal:
+                        sc_s, bt_s = derive_exploration_seeds(graine, ns.circle_id, "NAT", rep_idx)
+                        men_tasks.append((label, bot_kind, ns.circle_id, ns.peuples, sc_s, bt_s, eff_cfg_ov))
+            men_rows = _run_pool(releve_d_une_partie, men_tasks, workers)
+            n_games += sum(int(r["parties"]) for r in men_rows)
+            holdout_violations += sum(1 for t in men_tasks if is_holdout_seed_m4(int(t[4])))
+            synthese = synthese_menace(men_rows)
+
     duree_s = round(time.monotonic() - t0, 2)
     json_cfg_ov = {
         k: (
@@ -1396,6 +1458,10 @@ def formater_constat_marche2(res: dict[str, Any]) -> str:
                 lines.append(
                     f"      fins anticipées : Éveil {c['fin_eveil_pct']:.1f}% | Sommeil {c['fin_sommeil_pct']:.1f}% ; score par taille : {tailles}"
                 )
+    elif "menace" in syn:
+        from campaigns.menace_piste import constat_menace
+
+        lines += constat_menace(syn)
     elif "par_tuile" in syn:
         lines.append(f"  Trios P1 : {syn.get('n_trios_total', 0)} sur tuiles={len(syn.get('tuiles', []))}")
     elif "par_profil" in syn:

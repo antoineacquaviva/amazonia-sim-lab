@@ -463,6 +463,7 @@ def build_parser() -> argparse.ArgumentParser:
             "p3-cooperation",
             "p3-clandestin",
             "v2-difficile",
+            "menace-piste",
         ),
     )
     p_m2.add_argument("--profils", default="B3_ATTENTIF", help="Profils bots séparés par des virgules.")
