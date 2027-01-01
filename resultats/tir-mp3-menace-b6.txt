@@ -1,0 +1,28 @@
+Tir : labo.py marche2-candidat --volet menace-piste --plans naturel --profils-graines B6_ROLLOUT:1 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true}' --question 'Mini-plateau, seconde campagne, mp3-menace-b6'
+Marche 2/3 [menace-piste] : 4134 partie(s) en 1561.91 s | dnr=0 | holdout_violations=0
+  B6_ROLLOUT (n=197, sept tours pleins) : score=63.15%
+    Arbres perdus par jeton Machine
+      case        T1     T2     T3     T4     T5     T6     T7    tous tours
+        1         1.37   1.87   1.96   1.11   0.80   0.69   0.48    1.16
+        2         1.44   2.09   1.66   1.04   0.81   0.51   0.41    1.08
+        3         0.70   1.32   1.06   0.98   0.41   0.46   0.33    0.74
+        4         0.61   1.23   0.77   0.49   0.47   0.36   0.51    0.64
+        5         0.43   0.65   0.97   0.97   0.59   0.72   0.86    0.73
+        6         0.52   1.33   1.46   1.32   1.21   0.94   0.78    1.07
+    Points de score gagnés par un Oubli offert sur la case
+      case        T1     T2     T3     T4     T5     T6     T7    tous tours
+        1         1.75   2.81   2.01   1.05   1.04   1.00   0.71    1.48
+        2         2.19   3.15   1.41   0.95   0.73   0.55   0.42    1.30
+        3         1.21   1.14   1.69   1.23   0.55   0.88   0.58    1.05
+        4         1.73   1.55   0.15   0.33   0.81   0.54   0.76    0.88
+        5         1.05   0.32   1.14   1.28   0.90   0.74   1.04    0.92
+        6         1.48   2.25   1.22   1.05   1.44   1.18   0.91    1.39
+    Part des tours où un Rêve En jeu se tient sur la case (%)
+      case        T1     T2     T3     T4     T5     T6     T7    tous tours
+        1            0      0      1     15     17     22     27      12
+        2            0      1      2     31     19     30     32      16
+        3            0      0     15     19     28     36     26      18
+        4            0      2     44     36     36     34     20      25
+        5            0     20     36     44     43     32     26      29
+        6            0     74     63     66     56     39     30      47
+Machine : PyPy 3.11.17, 4 cœurs, 1562 s, code 0

@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5768 mesures, 389 calculs. 6 à jour, 0 à rejouer, 5762 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5769 mesures, 390 calculs. 6 à jour, 0 à rejouer, 5763 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -16,6 +16,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
 | Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 37912 parties |
+
+## tir-mp3-menace-b6
+
+1 janv. 2027 · historique · commit `89fe3f7` · `labo.py marche2-candidat --volet menace-piste --plans naturel --profils-graines B6_ROLLOUT:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, mp3-menace-b6`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 4134 parties |
 
 ## tir-mp3-essai-surc-fin
 
