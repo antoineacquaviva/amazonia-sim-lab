@@ -1,0 +1,15 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--plans",
+    "naturel",
+    "--profils-graines",
+    "S_REVES_SIMPLE:3,S_REVES_COMPLET:3,S_MIXTE:3,S_EVEIL:3,S_SOMMEIL:3",
+    "--config-json",
+    "{\"tenir_coute_que_coute\":false,\"coups_d_eclat\":false,\"harpie_une_proie\":true,\"piege_sur_demande\":true,\"protection_gardien\":true,\"jeton_special\":true,\"pions_oubli\":[1,1,1,1,1,0],\"mini_plateau\":true}",
+    "--question",
+    "Mini-plateau des fins anticipees, reglage mp2-base"
+  ]
+}
