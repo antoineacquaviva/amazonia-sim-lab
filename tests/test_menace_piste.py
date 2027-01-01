@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from campaigns.marche2_candidat import (
+    _select_circle_ids,
     derive_exploration_seeds,
     executer_marche2,
     formater_constat_marche2,
@@ -89,3 +90,17 @@ def test_resultats_par_cercle_dans_la_mesure_ordinaire() -> None:
     pc = c["par_cercle"]
     assert pc["n"] == [2, 2, 2, 2] and len(pc["cercles"]) == 4
     assert abs(sum(pc["score"]) / 40.0 - c["score_pct_moy"]) < 0.06
+
+
+def test_ne_jouer_que_certaines_tailles_de_table() -> None:
+    res = executer_marche2(volet="v1a-socle", profils=("B1_DEBUTANT",), plans=("naturel",), tailles=(3,), workers=1)
+    c = res["synthese"]["cellules"]["B1_DEBUTANT|naturel"]
+    assert res["parametres"]["tailles"] == [3] and res["holdout_violations"] == 0
+    assert c["n"] == c["par_taille"]["3"]["n"] == sum(1 for x in ALL_197_CIRCLES if x.n_players == 3)
+    # Les mêmes départs gardent les mêmes tirages : le filtre ne fait que retirer des tables
+    tout = executer_marche2(volet="v1a-socle", profils=("B1_DEBUTANT",), plans=("naturel",), workers=1)
+    assert tout["parametres"]["tailles"] is None
+    assert tout["synthese"]["cellules"]["B1_DEBUTANT|naturel"]["par_taille"]["3"] == c["par_taille"]["3"]
+    assert len(_select_circle_ids(5, (3, 6)) or ()) == 5
+    with pytest.raises(ValueError, match="Taille de table inconnue"):
+        _select_circle_ids(None, (7,))

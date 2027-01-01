@@ -337,18 +337,23 @@ def _parse_tiles_arg(spec: str) -> tuple[str, ...]:
     return tuple(out)
 
 
-def _select_circle_ids(limite_cercles: int | None) -> set[int] | None:
-    if limite_cercles is None or limite_cercles <= 0:
-        return None
-    by_size: dict[int, list[int]] = {sz: [] for sz in _SIZES}
+def _select_circle_ids(limite_cercles: int | None, tailles: Sequence[int] | None = None) -> set[int] | None:
+    """Départs retenus (`None` : tous). `tailles` ne garde que ces nombres de joueurs, puis `limite_cercles` stratifie."""
+    voulues = tuple(sorted({int(t) for t in tailles})) if tailles else _SIZES
+    if not set(voulues) <= set(_SIZES):
+        raise ValueError(f"Taille de table inconnue : {tailles!r} (attendu parmi {_SIZES!r})")
+    by_size: dict[int, list[int]] = {sz: [] for sz in voulues}
     for c in ALL_197_CIRCLES:
-        by_size[c.n_players].append(c.circle_id)
+        if c.n_players in by_size:
+            by_size[c.n_players].append(c.circle_id)
+    if limite_cercles is None or limite_cercles <= 0:
+        return {cid for ids in by_size.values() for cid in ids} if tailles else None
     chosen: set[int] = set()
     rem = int(limite_cercles)
     idx = 0
     while rem > 0:
         added = False
-        for sz in _SIZES:
+        for sz in voulues:
             if idx < len(by_size[sz]) and rem > 0:
                 chosen.add(by_size[sz][idx])
                 rem -= 1
@@ -879,6 +884,7 @@ def executer_marche2(
     config_json: str | None = None,
     profils_graines: str | None = None,
     partenaire: str = "B6_ROLLOUT",
+    tailles: Sequence[int] | None = None,
 ) -> dict[str, Any]:
     """Exécute un volet de la Marche 2 / Marche 3 en exportant les `FactJournal` en streaming gzip."""
     if volet not in VOLETS_MARCHE2:
@@ -915,7 +921,7 @@ def executer_marche2(
         is_v2_difficile=is_v2,
     )
 
-    circle_filter = _select_circle_ids(limite_cercles)
+    circle_filter = _select_circle_ids(limite_cercles, tailles)
     nat_all = enumerate_394_natural_starts()
     nat_normal = [ns for ns in nat_all if ns.difficulty == "NORMAL"]
     nat_difficile = [ns for ns in nat_all if ns.difficulty == "DIFFICILE"]
@@ -1441,6 +1447,7 @@ def executer_marche2(
             "k_avenirs": int(k_avenirs),
             "max_options_p2": int(max_options_p2),
             "limite_cercles": limite_cercles,
+            "tailles": sorted({int(t) for t in tailles}) if tailles else None,
             "graine": int(graine),
             "reglage": canon_reg,
             "sans_arret_presage": bool(eff_cfg_ov.get("sans_arret_presage", False)),
