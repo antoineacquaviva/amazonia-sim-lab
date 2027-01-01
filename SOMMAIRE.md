@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5746 mesures, 385 calculs. 6 à jour, 0 à rejouer, 5740 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5755 mesures, 386 calculs. 6 à jour, 0 à rejouer, 5749 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -20,6 +20,22 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_COMPLET | 64.42 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_SIMPLE | 60.05 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | S_SOMMEIL | 65.00 %, descriptif | 591 parties |
+
+## tir-mp2-sommeil6
+
+1 janv. 2027 · historique · commit `a165909` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B3_ATTENTIF:3,B6_ROLLOUT:1,C_PROTEGE_CYCLE:3,C_CHAINE_SOBRE:3,S_REVES_SIMPLE:3,S_REVES_COMPLET:3,S_MIXTE:3,S_EVEIL:3,S_SOMMEIL:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"zone_sommeil":[6,6,6,6]} --question Mini-plateau des fins anticipees, reglage mp2-sommeil6`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 57.78 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 63.75 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_CHAINE_SOBRE | 43.96 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_CYCLE | 41.81 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_EVEIL | 56.20 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_MIXTE | 55.23 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_COMPLET | 61.75 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_SIMPLE | 58.55 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_SOMMEIL | 63.91 %, descriptif | 591 parties |
 
 ## tir-mp2-sommeil4
 
