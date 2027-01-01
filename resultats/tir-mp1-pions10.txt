@@ -1,0 +1,17 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B3_ATTENTIF:3,B6_ROLLOUT:1,C_PROTEGE_CYCLE:3,C_CHAINE_SOBRE:3,C_REVES_SECRET:3,C_REVES_COMPLET:3,C_MIXTE:3 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[2,2,2,2,2,0],"mini_plateau":true}' --question 'Mini-plateau des fins anticipees, reglage mp1-pions10'
+Marche 2/3 [v1a-socle] : 3743 partie(s) en 350.6 s | dnr=0 | holdout_violations=0
+  B3_ATTENTIF|naturel (n=591, NORMAL) : score=58.10% | T1-T4=0.00% | T5-T6=4.40% | T7=95.60%
+      fins anticipées : Éveil 2.5% | Sommeil 1.9% ; score par taille : 3J 57.4% | 4J 59.4% | 5J 58.8% | 6J 56.6%
+  B6_ROLLOUT|naturel (n=197, NORMAL) : score=66.89% | T1-T4=0.00% | T5-T6=37.06% | T7=62.94%
+      fins anticipées : Éveil 16.8% | Sommeil 20.3% ; score par taille : 3J 62.1% | 4J 66.8% | 5J 68.1% | 6J 67.1%
+  C_CHAINE_SOBRE|naturel (n=591, NORMAL) : score=43.96% | T1-T4=0.00% | T5-T6=13.54% | T7=86.46%
+      fins anticipées : Éveil 13.5% | Sommeil 0.0% ; score par taille : 3J 47.4% | 4J 44.0% | 5J 44.0% | 6J 42.8%
+  C_MIXTE|naturel (n=591, NORMAL) : score=44.06% | T1-T4=0.00% | T5-T6=11.51% | T7=88.49%
+      fins anticipées : Éveil 11.5% | Sommeil 0.0% ; score par taille : 3J 45.7% | 4J 42.6% | 5J 43.8% | 6J 45.0%
+  C_PROTEGE_CYCLE|naturel (n=591, NORMAL) : score=41.81% | T1-T4=0.00% | T5-T6=8.46% | T7=91.54%
+      fins anticipées : Éveil 8.5% | Sommeil 0.0% ; score par taille : 3J 47.4% | 4J 42.9% | 5J 41.1% | 6J 40.0%
+  C_REVES_COMPLET|naturel (n=591, NORMAL) : score=61.73% | T1-T4=0.00% | T5-T6=45.01% | T7=54.99%
+      fins anticipées : Éveil 0.0% | Sommeil 45.0% ; score par taille : 3J 58.5% | 4J 60.7% | 5J 61.5% | 6J 63.9%
+  C_REVES_SECRET|naturel (n=591, NORMAL) : score=58.28% | T1-T4=0.00% | T5-T6=27.75% | T7=72.25%
+      fins anticipées : Éveil 0.0% | Sommeil 27.8% ; score par taille : 3J 54.5% | 4J 57.0% | 5J 57.4% | 6J 61.6%
+Machine : PyPy 3.11.17, 4 cœurs, 351 s, code 0
