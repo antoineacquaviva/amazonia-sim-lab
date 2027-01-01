@@ -296,13 +296,13 @@ class PolitiqueProjet(_Politique):
             a = ("TUILE", tid, False)
             if ts.status == STATUS_ACTIF and not ts.occupants and s == cfg.tile_lien_seats(tid)[sim.tour % 2] and a in legal:
                 return a
-        if vague == 2 and not t.case_d_oubli(sim, TRACK_LEN):
-            for tid, ts in reves:  # un Rêve coincé sur une dernière case sans Oubli : un pion le fait glisser
+        if vague == 2:
+            for tid, ts in reves:  # un Rêve coincé sur une case sans Oubli : un pion le fait glisser d'une case
                 a = ("TUILE", tid, False)
                 if (
-                    ts.reve_col == TRACK_LEN
-                    and not ts.occupants
+                    not ts.occupants
                     and tid != _REVE_QUI_GLISSE
+                    and self._reve_coince(sim, ts.reve_col)
                     and s == cfg.tile_lien_seats(tid)[sim.tour % 2]
                     and a in legal
                 ):
@@ -323,6 +323,13 @@ class PolitiqueProjet(_Politique):
             if aide is not None:
                 pris[aide] = tid
         return pris
+
+    def _reve_coince(self, sim: GameState, col: int) -> bool:
+        """Ce Rêve ne peut pas Oublier là où il est, et pourrait le faire une ou deux cases plus à gauche."""
+        t = self.t
+        if t.case_d_oubli(sim, col):
+            return False
+        return any(t.case_d_oubli(sim, c) for c in range(max(1, col - 2), col))
 
     def _batir_un_gardien(self, sim: GameState, s: int, legal: tuple[Action, ...]) -> Action | None:
         co = self.conduite

@@ -9,6 +9,7 @@ le joueur de base. Ce sont les recettes de contrôle du mini-plateau des fins an
     B  bâtir d'abord, par paires fixes dans l'ordre des Peuples (les Humains seuls, avec leur Tambour) ;
     W  servir chaque tour les deux Rêves chercheurs (l'un attire une machine, l'autre change de case) ;
     P  pousser d'une case un Rêve coincé sur une case où il ne peut pas Oublier, la dernière de la piste ;
+    Q  la même chose sur n'importe quelle case, s'il reste un pion Oubli une ou deux cases plus à gauche ;
     H  bâtir puis servir d'un pion par tour le Gardien à Oublis ;
     N  bâtir les deux Nids à Oublis ;
     X  bâtir tous les autres Nids, avant le reste.
@@ -262,11 +263,15 @@ class SurcoucheReves(_Surcouche):
                     and a in legal
                 ):
                     return a
-        if wave == 2 and "P" in self.gestes:
+        if wave == 2 and ("P" in self.gestes or "Q" in self.gestes):
             for t in reves:
                 a = ("TUILE", t.tile_id, False)
                 if (
-                    t.reve_col == TRACK_LEN
+                    (
+                        any(case_peut_oublier(obs, c) for c in range(max(1, t.reve_col - 2), t.reve_col))
+                        if "Q" in self.gestes
+                        else t.reve_col == TRACK_LEN
+                    )
                     and not case_peut_oublier(obs, t.reve_col)
                     and not t.occupants
                     and t.tile_id != _REVE_QUI_GLISSE
@@ -460,11 +465,11 @@ SURCOUCHES: dict[str, tuple[str, str, str, str]] = {
     "S_EVEIL": ("B3_ATTENTIF", "", "mkg", "Table attentive qui vise l'Éveil"),
     "S_SOMMEIL": ("B3_ATTENTIF", "DBWPHN", "", "Table attentive qui vise le Sommeil"),
     # Recettes durcies de la seconde campagne
-    "R_REVES": ("C_APPEL_PIEGE", "DVBWPHNX", "", "Recette de Rêves durcie"),
-    "R_EVEIL": ("C_APPEL_PIEGE", "DVBWPHNX", "ghKjmp", "Recette d'Éveil durcie"),
+    "R_REVES": ("C_APPEL_PIEGE", "DVBWQHNX", "", "Recette de Rêves durcie"),
+    "R_EVEIL": ("C_APPEL_PIEGE", "DVBWQHNX", "ghKjmp", "Recette d'Éveil durcie"),
     "R_JETONS": ("C_APPEL_PIEGE", "", "ghKjmp", "Recette d'Éveil sans Rêves : Gardiens, consignes et jetons"),
-    "T_SOMMEIL": ("B3_ATTENTIF", "DVBWPHNX", "", "Table attentive qui vise le Sommeil, gestes durcis"),
-    "T_EVEIL": ("B3_ATTENTIF", "DVBWPHNX", "ghKjmp", "Table attentive qui vise l'Éveil, gestes durcis"),
+    "T_SOMMEIL": ("B3_ATTENTIF", "DVBWQHNX", "", "Table attentive qui vise le Sommeil, gestes durcis"),
+    "T_EVEIL": ("B3_ATTENTIF", "DVBWQHNX", "ghKjmp", "Table attentive qui vise l'Éveil, gestes durcis"),
 }
 # Dernier tour de chantier, quand ce n'est pas le Tour 5 : qui vise l'Éveil a besoin de ses pions plus tôt
 _DERNIER_CHANTIER: dict[str, int] = {"R_EVEIL": 2, "T_EVEIL": 2}
