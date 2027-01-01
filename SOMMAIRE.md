@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5998 mesures, 425 calculs. 6 à jour, 0 à rejouer, 5992 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5999 mesures, 426 calculs. 6 à jour, 0 à rejouer, 5993 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -906,6 +906,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
 | Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 5713 parties |
+
+## tir-c2-menace
+
+1 janv. 2027 · historique · commit `a12d36e` · `labo.py marche2-candidat --volet menace-piste --plans naturel --profils-graines B7_CHOIX:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, c2-menace`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 4111 parties |
 
 ## tir-c2-films-base
 
