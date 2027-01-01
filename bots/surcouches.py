@@ -361,6 +361,11 @@ SURCOUCHES: dict[str, tuple[str, str, str, str]] = {
     "S_MIXTE": ("C_CHAINE_SOBRE", "DBWPHN", "", "Recette mixte : chaîne à deux Gardiens et Rêves"),
     "S_EVEIL": ("B3_ATTENTIF", "", "mkg", "Table attentive qui vise l'Éveil"),
     "S_SOMMEIL": ("B3_ATTENTIF", "DBWPHN", "", "Table attentive qui vise le Sommeil"),
+    "X_B6_REVES": ("B6_ROLLOUT", "DBWPHN", "", "Essai : meilleur joueur, gestes de Reves complets"),
+    "X_B6_REVES_DB": ("B6_ROLLOUT", "DB", "", "Essai : meilleur joueur, gestes de Reves simples"),
+    "X_B6_D": ("B6_ROLLOUT", "D", "", "Essai : meilleur joueur, sert le Reve de sa case secrete"),
+    "X_B6_EVEIL": ("B6_ROLLOUT", "", "mkg", "Essai : meilleur joueur, gestes d'Eveil"),
+    "X_B6_EVEIL_KM": ("B6_ROLLOUT", "", "mk", "Essai : meilleur joueur, consigne et jeton"),
 }
 SURCOUCHE_KINDS: tuple[str, ...] = tuple(SURCOUCHES)
 
