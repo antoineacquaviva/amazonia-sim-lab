@@ -1,0 +1,21 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_CHOIX:7,B7_EVEIL:5,B7_SOMMEIL:5,B3_ATTENTIF:9,T_EVEIL:9,T_SOMMEIL:9,R_EVEIL:9,R_REVES:9,R_JETONS:9 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"zone_a":[4,4,4,4],"zone_b":[5,5,5,5],"zone_eveil":[2,2,2,2],"zone_sommeil":[5,5,5,5]}' --question 'Mini-plateau, seconde campagne, c2t4-z1' --graine 20270103 --tailles 4
+Marche 2/3 [v1a-socle] : 3195 partie(s) en 1025.04 s | dnr=791 | holdout_violations=0
+  B3_ATTENTIF|naturel (n=405, NORMAL) : score=58.83% | T1-T4=0.00% | T5-T6=4.44% | T7=95.56%
+      fins anticipées : Éveil 4.0% | Sommeil 0.5% ; score par taille : 4J 58.8%
+  B7_CHOIX|naturel (n=315, NORMAL) : score=74.30% | T1-T4=0.00% | T5-T6=32.38% | T7=67.62%
+      fins anticipées : Éveil 23.8% | Sommeil 8.6% ; score par taille : 4J 74.3%
+  B7_EVEIL|naturel (n=225, NORMAL) : score=72.08% | T1-T4=0.00% | T5-T6=51.56% | T7=48.44%
+      fins anticipées : Éveil 49.8% | Sommeil 1.8% ; score par taille : 4J 72.1%
+  B7_SOMMEIL|naturel (n=225, NORMAL) : score=72.92% | T1-T4=0.00% | T5-T6=15.11% | T7=84.89%
+      fins anticipées : Éveil 0.9% | Sommeil 14.2% ; score par taille : 4J 72.9%
+  R_EVEIL|naturel (n=405, NORMAL) : score=60.21% | T1-T4=0.00% | T5-T6=31.60% | T7=68.40%
+      fins anticipées : Éveil 29.6% | Sommeil 2.0% ; score par taille : 4J 60.2%
+  R_JETONS|naturel (n=405, NORMAL) : score=55.44% | T1-T4=0.00% | T5-T6=22.96% | T7=77.04%
+      fins anticipées : Éveil 23.0% | Sommeil 0.0% ; score par taille : 4J 55.4%
+  R_REVES|naturel (n=405, NORMAL) : score=64.64% | T1-T4=0.00% | T5-T6=14.57% | T7=85.43%
+      fins anticipées : Éveil 0.0% | Sommeil 14.6% ; score par taille : 4J 64.6%
+  T_EVEIL|naturel (n=405, NORMAL) : score=59.91% | T1-T4=0.00% | T5-T6=15.56% | T7=84.44%
+      fins anticipées : Éveil 15.1% | Sommeil 0.5% ; score par taille : 4J 59.9%
+  T_SOMMEIL|naturel (n=405, NORMAL) : score=66.38% | T1-T4=0.00% | T5-T6=7.65% | T7=92.35%
+      fins anticipées : Éveil 1.2% | Sommeil 6.4% ; score par taille : 4J 66.4%
+Machine : PyPy 3.11.17, 4 cœurs, 1025 s, code 0
