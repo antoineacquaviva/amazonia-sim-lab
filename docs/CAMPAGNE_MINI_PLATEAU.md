@@ -1,5 +1,7 @@
 # Campagne du mini-plateau des fins anticipées (1er janvier 2027)
 
+> **À lire d'abord (ajouté après la seconde campagne, le 1er janvier 2027 au soir).** Trois conclusions de cette page ne tiennent plus : les points 2, 3 et 4 de « Ce que la campagne montre ». L'Éveil ne résistait qu'à une recette maladroite, et la recette de Rêves ne faisait jeu égal qu'avec un « meilleur joueur » à qui personne n'avait appris à viser une fin. Les chiffres restent exacts pour les joueurs d'alors ; les joueurs ont changé. Résultats à jour et réglage recommandé : `docs/CAMPAGNE_2_MINI_PLATEAU.md`.
+
 Première campagne de la branche `feat/mini-plateau-fins-anticipees`, jouée en tir à la demande sur GitHub (PyPy). Règles : `docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 7. Joueurs et recettes : `docs/JOURNAL_DES_BOTS.md`, essais 17 et 18. Rien n'est décidé ici : ce sont des mesures, un levier bougé à la fois.
 
 ## Ce qui a été joué
@@ -65,9 +67,9 @@ Dans chaque case : **fins par l'Éveil + fins par le Sommeil · Arbres sauvés**
 ## Ce que la campagne montre
 
 1. **Aucune fin avant le Tour 5 tant que la zone B fait 5.** Avec une zone B de 4, il en revient pour tous les profils, jusqu'à 9 % pour la recette de Rêves complète.
-2. **Le meilleur joueur est dans la cible au réglage de départ** : 22 % de fins anticipées (16 par l'Éveil, 6 par le Sommeil), pour une cible de 15 à 35 %.
-3. **L'Éveil résiste aux recettes.** Les deux chaînes finissent 8 et 14 % de leurs parties et sauvent 42 et 44 % des Arbres, loin derrière la table attentive (58 %). La table qui vise l'Éveil l'obtient dans 17 % des parties, au prix de 1,6 point d'Arbres.
-4. **Le Sommeil ne résiste pas encore.** La recette de Rêves complète finit 43 % de ses parties par le Sommeil et sauve 64,4 % des Arbres, contre 63,6 % pour le meilleur joueur. Sans fin anticipée elle est à 60,8 % : c'est la fin anticipée qui lui donne ses 3,6 points.
+2. *(Dépassé.)* **Le meilleur joueur est dans la cible au réglage de départ** : 22 % de fins anticipées (16 par l'Éveil, 6 par le Sommeil), pour une cible de 15 à 35 %.
+3. *(Dépassé.)* **L'Éveil résiste aux recettes.** Les deux chaînes finissent 8 et 14 % de leurs parties et sauvent 42 et 44 % des Arbres, loin derrière la table attentive (58 %). La table qui vise l'Éveil l'obtient dans 17 % des parties, au prix de 1,6 point d'Arbres.
+4. *(Dépassé pour la comparaison avec le meilleur joueur.)* **Le Sommeil ne résiste pas encore.** La recette de Rêves complète finit 43 % de ses parties par le Sommeil et sauve 64,4 % des Arbres, contre 63,6 % pour le meilleur joueur. Sans fin anticipée elle est à 60,8 % : c'est la fin anticipée qui lui donne ses 3,6 points.
 5. **Les pions Oubli ferment la faille du jeu de base.** Sur sept tours sans fin anticipée, la recette complète passe de 72,9 % d'Arbres sauvés sans pions à 60,8 % avec cinq pions ; le meilleur joueur passe de 66,1 à 63,1 %, la table attentive ne bouge pas.
 6. **Le nombre de pions pèse lourd.** Un sixième pion, en case 6, remonte la recette complète à 70 % de fins et 72,8 % d'Arbres. Un pion de moins (quatre) la ramène à 10 % et 58,3 %, mais ferme le Sommeil au meilleur joueur et lui coûte 2 points.
 7. **La taille de la zone Sommeil règle la recette sans toucher à l'Éveil.** À 4 : 60 % de fins pour la recette complète. À 5 : 43 %. À 6 : 13 %, et 61,8 % d'Arbres, sous le meilleur joueur. À 5 / 5 / 6 / 6 selon la taille de la table : 18 %. Mais à 6 emplacements, le meilleur joueur n'obtient plus jamais le Sommeil.

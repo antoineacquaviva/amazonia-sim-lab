@@ -100,7 +100,7 @@ Condition d'arrêt en fin d'Assaut (après la case 6) : `remaining <= 0`, OU `re
 
 ## 5. Options du remaniement du 31 décembre 2026 (éteintes par défaut)
 
-Six options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 pour être mesurées en campagne. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Le détail des décisions et des hypothèses prises à l'écriture est dans `docs/JOURNAL_DECISIONS_REMANIEMENT.md`.
+Sept options de `GameConfig` : six décidées par l'auteur le 31 décembre 2026 pour être mesurées en campagne, la septième (`oubli_deux_peuples`) mise à l'essai le 1er janvier 2027. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Le détail des décisions et des hypothèses prises à l'écriture est dans `docs/JOURNAL_DECISIONS_REMANIEMENT.md`.
 
 | Option | Défaut | Allumée, ce que joue le moteur |
 | --- | --- | --- |
@@ -110,6 +110,7 @@ Six options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 pour �
 | `coups_d_eclat` | `True` | À `False`, le motif `S-Qualitatif` est ignoré : toute Parade et tout Oubli valent `-1`. |
 | `harpie_une_proie` | `False` | `#04` La Harpie féroce Oublie au plus 1 jeton par tour, quel que soit le nombre de Défenseurs présents (portée « de la table » et condition « seul sur sa case » inchangées). |
 | `piege_sur_demande` | `False` | *Tendre un Piège* (depuis la réserve ou par déplacement) n'est possible que sur une parcelle où se tient un Défenseur du Peuple auquel appartient le secteur. Les Cartes qui posent ou échangent un Piège et le Piège de départ ne changent pas. |
+| `oubli_deux_peuples` | `False` | Essai du 1er janvier 2027. Un Rêve n'Oublie que s'il est servi par deux Défenseurs de **Peuples différents**. Servi par deux Défenseurs du même Peuple, il glisse de deux cases sans Oublier, et aucun pion Oubli n'est retiré. Hypothèse à valider : l'exception de `#29` *L'Aïeule d'Écorce* (un Défenseur et le Tambour) est gardée. Les Cartes qui Oublient ne sont pas touchées. |
 
 `PlayerObservation` expose le second *Présage* (`central_bis_card_id`, `central_bis_remaining`, `central_bis_initial_steps`) et le compteur `palets_retires`. Le journal M0.1 ajoute `presage_bis_*` et `eveil_seuil_palets` aux métadonnées, `presage_bis_restant` et `palets_retires` à chaque tour, seulement quand l'option correspondante est allumée.
 
@@ -161,6 +162,8 @@ Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Tou
 | `zone_sommeil` | `(5, 5, 5, 5)` | Emplacements de la zone Sommeil ; `0` ferme cette fin. Réglage provisoire. |
 
 Les trois règles sont indépendantes : le jeton spécial et les pions Oubli appartiennent au jeu de base et se jouent sans le mini-plateau.
+
+**Réglage recommandé par la seconde campagne, non adopté** (`docs/CAMPAGNE_2_MINI_PLATEAU.md`) : `zone_a=(4, 4, 4, 4)`, `zone_b=(5, 5, 5, 5)`, `zone_eveil=(2, 2, 2, 2)`, `zone_sommeil=(5, 5, 5, 5)`, `pions_oubli=(1, 1, 1, 1, 1, 0)`, `jetons_par_gardien=2`, `jeton_usage_unique=False`. Les défauts du tableau restent ceux du premier essai tant que l'auteur n'a pas choisi.
 
 **Déroulé du jeton spécial.**
 1. **Consigne (1re ou 2e vague).** Un Défenseur tenu en main se pose sur l'emplacement libre d'un Gardien bâti : action `("PROTEGER", tuile)`, la même que pour la protection. Elle n'est offerte que si cette Carte Gardien porte encore un jeton (variante `jeton_reserve="PEUPLE"` : si son Peuple a encore un jeton en réserve). Le Gardien garde son pouvoir.

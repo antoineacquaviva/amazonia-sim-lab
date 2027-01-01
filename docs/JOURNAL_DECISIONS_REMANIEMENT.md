@@ -162,7 +162,7 @@ Ces décisions remplacent H14.1 (le marqueur suit le joueur) et H14.6 (l'emplace
 
 ## 8. Séance du 1er janvier 2027 — le mini-plateau des fins anticipées
 
-Écrit dans le moteur le 1er janvier 2027, sur le « go » de l'auteur, en options éteintes par défaut, sur la branche `feat/mini-plateau-fins-anticipees` (`docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 7). Les joueurs simulés ne sont pas encore adaptés et aucune campagne n'est lancée.
+Écrit dans le moteur le 1er janvier 2027, sur le « go » de l'auteur, en options éteintes par défaut, sur la branche `feat/mini-plateau-fins-anticipees` (`docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 7). Deux campagnes ont suivi le même jour : `docs/CAMPAGNE_MINI_PLATEAU.md`, puis `docs/CAMPAGNE_2_MINI_PLATEAU.md`, qui corrige trois conclusions de la première.
 
 ### 8.1 Ce qui a conduit à cette règle
 
@@ -189,8 +189,24 @@ Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
 | 32 | Les cinq Cartes à exceptions (décision 20) restent hors des premiers tests. | — |
 | 33 | **Les jetons appartiennent au Gardien** : chaque Carte Gardien apporte ses **deux** jetons, que n'importe quel joueur peut venir prendre en y mettant un Défenseur en consigne. Les deux jetons par Peuple sont gardés en variante. | `jeton_reserve`, `jetons_par_gardien` |
 
+### 8.2 bis Le « go » de la seconde campagne (17 h 26)
+
+L'auteur a demandé un plan pour explorer la règle, tous ses réglages et tous les leviers, puis une nouvelle campagne avec les joueurs et les recettes les mieux adaptés. Il l'a validé « sans aucune réserve ». Ce « go » a été lu comme couvrant les six étapes, de la mesure de la menace à la confirmation sur des parties neuves ; le choix du réglage lui revient.
+
+Critères de réussite, fixés avant de voir les chiffres :
+
+| N° | Critère | Cible |
+| --- | --- | --- |
+| C1 | Meilleur joueur, fins anticipées | 15 à 35 % |
+| C2 | Fins avant le Tour 5 | aucune |
+| C3 | Table qui vise une fin dès le Tour 1 | jusqu'à une fois sur deux, « du moment que ça ne les amène pas à faire du jeu contre nature » |
+| C4 | Viser une fin sans l'obtenir | 2 points d'Arbres perdus au plus, fins coupées |
+| C5 | Recettes automatiques | sous le meilleur joueur en Arbres sauvés |
+| C6 | Fins à 6 joueurs contre 3 joueurs | du simple au double au plus |
+
 ### 8.3 Hypothèses prises à l'écriture — à valider
 
+- **H34.1. Oubli par deux Peuples différents** (`oubli_deux_peuples`, mis à l'essai sur une question de l'auteur) : deux Défenseurs du même Peuple font glisser le Rêve de deux cases sans Oublier, et aucun pion n'est retiré. L'exception de `#29` *L'Aïeule d'Écorce* (un Défenseur et le Tambour) est gardée. Les Cartes qui Oublient ne sont pas touchées. La campagne n'y voit aucun intérêt : l'option peut être abandonnée.
 - **H27.1. Un jeton porte le nom de son Gardien.** Le jeton pris sur un Gardien est lié au Défenseur qui y attend : c'est ce Défenseur qui revient quand ce jeton quitte le jeu.
 - **H27.2. Le jeton n'est pas un Défenseur.** Il n'accompagne pas le Duel (un Duel resté seul avec un jeton vaut 0), ne compte pas pour le Piège sur demande ni pour Tenir, et ne fait aucune action d'Accalmie (S'infiltrer, Enraciner, Tendre un Piège).
 - **H27.3. Le jeton n'est jamais obligatoire.** Un joueur qui n'a plus que des jetons en main peut passer. Avec un Défenseur en main, il doit poser, le Défenseur ou le jeton.
@@ -215,9 +231,8 @@ Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
 
 ### 8.4 Ce qui n'est pas fait
 
-- Les joueurs simulés n'ont appris que l'essentiel (`docs/JOURNAL_DES_BOTS.md`, essais 16 et 17) : ils lisent la défense d'un jeton posé et savent qu'une Parade avec jeton remplit la zone Éveil ; ils ne surveillent pas la zone A et n'économisent pas les pions Oubli.
-- Les recettes de contrôle sont écrites. Celles des sondes sont reprises geste pour geste dans `bots/surcouches.py` (`S_REVES_SIMPLE`, `S_REVES_COMPLET`, `S_MIXTE`, `S_EVEIL`, plus `S_SOMMEIL`) et redonnent leurs chiffres. Les automates de `bots/routines_externes.py` (`C_CHAINE_SOBRE`, `C_REVES_SECRET`, `C_REVES_COMPLET`, `C_MIXTE`) sont des versions simplifiées, plus faibles côté Rêves.
-- Aucun chiffre n'est réglé : la campagne du 1er janvier 2027 mesure les leviers un à un.
+- **Le réglage n'est pas choisi.** La seconde campagne recommande une zone A de 4, une zone B de 5, une zone Éveil de 2 et une zone Sommeil de 5 à toutes les tables, avec un pion Oubli sur chacune des cases 1 à 5. Les valeurs par défaut du moteur n'ont pas bougé : elles attendent le choix de l'auteur.
+- **La dépense des pions ralentie en début de partie** n'est pas écrite : la règle était à choisir avec l'auteur, et la zone A de 4 suffit à tenir la recette de Rêves.
 - Les cinq Cartes à exceptions ne sont pas écrites.
 - Le livret n'est pas mis à jour.
 - Le registre des mesures n'est pas touché : aucune équivalence n'est déclarée pour cette branche (`AGENTS.md`, section 5). Options éteintes, les 653 parties témoins sont identiques.

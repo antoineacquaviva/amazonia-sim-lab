@@ -195,3 +195,36 @@ Les parties témoins n'incluent pas ces profils, comme pour les recettes : 653 p
 
 **À retenir.** Les automates `C_REVES_SECRET`, `C_REVES_COMPLET` et `C_MIXTE` de l'essai 17 restent inscrits, mais ce sont des versions simplifiées : pour juger la résistance du Sommeil, lire les profils `S_*`.
 
+### 19. Le joueur à projet et les recettes durcies (1er janv. 2027)
+
+**Pourquoi.** La première campagne comparait des recettes écrites pour une fin à un « meilleur joueur » (`B6_ROLLOUT`) à qui personne n'avait appris à en viser une. L'auteur l'a relevé. Il a donné son go pour apprendre les deux fins au meilleur joueur et pour écrire une recette d'Éveil aussi travaillée que celle des Rêves, avant de conclure sur les règles.
+
+**Ce qui bridait `B6_ROLLOUT`.** Il juge un coup en déroulant la partie jusqu'au bout, mais la politique qui joue ces parties imaginées ne tenait aucun plan, croyait encore qu'un Rêve Oublie sur une case sans pion, et laissait les pions libres se poser au hasard pendant la confirmation. Poser simplement les gestes de la recette de Rêves par-dessus lui le menait déjà de 63,6 à 66,6 % d'Arbres sauvés.
+
+**Ce qui a été fait.**
+- **`bots/projet.py`, les joueurs `B7_*`.** Même principe que `B6_ROLLOUT`, mais les parties imaginées sont celles d'une table qui suit une `Conduite` : parer d'abord sa machine secrète, garder la parcelle où un pion évite le plus de pertes, compléter la Parade d'un partenaire pendant la confirmation, bâtir à deux selon des paires fixes, tendre des Pièges, pousser un Rêve vers une case qui a encore un pion. Deux plans : `SOMMEIL` (Nids et Rêves tôt, mes deux pions sur le Rêve de ma case secrète) et `EVEIL` (la même chose, plus deux Gardiens, des consignes à tour de rôle, et le jeton joué sur la Parade la plus sûre).
+- **`B7_CHOIX`** compare les deux plans au début de chaque tour, sur les mêmes mondes et à partir de ce que toute la table voit : tous les sièges arrivent au même choix sans se parler. C'est désormais le **meilleur joueur**. `B7_SOMMEIL` et `B7_EVEIL` gardent le même plan du premier au dernier tour. `B7_*_SEC` jouent la conduite par habitude, sans anticiper.
+- **Recettes durcies** (`bots/surcouches.py`) : `R_REVES`, `R_EVEIL`, `R_JETONS` par-dessus un automate, `T_SOMMEIL` et `T_EVEIL` par-dessus la table attentive. Gestes nouveaux : parer sa machine avant de bâtir, bâtir aussi les autres Nids, pousser un Rêve vers un pion, consignes à tour de rôle, jeton posé chez un partenaire pendant la confirmation.
+- Réglages : recherche locale sur la politique seule (environ 200 parties par seconde), répétitions 10 à 17 des graines d'exploration, vérifiée sur 30 à 35. Les mesures de campagne utilisent les répétitions 0 à 2.
+
+**Contrôles.** Hors du jeu candidat, `B7_CHOIX` joue coup pour coup comme `B6_ROLLOUT`. Décision inchangée quand on rebat les tirages cachés des partenaires ; même plan pour tous les sièges ; symétrie par rotation et par miroir. 653 parties témoins identiques, les nouveaux profils n'y entrent pas.
+
+**Résultat** (197 tables ; zone A égale au nombre de joueurs, zone B de 5, zone Éveil de 2, zone Sommeil de 5, cinq pions) :
+
+| | Arbres sauvés, fins coupées | Arbres sauvés, avec les fins |
+| --- | --- | --- |
+| `B6_ROLLOUT` | 63,1 % | 63,6 % |
+| `B7_CHOIX` | 73,4 % | 74,8 % |
+| Table attentive | 57,5 % | 57,8 % |
+| `T_SOMMEIL` | 65,8 % | 66,8 % |
+| `R_REVES` | 64,1 % | 66,7 % |
+| `R_EVEIL` | 59,2 % | 62,6 % |
+
+**À retenir.**
+- Dix points séparent l'ancien et le nouveau meilleur joueur. Toute conclusion qui reposait sur « la recette fait jeu égal avec le meilleur joueur » est caduque.
+- La chaîne de la première campagne (`C_CHAINE_SOBRE`, 14 % d'Éveil) était une mauvaise recette d'Éveil. La recette durcie l'obtient près d'une fois sur deux au même réglage : l'Éveil ne « résistait » qu'à une recette maladroite.
+- `B7_*` est une borne haute : il calcule en moyenne des dés ce qu'aucune table ne calcule. Pour une table réelle, regarder aussi `T_*`.
+
+**Suite.** Joueurs et recettes sont gelés au commit `45851a4`. Ce qu'ils donnent à chaque réglage, et sur des parties neuves : `docs/CAMPAGNE_2_MINI_PLATEAU.md`.
+
+**Ce que les bots ne savent toujours pas faire.** Changer de plan en cours de tour ; compter les jetons restés sur une Carte ; choisir quel Gardien bâtir selon son pouvoir ; viser une fin à une exacte place près.
