@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5895 mesures, 410 calculs. 6 à jour, 0 à rejouer, 5889 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5896 mesures, 411 calculs. 6 à jour, 0 à rejouer, 5890 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -662,6 +662,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 ## tir-c2f-milieu
 
 1 janv. 2027 · historique · commit `191ae19` · `labo.py marche2-candidat --volet films-zones --plans naturel --profils-graines B7_CHOIX:1,B7_EVEIL:1,B7_SOMMEIL:1,B1_DEBUTANT:2,B3_ATTENTIF:3,T_EVEIL:3,T_SOMMEIL:3,R_EVEIL:3,R_REVES:3,R_JETONS:3,B7_EVEIL_SEC:3,B7_SOMMEIL_SEC:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[0,1,2,2,0,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, c2f-milieu`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 5713 parties |
+
+## tir-c2f-jeton1
+
+1 janv. 2027 · historique · commit `5a6ec2f` · `labo.py marche2-candidat --volet films-zones --plans naturel --profils-graines B7_CHOIX:1,B7_EVEIL:1,B7_SOMMEIL:1,B1_DEBUTANT:2,B3_ATTENTIF:3,T_EVEIL:3,T_SOMMEIL:3,R_EVEIL:3,R_REVES:3,R_JETONS:3,B7_EVEIL_SEC:3,B7_SOMMEIL_SEC:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"jetons_par_gardien":1} --question Mini-plateau, seconde campagne, c2f-jeton1`
 
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
