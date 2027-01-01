@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5756 mesures, 387 calculs. 6 à jour, 0 à rejouer, 5750 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5762 mesures, 388 calculs. 6 à jour, 0 à rejouer, 5756 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -16,6 +16,19 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
 | Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 37912 parties |
+
+## tir-mp3-essai-surc-fin
+
+1 janv. 2027 · historique · commit `16b1f55` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines X_B6_REVES:1,X_B6_REVES_DB:1,X_B6_D:1,X_B6_EVEIL:1,X_B6_EVEIL_KM:1,B6_ROLLOUT:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, mp3-essai-surc-fin`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 63.63 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_D | 63.60 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_EVEIL_KM | 63.06 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_EVEIL | 60.99 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES_DB | 65.23 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES | 66.62 %, descriptif | 197 parties |
 
 ## tir-mp2-usage-unique
 
