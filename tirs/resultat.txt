@@ -1,0 +1,15 @@
+Tir : labo.py marche2-candidat --volet films-zones --plans naturel --profils-graines B7_CHOIX:1,B7_EVEIL:1,B7_SOMMEIL:1,B1_DEBUTANT:2,B3_ATTENTIF:3,T_EVEIL:3,T_SOMMEIL:3,R_EVEIL:3,R_REVES:3,R_JETONS:3,B7_EVEIL_SEC:3,B7_SOMMEIL_SEC:3 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"piste_tactiques":"H1_ALTERNEE"}' --question 'Mini-plateau, seconde campagne, c2f-h1'
+Marche 2/3 [films-zones] : 5713 partie(s) en 1434.0 s | dnr=1207 | holdout_violations=0
+  B1_DEBUTANT (n=394, sept tours pleins) : score=50.02% ; films des zones dans le JSON
+  B3_ATTENTIF (n=591, sept tours pleins) : score=59.43% ; films des zones dans le JSON
+  B7_CHOIX (n=197, sept tours pleins) : score=74.88% ; films des zones dans le JSON
+  B7_EVEIL (n=197, sept tours pleins) : score=72.92% ; films des zones dans le JSON
+  B7_EVEIL_SEC (n=591, sept tours pleins) : score=64.39% ; films des zones dans le JSON
+  B7_SOMMEIL (n=197, sept tours pleins) : score=75.41% ; films des zones dans le JSON
+  B7_SOMMEIL_SEC (n=591, sept tours pleins) : score=69.22% ; films des zones dans le JSON
+  R_EVEIL (n=591, sept tours pleins) : score=59.96% ; films des zones dans le JSON
+  R_JETONS (n=591, sept tours pleins) : score=53.00% ; films des zones dans le JSON
+  R_REVES (n=591, sept tours pleins) : score=64.52% ; films des zones dans le JSON
+  T_EVEIL (n=591, sept tours pleins) : score=61.17% ; films des zones dans le JSON
+  T_SOMMEIL (n=591, sept tours pleins) : score=68.73% ; films des zones dans le JSON
+Machine : PyPy 3.11.17, 4 cœurs, 1434 s, code 0
