@@ -15,6 +15,7 @@ from bots.agents import (
 )
 from bots.automates import AUTOMATE_KINDS, make_automate_agent
 from bots.famille3 import FAMILLE3_KINDS, PRIME_EQUILIBRE_PCT, make_famille3_agent
+from bots.projet import PROJET_KINDS, make_joueur_projet
 from bots.routines_externes import ROUTINE_KINDS, make_routine
 from bots.search import SearchReferenceAgent
 from bots.surcouches import SURCOUCHE_KINDS, SURCOUCHES, envelopper
@@ -63,6 +64,8 @@ AGENT_KINDS: tuple[str, ...] = (
     *AUTOMATE_KINDS,
     # Recettes des deux études externes de robustesse (R00..R41, E1_*)
     *ROUTINE_KINDS,
+    # Le joueur par anticipation, avec un plan de table (mini-plateau des fins anticipées)
+    *PROJET_KINDS,
     # Tables à projet : un joueur du panel, plus les gestes d'une recette (mini-plateau des fins anticipées)
     *SURCOUCHE_KINDS,
     # 3e famille indépendante (déroulement moteur sans barème)
@@ -456,6 +459,18 @@ def make_agent(
 
     if kind in ROUTINE_KINDS:
         return make_routine(kind, bot_seed=bot_seed)
+
+    if kind in PROJET_KINDS:
+        return make_joueur_projet(
+            kind,
+            bot_seed=bot_seed,
+            objective=objective,
+            target_ratio=target_ratio,
+            convention_entraide=True if convention_entraide is None else bool(convention_entraide),
+            prime_equilibre_pct=(
+                PRIME_EQUILIBRE_PCT if prime_equilibre_pct is None else int(prime_equilibre_pct)
+            ),
+        )
 
     if kind in SURCOUCHE_KINDS:
         base = make_agent(

@@ -21,6 +21,7 @@ import json
 from pathlib import Path
 
 from bots import AGENT_KINDS, AUTOMATE_KINDS, FamilyRandomAgent, make_game_setup
+from bots.projet import PROJET_KINDS
 from bots.routines_externes import ROUTINE_KINDS
 from bots.surcouches import SURCOUCHE_KINDS
 from engine.assises import ALL_197_CIRCLES, ALL_394_STARTS, DIFFICULTIES, CircleSpec
@@ -51,6 +52,7 @@ _OTHER_KINDS: tuple[str, ...] = tuple(
     and k not in AUTOMATE_KINDS
     and k not in ROUTINE_KINDS
     and k not in SURCOUCHE_KINDS
+    and k not in PROJET_KINDS
 )
 
 

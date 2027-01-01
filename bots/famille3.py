@@ -272,6 +272,10 @@ class _Table:
         # Variantes où l'Étape 2 ne suit pas le fil ordinaire : le moteur la joue lui-même.
         self.exotique: bool = False if self.candidat else bool(cfg.preplan_wave2 or cfg.early_oiseaux_die or not cfg.tapir_clairiere)
 
+    def case_d_oubli(self, sim: GameState, col: int) -> bool:
+        """Un Rêve servi par deux Défenseurs Oublie-t-il sur cette case ? (point d'extension des joueurs à projet)"""
+        return col <= self.oubli_max
+
     def combat(self, sim: GameState, ms: int, mt: str, col: int) -> tuple[int, int] | None:
         """Parcelle et Force/Seuil du Combat que livrerait cette machine depuis la case `col` (None : aucun)."""
         ray = sim.rayons[ms]
@@ -281,7 +285,7 @@ class _Table:
         if mach.retiree or mach.anneaux >= 1 or (not self.candidat and mach.couchee):
             return None
         tuiles = sim.tiles
-        if col <= self.oubli_max:
+        if self.case_d_oubli(sim, col):
             for t in self.reves:
                 ts = tuiles[t]
                 if ts.reve_col == col and ts.status == STATUS_ACTIF and len(ts.occupants) >= 2:
@@ -527,7 +531,7 @@ class _Politique:
         if m is not None:
             mr, mp, seuil, col = m
             manque = seuil - t.defense(sim, mr, mp)
-            if manque > 0 and col <= t.oubli_max:
+            if manque > 0 and t.case_d_oubli(sim, col):
                 case = col
         else:
             mr = mp = -1
@@ -705,6 +709,24 @@ class _Politique:
                         return seau[0]
                     return seau[(u >> 8) % len(seau)]
         return legal[0]
+
+    def pose_par_defaut(
+        self,
+        vue: GameState,
+        s: int,
+        vague: int,
+        legal: tuple[Action, ...],
+        seaux: list[list[Action]],
+        poids: tuple[int, ...],
+    ) -> Action:
+        """Choix par défaut d'une vraie décision de pose : le coup de la politique, familles déjà rangées."""
+        return self.tirer(seaux, legal, poids, vue.tour, s, vague, premier=True)
+
+    def convenir(
+        self, base: GameState, provisoires: dict[int, Action], verrous: frozenset[int]
+    ) -> dict[int, Action]:
+        """Poses attendues à l'issue de la passe de confirmation, d'après les poses provisoires publiques."""
+        return _convention(base, self.t, provisoires, verrous, tie_seed=self.tie_seed)
 
     def de(self, sim: GameState, s: int) -> int:
         sd = sim.seat_draws[s]
@@ -1243,7 +1265,7 @@ class _Croyance:
                 for col in range(1, TRACK_LEN + 1):
                     w = INDICE_NEUTRE
                     cb = par_case[col - 1]
-                    if col in cases and col <= table.oubli_max:
+                    if col in cases and table.case_d_oubli(base, col):
                         w = INDICE_REVE_DE_LA_CASE
                     elif cb is not None:
                         cle = ms * 8 + cb[0]
@@ -1374,6 +1396,13 @@ class RolloutAgent:
         self.decisions_non_retrouvees: int = 0
 
     # --- Outils communs ---
+
+    def _table_de(self, cfg: GameConfig) -> _Table:
+        return _table(cfg)
+
+    def _politique_de(self, obs: PlayerObservation, table: _Table, base: GameState) -> _Politique:
+        """Politique de déroulement de cette décision (la même pour toutes, sauf chez les joueurs à projet)."""
+        return self._politique(table)
 
     def _politique(self, table: _Table) -> _Politique:
         pol = self._politiques.get(id(table))
@@ -1541,10 +1570,10 @@ class RolloutAgent:
     ) -> Action:
         if len(legal_actions) == 1:
             return legal_actions[0]
-        table = _table(obs.config)
+        table = self._table_de(obs.config)
         moi = obs.observer_seat
         base = _etat_de_base(obs, table)
-        pol = self._politique(table)
+        pol = self._politique_de(obs, table, base)
         confirmation = wave == 2 and bool(obs.tentative_wave2)
         h = self._hasard(obs, 3 if confirmation else wave)
         pol.semer(h.suivant())
@@ -1555,9 +1584,7 @@ class RolloutAgent:
         if confirmation:
             connues = dict(obs.tentative_wave2)
             if self.convention_entraide:
-                attendues = _convention(
-                    base, table, connues, frozenset(obs.wave2_locked_seats), tie_seed=self.bot_seed
-                )
+                attendues = pol.convenir(base, connues, frozenset(obs.wave2_locked_seats))
                 provisoires = {s: a for s, a in attendues.items() if s != moi}
             else:
                 attendues = dict(connues)
@@ -1598,7 +1625,7 @@ class RolloutAgent:
         seaux = pol.classer(vue, moi, legal_actions, confirmation=(table.candidat and confirmation))
         self._ordonner(vue, seaux)
         if defaut is None:
-            defaut = pol.tirer(seaux, legal_actions, poids, obs.tour, moi, wave, premier=True)
+            defaut = pol.pose_par_defaut(vue, moi, wave, legal_actions, seaux, poids)
         nb_candidats = CANDIDATS_POSE + self.budget
         candidats = [defaut]
         for a in self._selection(seaux, poids, nb_candidats):
@@ -1684,9 +1711,9 @@ class RolloutAgent:
         """Choix définitif, sauf pour une pose sans engagement ou une tuile ouverte seul : En réflexion."""
         if not self.convention_entraide:
             return True
-        table = _table(obs.config)
+        table = self._table_de(obs.config)
         base = _etat_de_base(obs, table)
-        pol = self._politique(table)
+        pol = self._politique_de(obs, table, base)
         pol.semer(1)
         seaux = pol.classer(base, obs.observer_seat, legal_actions)
         for f in _FAMILLES_REVISABLES:
@@ -1702,10 +1729,10 @@ class RolloutAgent:
     ) -> int:
         if dice[0] == dice[1]:
             return 0
-        table = _table(obs.config)
+        table = self._table_de(obs.config)
         moi = obs.observer_seat
         base = _etat_de_base(obs, table)
-        pol = self._politique(table)
+        pol = self._politique_de(obs, table, base)
         pol.semer(1)
         provisoires = dict(obs.tentative_wave2)
         vue = base
@@ -1772,9 +1799,9 @@ class RolloutAgent:
     def _decider_ouvert(self, obs: PlayerObservation, options: tuple[Any, ...]) -> Any:
         if len(options) == 1:
             return options[0]
-        table = _table(obs.config)
+        table = self._table_de(obs.config)
         base = _etat_de_base(obs, table)
-        pol = self._politique(table)
+        pol = self._politique_de(obs, table, base)
         h = self._hasard(obs, 6)
         pol.semer(h.suivant())
         probe = base.clone_fast()

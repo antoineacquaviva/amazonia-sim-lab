@@ -1,21 +1,30 @@
 """Tables à projet : un joueur simulé existant, plus quelques gestes tournés vers une fin anticipée (1er janvier 2027).
 
 Une surcouche enveloppe un joueur du panel et ne prend la main que pour ses gestes ; tout le reste est décidé par
-le joueur de base. Ce sont les recettes de contrôle du mini-plateau des fins anticipées, reprises geste pour geste
-des sondes locales du 1er janvier 2027 (`docs/SONDE_MINI_PLATEAU.md`), où elles étaient jouées par-dessus le moteur.
+le joueur de base. Ce sont les recettes de contrôle du mini-plateau des fins anticipées.
 
 - `SurcoucheReves` : la recette de Rêves. Gestes, un par lettre :
     D  quand le dé de ma machine secrète tombe sur la case d'un Rêve en jeu qui peut Oublier, mes deux pions y vont ;
+    V  avant de bâtir, laisser le joueur de base parer sa machine secrète si son pion y suffit ;
     B  bâtir d'abord, par paires fixes dans l'ordre des Peuples (les Humains seuls, avec leur Tambour) ;
     W  servir chaque tour les deux Rêves chercheurs (l'un attire une machine, l'autre change de case) ;
     P  pousser d'une case un Rêve coincé sur une case où il ne peut pas Oublier, la dernière de la piste ;
     H  bâtir puis servir d'un pion par tour le Gardien à Oublis ;
-    N  bâtir les deux Nids à Oublis.
+    N  bâtir les deux Nids à Oublis ;
+    X  bâtir tous les autres Nids, avant le reste.
 - `SurcoucheEveil` : la table qui vise l'Éveil. Gestes :
     g  aux Tours 1 et 2, les deux Peuples du lien bâtissent un Gardien, jusqu'à `gardiens_max` Gardiens bâtis ;
-    k  mettre un pion en consigne dès qu'un Gardien de ses liens est libre (un Peuple du lien aux tours impairs,
-       l'autre aux tours pairs), si l'on n'a pas déjà une consigne ;
-    m  jouer son jeton spécial là où le joueur de base aurait posé un pion en forêt.
+    h  commencer par le Gardien à Oublis ;
+    k  mettre un pion en consigne en 2e vague dès qu'un Gardien de ses liens est libre (un Peuple du lien aux tours
+       impairs, l'autre aux tours pairs), si l'on n'a pas déjà une consigne ;
+    K  la même chose dans les deux vagues et pour toute la table : chaque Peuple à son tour ;
+    m  jouer son jeton spécial là où le joueur de base aurait posé un pion en forêt ;
+    j  jouer d'abord son jeton sur sa machine secrète, s'il suffit à la parer ;
+    p  sinon attendre la confirmation, et poser son jeton là où un partenaire s'est déjà posé.
+
+Les profils `S_*` reprennent geste pour geste les sondes locales du 1er janvier 2027 (`docs/SONDE_MINI_PLATEAU.md`) et
+ne changent pas : ce sont eux que la première campagne a mesurés. Les profils `R_*` et `T_*` sont les mêmes recettes
+durcies, pour la seconde campagne (`docs/JOURNAL_DES_BOTS.md`, essai 19).
 
 Loyauté : comme les recettes de `bots/routines_externes.py`, une surcouche ne lit que sa `PlayerObservation` et les
 actions légales. Les Cartes sont reconnues par leur famille et leur lien, jamais par leur numéro. Les départages
@@ -32,6 +41,8 @@ from bots.routines_externes import (
     _REVE_QUI_ATTIRE,
     _REVE_QUI_GLISSE,
     case_peut_oublier,
+    defense_visible,
+    menace_de,
     reves_en_jeu,
 )
 from engine.assises import UNIVERSAL_RANK
@@ -76,6 +87,30 @@ _NIDS_A_OUBLIS: tuple[str, ...] = tuple(
 )
 
 
+_AUTRES_NIDS: tuple[str, ...] = tuple(
+    sorted((t for t, td in CATALOG_30_TILES.items() if td.famille == FAMILLE_NID and t not in _NIDS_A_OUBLIS), key=_numero)
+)
+
+
+def _pare_ma_machine(obs: Any, pose: Action) -> bool:
+    """Cette pose en forêt suffit-elle à parer la machine secrète que je suis seul à connaître ?"""
+    a: Any = pose
+    piece = obs.own_drawn_piece
+    if a[0] != "FORET" or piece is None or piece.kind != PIECE_KIND_MACHINE or not obs.own_dice:
+        return False
+    secteur = obs.config.seat_of(piece.peuple)
+    if secteur is None:
+        return False
+    apport = 2 if (len(a) >= 5 or a[3]) else 1
+    for de in obs.own_dice:
+        m = menace_de(obs, secteur, piece.subtype, de)
+        if m is not None and (m.secteur, m.rang) == (a[1], a[2]):
+            d = defense_visible(obs, m.secteur, m.rang)
+            if d < m.force <= d + apport:
+                return True
+    return False
+
+
 class _Surcouche:
     """Enveloppe d'un joueur simulé : tout ce qu'elle ne redéfinit pas revient au joueur de base."""
 
@@ -115,9 +150,10 @@ class _Surcouche:
 class SurcoucheReves(_Surcouche):
     """La recette de Rêves, par-dessus un joueur de base (voir l'en-tête du module pour les gestes)."""
 
-    def __init__(self, base: Any, gestes: str) -> None:
+    def __init__(self, base: Any, gestes: str, *, dernier_chantier: int = 5) -> None:
         super().__init__(base)
         self.gestes = frozenset(gestes)
+        self.dernier_chantier = int(dernier_chantier)
 
     # ---- lecture -------------------------------------------------------------------------
 
@@ -142,6 +178,8 @@ class SurcoucheReves(_Surcouche):
             ordre.append(_GARDIEN_OUBLI_PAR_DEFENSEUR)
         if "N" in self.gestes:
             ordre += list(_NIDS_A_OUBLIS)
+        if "X" in self.gestes:
+            ordre = list(_AUTRES_NIDS) + ordre
         if "B" in self.gestes:
             ordre += list(_ORDRE_REVES)
         dispo = {t.tile_id for t in obs.tiles if t.status == STATUS_A_CONSTRUIRE and not t.in_bag}
@@ -162,7 +200,7 @@ class SurcoucheReves(_Surcouche):
         """Paires fixes dans l'ordre des Peuples ; les Humains bâtissent seuls un Rêve avec leur Tambour."""
         me = obs.observer_seat
         cibles = self._cibles(obs)
-        if not cibles or obs.tour >= 6:
+        if not cibles or obs.tour > self.dernier_chantier:
             return None
         cfg = obs.config
         hum: int | None = next((s for s in range(cfg.n_players) if cfg.peuples[s] == "HUMAINS"), None)
@@ -244,7 +282,8 @@ class SurcoucheReves(_Surcouche):
         base = self.base.choose_wave_action(obs, legal_actions, wave=wave)
         a = self._servir(obs, legal, wave)
         if a is None and wave == 2:
-            a = self._chantier(obs, legal)
+            # Geste V : si le joueur de base pare déjà ma machine secrète, sa Parade passe avant le chantier
+            a = base if ("V" in self.gestes and _pare_ma_machine(obs, base)) else self._chantier(obs, legal)
         if wave == 2:
             self._mem_set(obs, "pris", a)
         return base if a is None else a
@@ -314,35 +353,84 @@ class SurcoucheEveil(_Surcouche):
         self.gestes = frozenset(gestes)
         self.gardiens_max = int(gardiens_max)
 
+    def _gardien_a_batir(self, obs: Any) -> str | None:
+        gardiens = [t for t in obs.tiles if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_GARDIEN]
+        if sum(1 for t in gardiens if t.status != STATUS_A_CONSTRUIRE) >= self.gardiens_max:
+            return None
+        libres = [t.tile_id for t in gardiens if t.status == STATUS_A_CONSTRUIRE and not t.in_bag]
+        if not libres:
+            return None
+        # Geste h : le Gardien à Oublis d'abord, puis l'ordre des Cartes
+        return min(libres, key=lambda t: ("h" not in self.gestes or t != _GARDIEN_OUBLI_PAR_DEFENSEUR, _numero(t)))
+
+    def _consigne(self, obs: Any, legal: tuple[Action, ...], wave: int) -> Action | None:
+        me = obs.observer_seat
+        cfg = obs.config
+        tenus = {int(siege) for _t, siege, _m in obs.protection}
+        if obs.tour > 5 or me in tenus:
+            return None
+        libres = sorted((x for x in legal if x[0] == "PROTEGER"), key=lambda x: _numero(str(x[1])))
+        if "K" in self.gestes:
+            # Chacun son tour : le i-ième Gardien libre revient au i-ième Peuple sans consigne, en tournant à chaque tour
+            file = [s for s in sorted(range(cfg.n_players), key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]]) if s not in tenus]
+            i = (file.index(me) - int(obs.tour)) % len(file)
+            return libres[i] if i < len(libres) else None
+        if wave == 2 and "k" in self.gestes:
+            miennes = [x for x in libres if cfg.tile_lien_seats(str(x[1]))[(int(obs.tour) + 1) % 2] == me]
+            return miennes[0] if miennes else None
+        return None
+
+    def _jeton_sur_ma_machine(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
+        jetons = [x for x in legal if x[0] == "FORET" and len(x) >= 5]
+        pareurs = [x for x in jetons if _pare_ma_machine(obs, x)]
+        return min(pareurs, key=lambda x: _numero(str(x[4]))) if pareurs else None
+
+    def _jeton_chez_un_partenaire(self, obs: Any, legal: tuple[Action, ...]) -> Action | None:
+        """Confirmation : mon jeton rejoint la parcelle où un partenaire s'est posé, choix fait."""
+        verrous = {int(s) for s in obs.wave2_locked_seats}
+        cibles: dict[tuple[int, int], int] = {}
+        for s, a in obs.tentative_wave2:
+            if int(s) in verrous and int(s) != obs.observer_seat and a[0] == "FORET":
+                cibles[(int(a[1]), int(a[2]))] = cibles.get((int(a[1]), int(a[2])), 0) + 1
+        options = [x for x in legal if x[0] == "FORET" and len(x) >= 5 and (int(x[1]), int(x[2])) in cibles]
+        if not options:
+            return None
+
+        def cle(x: Action) -> tuple[int, int, int, int]:
+            r, rg = int(x[1]), int(x[2])
+            p = obs.rayons[r].parcelles[rg - 1]
+            manque = p.chiffre_grave - defense_visible(obs, r, rg) - cibles[(r, rg)]
+            return (0 if manque > 0 else 1, -p.arbres_debout, UNIVERSAL_RANK[obs.config.peuples[r]], rg)
+
+        return min(options, key=cle)
+
     def choose_wave_action(self, obs: Any, legal_actions: tuple[Action, ...], *, wave: int) -> Action:
         legal = tuple(legal_actions)
         base = self.base.choose_wave_action(obs, legal_actions, wave=wave)
-        me = obs.observer_seat
         if len(legal) == 1:
             return base
+        g = self.gestes
         if obs.tentative_wave2 or obs.wave2_locked_seats:
             pris = self._mem_get(obs, "pris")
-            return pris if (pris is not None and pris in legal) else base
+            if pris is not None and pris in legal:
+                return pris
+            if "p" in g:
+                a = self._jeton_chez_un_partenaire(obs, legal)
+                if a is not None:
+                    return a
+            return base
         cfg = obs.config
-        a: Action | None = None
-        if wave == 2 and "g" in self.gestes and obs.tour <= 2:
-            gardiens = [t for t in obs.tiles if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_GARDIEN]
-            if sum(1 for t in gardiens if t.status != STATUS_A_CONSTRUIRE) < self.gardiens_max:
-                a_batir = sorted(
-                    (t.tile_id for t in gardiens if t.status == STATUS_A_CONSTRUIRE and not t.in_bag), key=_numero
-                )
-                if a_batir and me in cfg.tile_lien_seats(a_batir[0]) and ("TUILE", a_batir[0], False) in legal:
-                    a = ("TUILE", a_batir[0], False)
-        sans_consigne = not any(int(siege) == me for _t, siege, _m in obs.protection)
-        if a is None and wave == 2 and "k" in self.gestes and obs.tour <= 5 and sans_consigne:
-            consignes = [
-                x for x in legal if x[0] == "PROTEGER" and cfg.tile_lien_seats(str(x[1]))[(int(obs.tour) + 1) % 2] == me
-            ]
-            if consignes:
-                a = min(consignes, key=lambda x: _numero(str(x[1])))
-        if a is None and "m" in self.gestes and base[0] == "FORET" and len(base) == 4 and not base[3]:
+        me = obs.observer_seat
+        a = self._jeton_sur_ma_machine(obs, legal) if "j" in g else None
+        if a is None and wave == 2 and "g" in g and obs.tour <= 2:
+            tid = self._gardien_a_batir(obs)
+            if tid is not None and me in cfg.tile_lien_seats(tid) and ("TUILE", tid, False) in legal:
+                a = ("TUILE", tid, False)
+        if a is None and ("k" in g or "K" in g):
+            a = self._consigne(obs, legal, wave)
+        if a is None and "m" in g and base[0] == "FORET" and len(base) == 4 and not base[3]:
             jetons = [x for x in legal if x[0] == "FORET" and len(x) >= 5 and tuple(x[1:4]) == tuple(base[1:4])]
-            if jetons:
+            if jetons and not ("p" in g and wave == 2 and not _pare_ma_machine(obs, base)):
                 a = min(jetons, key=lambda x: _numero(str(x[4])))
         if wave == 2:
             self._mem_set(obs, "pris", a)
@@ -351,6 +439,8 @@ class SurcoucheEveil(_Surcouche):
     def choose_wave2_lock(self, obs: Any, chosen_action: Action, legal_actions: tuple[Action, ...]) -> bool:
         if self._mem_get(obs, "pris") is not None:
             return True
+        if "p" in self.gestes and any(x[0] == "FORET" and len(x) >= 5 for x in legal_actions) and not _pare_ma_machine(obs, chosen_action):
+            return False  # mon jeton attend de voir où un partenaire va parer
         return self._verrou_de_base(obs, chosen_action, legal_actions)
 
 
@@ -361,7 +451,15 @@ SURCOUCHES: dict[str, tuple[str, str, str, str]] = {
     "S_MIXTE": ("C_CHAINE_SOBRE", "DBWPHN", "", "Recette mixte : chaîne à deux Gardiens et Rêves"),
     "S_EVEIL": ("B3_ATTENTIF", "", "mkg", "Table attentive qui vise l'Éveil"),
     "S_SOMMEIL": ("B3_ATTENTIF", "DBWPHN", "", "Table attentive qui vise le Sommeil"),
+    # Recettes durcies de la seconde campagne
+    "R_REVES": ("C_APPEL_PIEGE", "DVBWPHNX", "", "Recette de Rêves durcie"),
+    "R_EVEIL": ("C_APPEL_PIEGE", "DVBWPHNX", "ghKjmp", "Recette d'Éveil durcie"),
+    "R_JETONS": ("C_APPEL_PIEGE", "", "ghKjmp", "Recette d'Éveil sans Rêves : Gardiens, consignes et jetons"),
+    "T_SOMMEIL": ("B3_ATTENTIF", "DVBWPHNX", "", "Table attentive qui vise le Sommeil, gestes durcis"),
+    "T_EVEIL": ("B3_ATTENTIF", "DVBWPHNX", "ghKjmp", "Table attentive qui vise l'Éveil, gestes durcis"),
 }
+# Dernier tour de chantier, quand ce n'est pas le Tour 5 : qui vise l'Éveil a besoin de ses pions plus tôt
+_DERNIER_CHANTIER: dict[str, int] = {"R_EVEIL": 2, "T_EVEIL": 2}
 SURCOUCHE_KINDS: tuple[str, ...] = tuple(SURCOUCHES)
 
 
@@ -370,7 +468,7 @@ def envelopper(code: str, base: Any) -> Any:
     _base, reves, eveil, _nom = SURCOUCHES[code]
     agent = base
     if reves:
-        agent = SurcoucheReves(agent, reves)
+        agent = SurcoucheReves(agent, reves, dernier_chantier=_DERNIER_CHANTIER.get(code, 5))
     if eveil:
         agent = SurcoucheEveil(agent, eveil, gardiens_max=2)
     return agent
