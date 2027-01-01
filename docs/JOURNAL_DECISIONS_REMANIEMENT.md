@@ -231,6 +231,7 @@ Critères de réussite, fixés avant de voir les chiffres :
 
 ### 8.4 Ce qui n'est pas fait
 
+- **Le critère C4 n'est pas tenu pour l'Éveil** au réglage recommandé : le viser sans l'obtenir coûte 3,0 ± 0,6 points d'Arbres au meilleur joueur, pour 2 au plus. Les cinq autres critères sont tenus.
 - **Le réglage n'est pas choisi.** La seconde campagne recommande une zone A de 4, une zone B de 5, une zone Éveil de 2 et une zone Sommeil de 5 à toutes les tables, avec un pion Oubli sur chacune des cases 1 à 5. Les valeurs par défaut du moteur n'ont pas bougé : elles attendent le choix de l'auteur.
 - **La dépense des pions ralentie en début de partie** n'est pas écrite : la règle était à choisir avec l'auteur, et la zone A de 4 suffit à tenir la recette de Rêves.
 - Les cinq Cartes à exceptions ne sont pas écrites.

@@ -4,16 +4,20 @@ Branche `feat/mini-plateau-fins-anticipees`, sur le « go » de l'auteur. Règle
 
 ## Réponse courte
 
-**Un seul réglage, le même à toutes les tables, tient les critères de l'auteur : zone A de 4, zone B de 5, zone Éveil de 2, zone Sommeil de 5, un pion Oubli sur chacune des cases 1 à 5, deux jetons par Gardien, repris s'ils ne parent pas.** Mesuré sur des parties neuves. Dans cette page, « zones 4 / 5 / 2 / 5 » se lit A / B / Éveil / Sommeil.
+**Un seul réglage, le même à toutes les tables, tient cinq des six critères de l'auteur : zone A de 4, zone B de 5, zone Éveil de 2, zone Sommeil de 5, un pion Oubli sur chacune des cases 1 à 5, deux jetons par Gardien, repris s'ils ne parent pas.** Le critère manqué : viser l'Éveil du premier au dernier tour coûte 3 points d'Arbres au meilleur joueur, soit un Arbre et demi sur une cinquantaine, au lieu de 2 points au plus. Aucun levier essayé ne le règle nettement. Tout est mesuré sur des parties neuves.
 
-| Critère validé par l'auteur | Cible | Mesuré | |
+| Critère validé par l'auteur | Cible | **Cinq pions**, cases 1 à 5, zones 4 / 5 / 2 / 5 | **Quatre pions**, cases 1 à 4, zones 4 / 5 / 2 / 4 |
 | --- | --- | --- | --- |
-| Meilleur joueur, fins anticipées | 15 à 35 % | 33 % (± 4), puis 31 % sur une seconde série | tenu |
-| Fins avant le Tour 5 | aucune | aucune | tenu |
-| Table qui vise une fin dès le Tour 1 | jusqu'à une fois sur deux | Éveil 37 % (de 31 à 52 % selon la taille de table), Sommeil 21 % pour le meilleur joueur ; une fois sur dix pour une table attentive | tenu |
-| Viser sans obtenir | 2 points d'Arbres perdus au plus | Sommeil : rien (-0,3 ± 0,8) ; Éveil : 2,2 ± 1,2 | à la limite pour l'Éveil |
-| Recettes automatiques | sous le meilleur joueur | 64,9 % d'Arbres au mieux, contre 75,1 % | tenu, 10 points d'écart |
-| Écart entre 3 et 6 joueurs | du simple au double au plus | 34 / 32 / 33 / 27 % à 3, 4, 5 et 6 joueurs | tenu |
+| Meilleur joueur, fins anticipées | 15 à 35 % | 33 %, puis 31 % | 27 %, puis 28 % |
+| Fins avant le Tour 5 | aucune | aucune | aucune |
+| Meilleur joueur qui vise une fin dès le Tour 1 | jusqu'à une fois sur deux | Éveil 37 puis 40 %, Sommeil 21 puis 21 % | Éveil 35 puis 36 %, Sommeil 22 puis 19 % |
+| Viser une fin sans l'obtenir (fins coupées) | 2 points d'Arbres perdus au plus | Éveil : **3,0 ± 0,6** ; Sommeil : 0,0 ± 0,5 | Éveil : **2,5 ± 0,7** ; Sommeil : -0,6 ± 0,6 |
+| Meilleure recette automatique, Arbres sauvés | sous le meilleur joueur | 64,9 % contre 75,1 % | 60,9 % contre 71,9 % |
+| Meilleur joueur, fins à 3, 4, 5 et 6 joueurs | du simple au double au plus | 34 / 32 / 33 / 27 % | 34 / 31 / 27 / 24 % |
+
+« Zones 4 / 5 / 2 / 5 » se lit A / B / Éveil / Sommeil. Le second chiffre vient d'une seconde série de parties neuves. Marges : 4 points pour les fins du meilleur joueur toutes tables réunies, 5 points par taille de table.
+
+**Recommandation : cinq pions.** Quatre pions ne ramènent pas le coût de l'Éveil sous la cible de façon sûre. Ils rendent le jeu plus dur de 3 points pour le meilleur joueur, et une table attentive ne gagne plus rien à viser l'Éveil. Leur avantage : la recette de Rêves dépasse moins la table attentive sans plan (environ 3 points au lieu de 7).
 
 ## Ce que cette campagne corrige dans la première
 
@@ -31,10 +35,10 @@ Trois conclusions de `docs/CAMPAGNE_MINI_PLATEAU.md` ne tiennent plus.
 | `c2v-*` | 12 | 68 556 | Étape 5, vraies parties : douze jeux de tailles de zones |
 | `c2x-*`, `c2y-*` | 16 | 85 892 | Étape 5, vraies parties : les autres leviers croisés avec une zone A de 4 |
 | `c2d-*` | 2 | 11 426 | Étape 5, deux finalistes en Difficile |
-| `c2c-*` | 6 | 39 006 | Étape 6, parties neuves (graine de base 20270102) : quatre réglages, et les sept tours pleins |
+| `c2c-*` | 10 | 48 462 | Étape 6, parties neuves (graines de base 20270102, 20270104 et 20270105) : quatre réglages, et les sept tours pleins qui mesurent le coût d'un projet |
 | `c2t3-*` à `c2t6-*` | 15 | 47 274 | Étape 6, parties neuves (graine de base 20270103), une taille de table à la fois |
 
-- **64 tirs, 326 423 parties**, plus les relevés de menace de l'étape 2. Graines d'exploration seulement (`holdout_violations=0` partout) : la réserve de la Marche 4 reste scellée.
+- **68 tirs, 335 879 parties**, plus les relevés de menace de l'étape 2. Graines d'exploration seulement (`holdout_violations=0` partout) : la réserve de la Marche 4 reste scellée.
 - **Tables** : les 197 départs naturels en Normal (20 tables à 3 joueurs, 45 à 4, 72 à 5, 60 à 6). Au criblage, une partie par table pour les trois versions du meilleur joueur, deux ou trois pour les autres. À la confirmation, deux ou trois parties par table pour le meilleur joueur, puis 288 à 315 parties par taille de table.
 - **Commande d'un tir** : `scripts/tir.py demander NOM -- marche2-candidat --volet v1a-socle --plans naturel --profils-graines … --config-json '{…}'`. Chaque constat se relit par `scripts/tir.py lire NOM`. L'option `--tailles 3` ne joue que les tables de cette taille.
 - **Le réglage recommandé, prêt à rejouer** (`--config-json`) :
@@ -193,15 +197,27 @@ Taille par taille, sur de nouvelles parties encore. **Fins anticipées · Arbres
 | Quatre pions, 4 / 5 / 2 / 4 | Recette de Rêves | 8 · 60,3 | 13 · 60,3 | 17 · 61,2 | 7 · 59,5 |
 | Quatre pions, 4 / 5 / 2 / 4 | Recette de jetons | 37 · 55,8 | 23 · 55,4 | 11 · 53,3 | 4 · 52,2 |
 
-Sept tours pleins, fins coupées, pour lire ce que coûte un projet qui n'aboutit pas :
+### Ce que coûte un projet qui n'aboutit pas
+
+Sept tours pleins, fins coupées, au réglage de chaque finaliste. Six parties par table pour le meilleur joueur et pour l'Éveil, trois pour les autres lignes :
+
+| Points d'Arbres sauvés, sept tours pleins | Cinq pions | Quatre pions |
+| --- | --- | --- |
+| Meilleur joueur qui vise l'Éveil, face au meilleur joueur | −3,0 ± 0,6 | −2,5 ± 0,7 |
+| Meilleur joueur qui vise le Sommeil, face au meilleur joueur | 0,0 ± 0,5 | +0,6 ± 0,6 |
+| Table attentive qui vise l'Éveil, face à la table attentive | +1,7 ± 1,0 | −0,1 ± 0,9 |
+| Table attentive qui vise le Sommeil, face à la table attentive | +8,4 ± 1,0 | +5,6 ± 0,9 |
+
+- **Viser le Sommeil ne coûte rien.** Viser l'Éveil dépasse la cible de 2 points chez le meilleur joueur, avec cinq pions ; avec quatre, la mesure ne permet pas de trancher.
+- **Avec cinq pions, une table attentive gagne à se donner un projet**, même si la fin ne vient pas. Avec quatre, ce gain disparaît pour l'Éveil.
+- Une première série (zones du départ, tableau suivant) donnait 2,2 points avec cinq pions et 1,4 avec quatre. Les séries plus longues, au bon réglage, donnent plus.
+
+Arbres sauvés en %, fins coupées, avec les zones du départ et tous les joueurs :
 
 | Arbres sauvés, % | Meilleur joueur | Meilleur joueur, vise l'Éveil | Meilleur joueur, vise le Sommeil | Table attentive, vise l'Éveil | Table attentive, vise le Sommeil | Recette d'Éveil | Recette de Rêves | Recette de jetons | Table attentive |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Cinq pions, sept tours pleins | 73,6 | 71,5 | 74,0 | 59,6 | 66,4 | 59,1 | 63,6 | 52,2 | 57,0 |
 | Quatre pions, sept tours pleins | 70,8 | 69,4 | 70,7 | 57,2 | 63,3 | 57,0 | 59,8 | 52,2 | 56,5 |
-
-- Viser le Sommeil sans l'obtenir ne coûte rien au meilleur joueur. Viser l'Éveil lui coûte 2,2 ± 1,2 points.
-- **Une table attentive gagne à se donner un projet**, même sans l'obtenir : 2,6 ± 1,0 points avec l'Éveil, 9,4 ± 1,0 avec le Sommeil.
 
 ### Jeu contre nature ? Ce que fait chaque table
 
@@ -246,7 +262,7 @@ Les fins anticipées y sont moitié moins fréquentes, sans aucune fin avant le 
 
 ## Ce qui revient à l'auteur
 
-1. **Adopter ou non le réglage unique** (4 / 5 / 2 / 5, cinq pions), avec ou sans la retouche à 3 joueurs.
+1. **Adopter ou non le réglage à cinq pions** (4 / 5 / 2 / 5), avec ou sans la retouche à 3 joueurs, et dire si 3 points perdus en visant l'Éveil sont acceptables.
 2. **Sur qui caler la fréquence des fins ?** Le réglage est calé sur le meilleur joueur. Une table attentive qui vise une fin dès le Tour 1 ne l'obtient qu'une fois sur dix. Avec la zone A du départ (égale au nombre de joueurs), elle l'obtient environ une fois sur cinq, mais le meilleur joueur finit alors tôt plus d'une partie sur deux.
 3. **Abandonner trois pistes** qui n'apportent rien aux fins anticipées : l'Oubli par deux Peuples, la place des pions selon la menace, la dépense des pions ralentie en début de partie. La dernière n'a pas été écrite : avec une zone A de 4, le Sommeil de la recette est déjà tombé de 40 à 18 %.
 
@@ -255,7 +271,6 @@ Les fins anticipées y sont moitié moins fréquentes, sans aucune fin avant le 
 - **Le meilleur joueur est une borne haute.** Il calcule en moyenne des dés ce qu'aucune table ne calcule. Une vraie table se situe entre lui et la table attentive.
 - **Un joueur plus calculateur finirait peut-être plus souvent tôt.** Avec deux fois plus d'anticipation, le meilleur joueur passe de 33 à 40 % de fins (écart de 6,6 ± 8,5 points, donc pas établi) sans sauver plus d'Arbres. Une seule série de 197 parties.
 - **Une partie par table au criblage** : les fins du meilleur joueur s'y lisent à 6 ou 7 points près, ses Arbres à moins de 2 points près. L'exemple des quatre pions montre que ces écarts peuvent fondre à la confirmation. À la confirmation : 4 points près pour les fins, 5 points près par taille de table.
-- **Le coût d'un projet qui n'aboutit pas** a été mesuré avec la zone A du départ, pas avec une zone A de 4.
 - **Les fins lues dans les films** sont exactes pour les recettes et sous-estiment le meilleur joueur, qui s'adapte aux zones.
 - **Hors des fins anticipées, la recette de Rêves reste 6,6 ± 1,2 points au-dessus d'une table attentive sans plan.** Elle n'est plus au-dessus du meilleur joueur, mais les Rêves restent la voie la plus rentable du jeu.
 - La recette d'Éveil se rabat environ deux fois par partie sur son poste de garde, faute de place sur la parcelle voulue (compteur `decisions_non_retrouvees`). Aucun autre profil n'est concerné, sauf la recette de jetons, une fois toutes les douze parties.
