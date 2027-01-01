@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5642 mesures, 367 calculs. 6 à jour, 0 à rejouer, 5636 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5649 mesures, 368 calculs. 6 à jour, 0 à rejouer, 5643 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -36,6 +36,20 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_CYCLE | 41.81 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_REVES_COMPLET | 57.69 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_REVES_SECRET | 55.66 %, descriptif | 591 parties |
+
+## tir-mp1-sans-pions
+
+1 janv. 2027 · historique · commit `28fb6b1` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B3_ATTENTIF:3,B6_ROLLOUT:1,C_PROTEGE_CYCLE:3,C_CHAINE_SOBRE:3,C_REVES_SECRET:3,C_REVES_COMPLET:3,C_MIXTE:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":null,"mini_plateau":true,"sans_arret_presage":true} --question Mini-plateau des fins anticipees, reglage mp1-sans-pions`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 57.92 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B6_ROLLOUT | 66.13 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_CHAINE_SOBRE | 42.72 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_MIXTE | 43.39 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_CYCLE | 41.18 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_REVES_COMPLET | 60.44 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | C_REVES_SECRET | 57.14 %, descriptif | 591 parties |
 
 ## tir-mp1-sans-fin
 
