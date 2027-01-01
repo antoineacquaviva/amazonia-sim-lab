@@ -17,6 +17,7 @@ from bots.automates import AUTOMATE_KINDS, make_automate_agent
 from bots.famille3 import FAMILLE3_KINDS, PRIME_EQUILIBRE_PCT, make_famille3_agent
 from bots.routines_externes import ROUTINE_KINDS, make_routine
 from bots.search import SearchReferenceAgent
+from bots.projet import RolloutProjetAgent
 from bots.surcouches import SURCOUCHE_KINDS, SURCOUCHES, envelopper
 from bots.valuation import DEFAULT_WEIGHTS, ObjectiveMode, ValueWeights
 from engine.assises import UNIVERSAL_RANK, normalize_peuple
@@ -30,6 +31,12 @@ from engine.state import (
     RulesetProfile,
 )
 
+PROJET_KINDS: dict[str, tuple[tuple[str, ...], int]] = {
+    "B7_SOMMEIL": (("SOMMEIL",), 1),
+    "B7_SOMMEIL_X2": (("SOMMEIL",), 2),
+    "B7_SOMMEIL_X4": (("SOMMEIL",), 4),
+    "B7_SOMMEIL_X0": (("SOMMEIL",), 0),
+}
 AGENT_KINDS: tuple[str, ...] = (
     # Bornes & aléatoires
     "B0_FORET_SANS_DEFENSE",
@@ -63,6 +70,7 @@ AGENT_KINDS: tuple[str, ...] = (
     *AUTOMATE_KINDS,
     # Recettes des deux études externes de robustesse (R00..R41, E1_*)
     *ROUTINE_KINDS,
+    *PROJET_KINDS,
     # Tables à projet : un joueur du panel, plus les gestes d'une recette (mini-plateau des fins anticipées)
     *SURCOUCHE_KINDS,
     # 3e famille indépendante (déroulement moteur sans barème)
@@ -456,6 +464,10 @@ def make_agent(
 
     if kind in ROUTINE_KINDS:
         return make_routine(kind, bot_seed=bot_seed)
+
+    if kind in PROJET_KINDS:
+        plans, budget = PROJET_KINDS[kind]
+        return RolloutProjetAgent(bot_seed, plans=plans, budget=budget, objective=objective, target_ratio=target_ratio)
 
     if kind in SURCOUCHE_KINDS:
         base = make_agent(
