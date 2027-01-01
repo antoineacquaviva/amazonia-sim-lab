@@ -275,6 +275,8 @@ class GameConfig:
     coups_d_eclat: bool = True
     harpie_une_proie: bool = False
     piege_sur_demande: bool = False
+    # Essai du 1er janvier 2027 : un Rêve n'Oublie que s'il est servi par deux Peuples différents
+    oubli_deux_peuples: bool = False
     # Second remaniement (31 déc. 2026) : la protection du Gardien, éteinte par défaut
     protection_gardien: bool = False  # emplacement de protection sur chaque Gardien bâti ; le protégé compte double
     eveil_compte: str = "PARADES"  # PARADES (chaque Parade) | PROTEGES (chaque protégé d'une Parade réussie)
@@ -643,6 +645,7 @@ class GameConfig:
         object.__setattr__(self, "coups_d_eclat", bool(self.coups_d_eclat))
         object.__setattr__(self, "harpie_une_proie", bool(self.harpie_une_proie))
         object.__setattr__(self, "piege_sur_demande", bool(self.piege_sur_demande))
+        object.__setattr__(self, "oubli_deux_peuples", bool(self.oubli_deux_peuples))
         object.__setattr__(self, "protection_gardien", bool(self.protection_gardien))
         object.__setattr__(self, "eveil_compte", str(self.eveil_compte))
         object.__setattr__(self, "eveil_insectes", bool(self.eveil_insectes))

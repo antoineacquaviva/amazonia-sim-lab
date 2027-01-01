@@ -404,6 +404,23 @@ def test_la_case_6_suit_la_disposition_des_pions() -> None:
     assert st0.rayons[0].machine(MACHINE_BULLDOZER).track_col == 6
 
 
+def test_oubli_par_deux_peuples_differents() -> None:
+    """Essai `oubli_deux_peuples` : deux Défenseurs du même Peuple font glisser le Rêve, sans Oublier."""
+    assert _cfg(CERCLE.peuples).oubli_deux_peuples is False
+    for deux_peuples, meme_peuple, oublie in ((True, False, True), (True, True, False), (False, True, True)):
+        st, reve, a = _etat_reve(PIONS, 4, oubli_deux_peuples=deux_peuples)
+        if meme_peuple:
+            b = st.tiles[reve].occupants[1]
+            st.tiles[reve].occupants[:] = [a, a]
+            st.hands[a] -= 1
+            st.hands[b] += 1
+        moteur._step3_reve_col(st, 4)
+        assert st.fins is not None
+        assert (st.rayons[0].machine(MACHINE_BULLDOZER).track_col == 0) is oublie
+        assert (st.fins.pions_oubli[3] == 0) is oublie
+        assert st.tiles[reve].reve_col == 2 and not st.tiles[reve].occupants, "il glisse de deux cases dans tous les cas"
+
+
 def test_sans_fin_sommeil_le_pion_va_dans_la_boite() -> None:
     st, _, _ = _etat_reve(PIONS, 2)
     moteur._step3_reve_col(st, 2)

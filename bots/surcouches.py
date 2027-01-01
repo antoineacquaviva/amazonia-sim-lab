@@ -40,9 +40,11 @@ from bots.routines_externes import (
     _GARDIEN_OUBLI_PAR_DEFENSEUR,
     _REVE_QUI_ATTIRE,
     _REVE_QUI_GLISSE,
+    aide_attendue,
     case_peut_oublier,
     defense_visible,
     menace_de,
+    reve_servi,
     reves_en_jeu,
 )
 from engine.assises import UNIVERSAL_RANK
@@ -231,8 +233,14 @@ class SurcoucheReves(_Surcouche):
             if case is not None and case_peut_oublier(obs, case):
                 for t in reves:
                     a: Action = ("TUILE", t.tile_id, False)
+                    if cfg.oubli_deux_peuples and me in t.occupants:
+                        continue  # mon second pion n'y servirait à rien : il faut un autre Peuple
                     if t.reve_col == case and len(t.occupants) < 2 and a in legal:
                         return a
+            if cfg.oubli_deux_peuples and wave == 2:
+                tid = aide_attendue(obs, reves).get(me)
+                if tid is not None and ("TUILE", tid, False) in legal:
+                    return ("TUILE", tid, False)
         if "W" in self.gestes:
             for t in reves:
                 if t.tile_id not in (_REVE_QUI_ATTIRE, _REVE_QUI_GLISSE) or len(t.occupants) >= 2 or me in t.occupants:
@@ -308,7 +316,7 @@ class SurcoucheReves(_Surcouche):
         couvertes = {
             t.reve_col
             for t in reves_en_jeu(obs)
-            if len(t.occupants) >= 2 and case_peut_oublier(obs, t.reve_col) and t.tile_id != tile_id
+            if reve_servi(obs, t) and case_peut_oublier(obs, t.reve_col) and t.tile_id != tile_id
         }
         machines = self._machines(obs)
         etat = {(s, mt): (col, pos) for s, mt, col, pos in machines}

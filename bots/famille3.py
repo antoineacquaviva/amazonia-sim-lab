@@ -98,6 +98,7 @@ from engine.state import (
     GameResult,
     GameState,
     PlayerObservation,
+    TileState,
     TurnCursor,
 )
 
@@ -272,6 +273,11 @@ class _Table:
         # Variantes où l'Étape 2 ne suit pas le fil ordinaire : le moteur la joue lui-même.
         self.exotique: bool = False if self.candidat else bool(cfg.preplan_wave2 or cfg.early_oiseaux_die or not cfg.tapir_clairiere)
 
+    def reve_servi(self, ts: TileState) -> bool:
+        """Ce Rêve porte-t-il les deux Défenseurs qui font Oublier ?"""
+        occ = ts.occupants
+        return len(occ) >= 2 and not (self.cfg.oubli_deux_peuples and occ[0] == occ[1])
+
     def case_d_oubli(self, sim: GameState, col: int) -> bool:
         """Un Rêve servi par deux Défenseurs Oublie-t-il sur cette case ? (point d'extension des joueurs à projet)"""
         return col <= self.oubli_max
@@ -288,7 +294,7 @@ class _Table:
         if self.case_d_oubli(sim, col):
             for t in self.reves:
                 ts = tuiles[t]
-                if ts.reve_col == col and ts.status == STATUS_ACTIF and len(ts.occupants) >= 2:
+                if ts.reve_col == col and ts.status == STATUS_ACTIF and self.reve_servi(ts):
                     return None  # le Rêve de cette case oubliera le jeton
         tac = sim.tactic_at(col)
         if self.candidat:

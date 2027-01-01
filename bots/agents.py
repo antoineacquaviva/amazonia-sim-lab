@@ -3312,6 +3312,7 @@ class HeuristicParameterizedAgent:
             and CATALOG_30_TILES[t.tile_id].famille == FAMILLE_REVE
             and 1 <= t.reve_col <= 5
             and len(t.occupants) >= 2
+            and not (obs.config.oubli_deux_peuples and t.occupants[0] == t.occupants[1])
         }
 
         def _cost(d: int) -> float:

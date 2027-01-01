@@ -74,6 +74,7 @@ from engine.state import (
     GameState,
     PlayerObservation,
     SeatDrawState,
+    TileState,
     TurnCursor,
 )
 
@@ -273,8 +274,14 @@ class PolitiqueProjet(_Politique):
                 for de in (sd.kept_die,) if sd.kept_die else sd.dice:
                     for tid, ts in reves:
                         a: Action = ("TUILE", tid, False)
+                        if cfg.oubli_deux_peuples and s in ts.occupants:
+                            continue  # mon second pion n'y servirait à rien : il faut un autre Peuple
                         if ts.reve_col == de and t.case_d_oubli(sim, de) and len(ts.occupants) < 2 and a in legal:
                             return a
+        if cfg.oubli_deux_peuples and vague == 2:
+            tid_aide = self._aide_attendue(sim, [x for x in reves if x[1].occupants]).get(s)
+            if tid_aide is not None and ("TUILE", tid_aide, False) in legal:
+                return ("TUILE", tid_aide, False)
         for tid, ts in reves:
             if tid not in (_REVE_QUI_ATTIRE, _REVE_QUI_GLISSE) or len(ts.occupants) >= 2 or s in ts.occupants:
                 continue
@@ -301,6 +308,21 @@ class PolitiqueProjet(_Politique):
                 ):
                     return a
         return None
+
+    def _aide_attendue(self, sim: GameState, servis: list[tuple[str, TileState]]) -> dict[int, str]:
+        """Essai `oubli_deux_peuples` : un pion seul sur un Rêve qui peut Oublier est un signal, le Peuple suivant le complète."""
+        t = self.t
+        signaleurs = {x for _tid, ts in servis for x in ts.occupants}
+        pris: dict[int, str] = {}
+        for tid, ts in sorted(servis, key=lambda x: x[1].reve_col):
+            if len(ts.occupants) != 1 or ts.tambour or not t.case_d_oubli(sim, ts.reve_col):
+                continue
+            i = t.sieges.index(ts.occupants[0])
+            suivants = [x for x in t.sieges[i + 1 :] + t.sieges[:i] if x not in pris]
+            aide = next((x for x in suivants if x not in signaleurs), suivants[0] if suivants else None)
+            if aide is not None:
+                pris[aide] = tid
+        return pris
 
     def _batir_un_gardien(self, sim: GameState, s: int, legal: tuple[Action, ...]) -> Action | None:
         co = self.conduite
@@ -474,7 +496,7 @@ class PolitiqueProjet(_Politique):
             sim.tiles[tid].reve_col
             for tid in t.reves
             if sim.tiles[tid].status == STATUS_ACTIF
-            and len(sim.tiles[tid].occupants) >= 2
+            and t.reve_servi(sim.tiles[tid])
             and t.case_d_oubli(sim, sim.tiles[tid].reve_col)
         }
         for verbe in ("OUBLIER", "OUBLI_ANNEAU", "ATTIRER"):

@@ -1229,6 +1229,9 @@ def _step3_reve_col(
         "#29", etiquette=ETIQ_ASSAUT
     )
     oubli_power = len(ts.occupants) + (1 if (aieule_active and ts.tambour) else 0)
+    if cfg.oubli_deux_peuples and len(ts.occupants) == 2 and ts.occupants[0] == ts.occupants[1]:
+        # Essai : deux Défenseurs du même Peuple font glisser le Rêve, sans Oublier
+        oubli_power = 1
     # Sans pions Oubli : jamais d'Oubli en case 6. Avec eux, la case n'a plus de règle à part : il faut un pion.
     col_permise = (1 <= col <= 5) if cfg.pions_oubli is None else pion_oubli_disponible(state, col)
     if oubli_power == 2 and col_permise:

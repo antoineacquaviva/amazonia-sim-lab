@@ -231,6 +231,32 @@ def case_peut_oublier(obs: Any, col: int) -> bool:
     return 1 <= col <= 5
 
 
+def reve_servi(obs: Any, t: Any) -> bool:
+    """Ce Rêve porte-t-il les deux Défenseurs qui font Oublier ? (de deux Peuples, avec `oubli_deux_peuples`)"""
+    return len(t.occupants) >= 2 and not (obs.config.oubli_deux_peuples and t.occupants[0] == t.occupants[1])
+
+
+def aide_attendue(obs: Any, libres: list[Any]) -> dict[int, str]:
+    """Essai `oubli_deux_peuples` : qui vient compléter quel Rêve, en 2e vague.
+
+    Un pion seul sur un Rêve qui peut Oublier est un signal. Le Peuple suivant, dans l'ordre universel, vient le
+    compléter ; on saute ceux qui ont eux-mêmes signalé un Rêve, sauf s'il ne reste qu'eux.
+    """
+    cfg = obs.config
+    ordre = sorted(range(cfg.n_players), key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]])
+    signaleurs = {int(s) for t in libres for s in t.occupants}
+    pris: dict[int, str] = {}
+    for t in sorted(libres, key=lambda t: t.reve_col):
+        if len(t.occupants) != 1 or t.tambour or not case_peut_oublier(obs, t.reve_col):
+            continue
+        i = ordre.index(int(t.occupants[0]))
+        suivants = [s for s in ordre[i + 1 :] + ordre[:i] if s not in pris]
+        aide = next((s for s in suivants if s not in signaleurs), suivants[0] if suivants else None)
+        if aide is not None:
+            pris[aide] = t.tile_id
+    return pris
+
+
 def reves_en_jeu(obs: Any) -> list[Any]:
     return sorted(
         (t for t in obs.tiles if CATALOG_30_TILES[t.tile_id].famille == FAMILLE_REVE and t.status == STATUS_ACTIF),
@@ -537,7 +563,7 @@ class RoutineAgent:
         if t is None or len(t.occupants) < 2:
             return None
         couvertes = {
-            x.reve_col for x in reves_en_jeu(obs) if x.tile_id != tile_id and len(x.occupants) >= 2 and case_peut_oublier(obs, x.reve_col)
+            x.reve_col for x in reves_en_jeu(obs) if x.tile_id != tile_id and reve_servi(obs, x) and case_peut_oublier(obs, x.reve_col)
         }
         machines = [
             (ray.seat, m.mtype, m.track_col, m.pos)
