@@ -141,3 +141,43 @@ Cinq options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 aprè
 `PlayerObservation` expose aussi `marqueurs` (par siège) et `proteges_sieges` ; le journal ajoute `marqueurs` à chaque tour.
 
 `PlayerObservation` expose `protection` (tuile, siège, marqué) et `proteges_foret` (parcelle, nombre de protégés sortis). Le journal M0.1 ajoute `protection_gardien`, `eveil_compte` et `eveil_insectes` aux métadonnées, `protection` à chaque tour, et les opérations `POSE_VAGUE1_PROTECTION`, `POSE_VAGUE2_PROTECTION`, `PROTECTION_MANQUEE`, `MARQUEUR_PROTEGE` et `SORTIE_PROTEGE`. L'invariant de conservation des Défenseurs compte les pions sous protection.
+
+## 7. Le mini-plateau des fins anticipées (règle à l'essai du 1er janvier 2027, éteinte par défaut)
+
+Neuf options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
+
+| Option | Défaut | Allumée, ce que joue le moteur |
+| --- | --- | --- |
+| `jeton_special` | `False` | Variante de la protection (exige `protection_gardien`, exclut `marqueur_jusqu_a_parade`) : le Défenseur posé sur un Gardien y reste **en consigne** et son joueur prend un **jeton spécial**. Voir le déroulé ci-dessous. |
+| `jetons_par_peuple` | `2` | Réserve de jetons spéciaux de chaque Peuple, pour toute la partie. |
+| `jeton_usage_unique` | `False` | Variante : tout jeton engagé en forêt quitte le jeu à la fin du tour, même sans Parade, et son Défenseur revient lui aussi. |
+| `pions_oubli` | `None` | Grille `[case 1, …, case 6]` de pions Oubli posés sur la Piste des Tactiques. Chaque Oubli retire un pion de sa case ; sans pion, plus d'Oubli. |
+| `mini_plateau` | `False` | Quatre zones : A, B, Éveil, Sommeil. La partie s'arrête quand B est pleine et qu'une zone de fin ouverte est pleine. Les *Présages* et leurs Jumelles sont hors jeu : aucun n'est tiré, même si `central_card_override` en nomme un. |
+| `zone_a` | `(3, 4, 5, 6)` | Emplacements de la zone A à `3J / 4J / 5J / 6J`. Réglage provisoire. |
+| `zone_b` | `(5, 5, 5, 5)` | Emplacements de la zone B. Réglage provisoire. |
+| `zone_eveil` | `(2, 2, 2, 2)` | Emplacements de la zone Éveil ; `0` ferme cette fin. Réglage provisoire. |
+| `zone_sommeil` | `(5, 5, 5, 5)` | Emplacements de la zone Sommeil ; `0` ferme cette fin. Réglage provisoire. |
+
+Les trois règles sont indépendantes : le jeton spécial et les pions Oubli appartiennent au jeu de base et se jouent sans le mini-plateau.
+
+**Déroulé du jeton spécial.**
+1. **Consigne (1re ou 2e vague).** Un Défenseur tenu en main se pose sur l'emplacement libre d'un Gardien bâti : action `("PROTEGER", tuile)`, la même que pour la protection. Elle n'est offerte que si son Peuple a encore un jeton en réserve. Le Gardien garde son pouvoir.
+2. **Ménage.** Le Défenseur reste sur le Gardien, en consigne. Son joueur prend un jeton de sa réserve (opération `JETON_PRIS`). L'emplacement reste occupé tant que ce jeton n'a pas quitté le jeu.
+3. **Pose du jeton, aux tours suivants.** Le jeton se pose seul, à la place d'un Défenseur, en forêt seulement : action `("FORET", secteur, parcelle, False, tuile)`, où `tuile` nomme le Gardien de sa consigne. Dans son propre secteur en 1re vague, sur toute parcelle boisée en 2e. Jamais avec le Duel. Il n'est jamais obligatoire : un joueur qui n'a plus que des jetons en main peut passer.
+4. **Assaut.** Un jeton vaut `+2 Défense` sur sa parcelle, seul ou non. Ce n'est pas un Défenseur : il n'accompagne pas le Duel, ne compte pas pour le Piège sur demande et ne fait aucune action d'Accalmie. À la première Parade réussie de sa parcelle, il est compté (opération `JETON_PARE`) ; il défend encore cette parcelle jusqu'au Ménage.
+5. **Ménage.** Un jeton qui a paré quitte le jeu, et son Défenseur revient en main (`RETOUR_CONSIGNE`). Un jeton qui n'a pas paré revient en main (`JETON_REPRIS`) ; avec `jeton_usage_unique`, il est défaussé (`JETON_DEFAUSSE`) et son Défenseur revient. Un Gardien retourné *À construire* rend son Défenseur, et son jeton non joué retourne à la réserve.
+
+**Pions Oubli.**
+- **Rêve.** Un Rêve servi par deux Défenseurs n'Oublie que si sa case porte un pion Oubli. Un seul pion est retiré, et toutes les machines de la case sont Oubliées (`PION_OUBLI`, `cause=REVE`). Sans machine sur la case, aucun pion n'est retiré. Sur une case sans pion, le Rêve glisse sans Oublier.
+- **Case 6.** Sans cette option, un Rêve n'Oublie jamais en case 6. Avec elle, la case n'a plus de règle à part : c'est la présence d'un pion qui décide.
+- **Cartes.** `#02`, `#04`, `#17`, `#19` et `#20` ne peuvent Oublier qu'un jeton Machine dont la case porte un pion ; elles en retirent un (`PION_OUBLI`, `cause=CARTE`). Les cibles sans pion ne sont pas proposées.
+- **Destination.** Le pion retiré va dans la zone Sommeil si elle est ouverte et s'il y reste une place, sinon dans la boîte.
+
+**Mini-plateau.**
+- **Fins ouvertes.** L'Éveil de la Forêt est ouvert s'il y a des Mammifères, des Reptiles ou des Oiseaux à la table ; le Sommeil du Patron, s'il y a des Humains ou des Entités. Les Insectes n'ouvrent rien.
+- **Zone A, pendant le tour.** Tout palet qui quitte un secteur, Arbre ou Souche, est compté dans A. Un Arbre abattu en Souche reste dans son secteur et ne compte pas.
+- **Zone Éveil.** Chaque jeton spécial qui réussit une Parade y prend une place, dès le début de la partie (`destination=ZONE_EVEIL`). Zone pleine ou fin fermée : il va dans la boîte.
+- **Fin de l'Assaut, après la case 6.** Si A est pleine, rien n'avance (`ZONE_A_PLEINE`). Sinon, un Arbre va dans B (`ARBRE_ZONE_B`) ; si B est déjà pleine, un Arbre va dans chaque zone de fin ouverte où il reste une place (`ARBRE_ZONE_EVEIL`, `ARBRE_ZONE_SOMMEIL`), mêlé aux jetons ou aux pions. A est vidée dans tous les cas.
+- **Arrêt.** Juste après, la partie s'arrête si B est pleine et si une zone de fin ouverte est pleine. Aux Tours 1 à 6, l'issue est `TRIOMPHE_EVEIL` ou `TRIOMPHE_SOMMEIL`, suivie de la Dernière Accalmie et du Décompte final habituel. Avec `continue_after_triomphe`, la prolongation jusqu'au Tour 7 est clonée comme pour les *Présages*.
+
+`PlayerObservation` expose `fins` (`None` tant que ces options sont éteintes) : réserve de jetons par siège, jetons sortis et perdus, jetons posés ce tour-ci par parcelle (pas encore parés, puis parés), pions Oubli restants par case, et le remplissage des zones A, B, Éveil et Sommeil. Un jeton « en main » est une consigne marquée de `protection` dont le jeton n'est pas posé. Le journal M0.1 ajoute `jeton_special`, `jetons_par_peuple`, `jeton_usage_unique`, `pions_oubli`, `mini_plateau` et la taille des quatre zones aux métadonnées, `fins` à chaque tour, et `jetons_speciaux=k` au détail des Combats. Les invariants vérifient la conservation des jetons spéciaux et des pions Oubli.

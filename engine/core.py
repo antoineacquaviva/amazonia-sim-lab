@@ -69,6 +69,7 @@ from engine.state import (
     TRACK_LEN,
     ConcertationCursor,
     DecisionRequest,
+    FinsState,
     GameMetrics,
     GameResult,
     GameState,
@@ -2826,6 +2827,7 @@ def reconstruct_open_state(obs: PlayerObservation) -> GameState:
     st.proteges_foret = dict(obs.proteges_foret)
     st.marqueurs = list(obs.marqueurs) if obs.marqueurs else [0] * cfg.n_players
     st.proteges_sieges = {k: list(v) for k, v in obs.proteges_sieges}
+    st.fins = None if obs.fins is None else FinsState.from_obs(obs.fins)
     st.fact_journal = None
     st.candidat_machine_flags = (
         {k: set(v) for k, v in obs.candidat_machine_flags}

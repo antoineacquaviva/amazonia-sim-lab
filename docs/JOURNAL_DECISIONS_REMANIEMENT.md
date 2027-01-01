@@ -159,3 +159,61 @@ Ces décisions remplacent H14.1 (le marqueur suit le joueur) et H14.6 (l'emplace
 ### 7.3 Sonde locale
 
 `docs/SONDE_JETON_SPECIAL.md` : méthode, chiffres et code de la sonde. Aucune campagne lancée.
+
+## 8. Séance du 1er janvier 2027 — le mini-plateau des fins anticipées
+
+Écrit dans le moteur le 1er janvier 2027, sur le « go » de l'auteur, en options éteintes par défaut, sur la branche `feat/mini-plateau-fins-anticipees` (`docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 7). Les joueurs simulés ne sont pas encore adaptés et aucune campagne n'est lancée.
+
+### 8.1 Ce qui a conduit à cette règle
+
+Trois sondes locales, détaillées dans `docs/SONDE_MINI_PLATEAU.md` :
+- le Sommeil ne résistait pas à une recette bâtie sur les Rêves (91 % de fins, 78 % d'Arbres sauvés, Seuils à 70 %) ;
+- l'Éveil par le jeton restait ouvert à une course aux Gardiens et aux jetons ;
+- une maquette du mini-plateau, jouée par-dessus le moteur, a ramené ces recettes sous le meilleur joueur simulé ou à son niveau, sans aucune fin avant le Tour 5.
+
+### 8.2 Décisions de l'auteur
+
+| N° | Décision | Option |
+| --- | --- | --- |
+| 21 | Les *Présages*, leurs Jumelles et le cran de la Jumelle sont **mis de côté** pendant l'essai. Deux fins anticipées : le Sommeil du Patron s'il y a un Peuple onirique à la table (Humains, Entités), l'Éveil de la Forêt s'il y a un Peuple d'animaux sauvages (Mammifères, Reptiles, Oiseaux). Un seul Peuple suffit, les Insectes n'ouvrent rien. Provisoire : à reprendre avec les Cartes *Présages*. | `mini_plateau` |
+| 22 | Les fins anticipées sont un **mode avancé** greffé sur le jeu, qui se joue sans elles. | — |
+| 23 | Un **mini-plateau** à emplacements : une zone pleine marque un Seuil atteint, et on n'y pose que des éléments qui existent dans le jeu de base. | `zone_*` |
+| 24 | **Zone A** : tout palet qui quitte un secteur, Arbre ou Souche, y est posé ; si elle est pleine, il va dans la boîte. Un Arbre abattu en Souche ne compte pas. | `zone_a` |
+| 25 | **À la fin de l'Assaut**, si A n'est pas pleine : un Arbre dans B, ou, si B est pleine, un Arbre dans chaque zone de fin ouverte, mêlé aux jetons ou aux pions ; il vient de la boîte s'il le faut. On vide A. | `zone_b` |
+| 26 | **Fin anticipée** quand B est pleine et qu'une zone de fin est pleine, vérifiée à la fin de l'Assaut. Décompte final habituel, avec la Repousse. | — |
+| 27 | **Jeton spécial** : celui qui réussit une Parade va dans la zone Éveil, dès le début de la partie ; toute Parade compte, même si elle tenait sans lui ; plusieurs jetons le même tour se posent tous ; zone pleine, il va dans la boîte. Sans fins anticipées, il est défaussé pour de bon : deux coups doubles par Peuple et par partie. | `jeton_special`, `jetons_par_peuple` |
+| 28 | Détails du jeton : le joueur le prend à la fin du tour où son Défenseur s'est posé sur le Gardien ; le jeton se pose seul, chez soi en première vague, partout en seconde ; après une Parade réussie le Défenseur en consigne revient à la fin du tour ; le pouvoir du Gardien continue ; pas de Duel avec le jeton. | — |
+| 29 | Un jeton qui ne pare pas est **repris en main** ; le jeton **à usage unique**, défaussé dès qu'il est engagé, est gardé en variante. | `jeton_usage_unique` |
+| 30 | **Pions Oubli** posés sur les cases de la Piste des Tactiques : un seul pion par Oubli, et toutes les machines de la case sont Oubliées ; case vide, plus d'Oubli ; un Rêve servi sur une case vide glisse sans Oublier ; les Cartes qui Oublient prennent un pion sur la case du jeton visé (a priori) ; la case 6 n'a plus de règle à part. Le pion retiré va dans la zone Sommeil, ou dans la boîte. | `pions_oubli`, `zone_sommeil` |
+| 31 | **Tous les chiffres sont des leviers à tester**, y compris la taille de A, que rien ne fixe au nombre de joueurs. | — |
+| 32 | Les cinq Cartes à exceptions (décision 20) restent hors des premiers tests. | — |
+
+### 8.3 Hypothèses prises à l'écriture — à valider
+
+- **H27.1. Un jeton porte le nom de son Gardien.** Le jeton pris sur un Gardien est lié au Défenseur qui y attend : c'est ce Défenseur qui revient quand ce jeton quitte le jeu.
+- **H27.2. Le jeton n'est pas un Défenseur.** Il n'accompagne pas le Duel (un Duel resté seul avec un jeton vaut 0), ne compte pas pour le Piège sur demande ni pour Tenir, et ne fait aucune action d'Accalmie (S'infiltrer, Enraciner, Tendre un Piège).
+- **H27.3. Le jeton n'est jamais obligatoire.** Un joueur qui n'a plus que des jetons en main peut passer. Avec un Défenseur en main, il doit poser, le Défenseur ou le jeton.
+- **H27.4. Un jeton qui a paré défend encore sa parcelle jusqu'au Ménage**, contre une seconde machine du même Assaut. Il n'est compté qu'une fois.
+- **H27.5. Parcelle vidée.** Le jeton qui s'y trouvait est traité au Ménage comme les autres : repris, ou défaussé avec la variante.
+- **H27.6. Gardien retourné « À construire »** : son Défenseur revient au Ménage, et son jeton non joué retourne à la réserve. **Gardien parti au sac** : le Défenseur en consigne y reste.
+- **H27.7. Pas de consigne sans jeton en réserve**, en comptant les consignes posées le même tour.
+- **H27.8. Deux Peuples sur le même emplacement dans la même vague** : règle H8.5, inchangée.
+- **H27.9. Compatibilité avec les *Présages*.** Sans mini-plateau et avec `eveil_compte="PROTEGES"`, chaque jeton qui pare avance le *Présage* d'Éveil d'un cran.
+- **H30.1. Un Rêve servi sur une case sans machine ne retire aucun pion.**
+- **H30.2. Cartes qui Oublient.** Les jetons Machine dont la case n'a plus de pion ne sont pas proposés ; si aucun ne reste, la Carte n'Oublie rien.
+- **H30.3. Un pion posé en case 6 y permet l'Oubli**, puisque la case n'a plus de règle à part.
+- **H25.1. Le tour où B se remplit ne donne rien aux zones de fin** : elles ne reçoivent un Arbre qu'à partir du bon tour suivant.
+- **H25.2. Zone de fin pleine** : l'Arbre en trop reste dans la boîte.
+- **H26.1. Les deux zones de fin pleines au même Assaut** : l'issue annoncée est l'Éveil.
+- **H21.1. Une zone de fin de taille 0 ferme cette fin**, pour mesurer l'autre seule.
+- **H21.2. Avec le mini-plateau, aucun *Présage* n'est tiré**, même si la configuration en nomme un.
+- **H31.1. Réglages par défaut provisoires**, issus des sondes : A égale au nombre de joueurs, B de 5, zone Éveil de 2, zone Sommeil de 5. La disposition des pions Oubli n'a pas de défaut : elle se donne (essais locaux avec un pion sur chacune des cases 1 à 5).
+
+### 8.4 Ce qui n'est pas fait
+
+- Les joueurs simulés ne connaissent pas ces règles : ils jouent le jeton comme l'ancien protégé qui compte double, lisent mal la défense d'un jeton déjà posé, ne surveillent pas la zone A et n'économisent pas les pions Oubli (`docs/JOURNAL_DES_BOTS.md`, essai 16).
+- Les recettes de contrôle des sondes (recette de Rêves, chaîne limitée, table qui vise l'Éveil) ne sont pas encore écrites dans `bots/routines_externes.py`.
+- Aucune campagne n'est jouée sur cette branche ; aucun chiffre n'est réglé.
+- Les cinq Cartes à exceptions ne sont pas écrites.
+- Le livret n'est pas mis à jour.
+- Le registre des mesures n'est pas touché : aucune équivalence n'est déclarée pour cette branche (`AGENTS.md`, section 5). Options éteintes, les 653 parties témoins sont identiques.

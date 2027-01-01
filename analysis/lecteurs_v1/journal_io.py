@@ -539,7 +539,25 @@ def validate_fact_journal(
                     ok_fin = False
                     anomalies.append("triomphe_etiquete_t7")
                 expected_fam = "EVEIL" if outcome == "TRIOMPHE_EVEIL" else "SOMMEIL"
-                if pres_id is None or (pres_fam is not None and pres_fam != expected_fam):
+                if meta.get("mini_plateau") is True:
+                    # Mini-plateau des fins anticipées : pas de Présage ; la zone B et la zone de la fin sont pleines
+                    nom_zone = "zone_eveil" if expected_fam == "EVEIL" else "zone_sommeil"
+                    tours_mp = raw.get("turns")
+                    fins_mp: Any = None
+                    if isinstance(tours_mp, (list, tuple)):
+                        for t_mp in reversed(tours_mp):
+                            if isinstance(t_mp, Mapping) and isinstance(t_mp.get("fins"), Mapping):
+                                fins_mp = t_mp["fins"]
+                                break
+                    if (
+                        not isinstance(fins_mp, Mapping)
+                        or not meta.get(nom_zone)
+                        or fins_mp.get("zone_b") != meta.get("zone_b")
+                        or fins_mp.get(nom_zone) != meta.get(nom_zone)
+                    ):
+                        ok_fin = False
+                        anomalies.append(f"triomphe_incompatible_mini_plateau:{outcome}")
+                elif pres_id is None or (pres_fam is not None and pres_fam != expected_fam):
                     ok_fin = False
                     anomalies.append(f"triomphe_incompatible_presage:{outcome}:{pres_fam}")
             if (

@@ -181,6 +181,15 @@ DEFAULT_TACTIQUES_PARAMS: tuple[tuple[str, int, int], ...] = (
 DEFAULT_REPOUSSE_SYMBOLS: tuple[int, int, int] = (1, 1, 2)
 
 
+
+def _grille_entiers(brut: Any, longueur: int, mini: int, nom: str) -> tuple[int, ...]:
+    """Normalise une grille d'entiers donnée en liste ou en tuple (réglages du mini-plateau)."""
+    if isinstance(brut, (str, bytes)) or not isinstance(brut, (list, tuple)):
+        raise TypeError(f"{nom} invalide : {brut!r} (attendu {longueur} entiers >= {mini})")
+    if len(brut) != longueur or any(not isinstance(x, int) or isinstance(x, bool) or x < mini for x in brut):
+        raise ValueError(f"{nom} invalide : {brut!r} (attendu {longueur} entiers >= {mini})")
+    return tuple(int(x) for x in brut)
+
 @dataclass(frozen=True, slots=True)
 class GameConfig:
     """Configuration immuable d'une partie v1.0-rc1 S1/S2."""
@@ -273,6 +282,16 @@ class GameConfig:
     jumelle_cran: bool = True  # à False, une Jumelle Enracinée n'offre plus le dernier cran d'un Présage
     # Variante de la protection : le marqueur rentre en main au Ménage et se garde jusqu'à une Parade réussie
     marqueur_jusqu_a_parade: bool = False
+    # Mini-plateau des fins anticipées (règle à l'essai du 1er janv. 2027 ; tout est éteint par défaut)
+    jeton_special: bool = False  # variante de la protection : Défenseur en consigne, jeton qui vaut 2 en forêt
+    jetons_par_peuple: int = 2  # réserve de jetons spéciaux de chaque Peuple, pour toute la partie
+    jeton_usage_unique: bool = False  # variante : tout jeton engagé quitte le jeu, même sans Parade
+    pions_oubli: Any = None  # [case 1, .., case 6] : pions Oubli posés sur la piste ; None = règle éteinte
+    mini_plateau: bool = False  # zones A et B, zone Éveil et zone Sommeil ; remplace les Présages
+    zone_a: Any = None  # [3J, 4J, 5J, 6J] ; None = (3, 4, 5, 6) quand le mini-plateau est en jeu
+    zone_b: Any = None  # None = (5, 5, 5, 5)
+    zone_eveil: Any = None  # None = (2, 2, 2, 2) ; 0 = fin fermée
+    zone_sommeil: Any = None  # None = (5, 5, 5, 5) ; 0 = fin fermée
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -635,6 +654,32 @@ class GameConfig:
             raise ValueError("eveil_compte='PROTEGES' exige protection_gardien=True")
         if self.eveil_insectes and self.eveil_compte != "PROTEGES":
             raise ValueError("eveil_insectes exige eveil_compte='PROTEGES'")
+        object.__setattr__(self, "jeton_special", bool(self.jeton_special))
+        object.__setattr__(self, "jeton_usage_unique", bool(self.jeton_usage_unique))
+        object.__setattr__(self, "mini_plateau", bool(self.mini_plateau))
+        jpp = self.jetons_par_peuple
+        if isinstance(jpp, bool) or not isinstance(jpp, int) or jpp < 1:
+            raise ValueError(f"jetons_par_peuple invalide : {jpp!r} (attendu un entier >= 1)")
+        if self.jeton_special and (not self.protection_gardien or self.marqueur_jusqu_a_parade):
+            raise ValueError("jeton_special exige protection_gardien=True, sans marqueur_jusqu_a_parade")
+        if self.jeton_usage_unique and not self.jeton_special:
+            raise ValueError("jeton_usage_unique exige jeton_special=True")
+        object.__setattr__(
+            self,
+            "pions_oubli",
+            None if self.pions_oubli is None else _grille_entiers(self.pions_oubli, TRACK_LEN, 0, "pions_oubli"),
+        )
+        for nom_z, defaut_z, mini_z in (
+            ("zone_a", (3, 4, 5, 6), 1),
+            ("zone_b", (5, 5, 5, 5), 1),
+            ("zone_eveil", (2, 2, 2, 2), 0),
+            ("zone_sommeil", (5, 5, 5, 5), 0),
+        ):
+            brut_z = getattr(self, nom_z)
+            if brut_z is None:
+                object.__setattr__(self, nom_z, defaut_z if self.mini_plateau else None)
+            else:
+                object.__setattr__(self, nom_z, _grille_entiers(brut_z, 4, mini_z, nom_z))
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
@@ -1443,6 +1488,153 @@ class TileObs:
 
 
 @dataclass(frozen=True, slots=True)
+class FinsObs:
+    """Vue publique du jeton spécial, des pions Oubli et du mini-plateau des fins anticipées."""
+
+    jetons_reserve: tuple[int, ...] = ()
+    jetons_sortis: tuple[int, ...] = ()
+    jetons_perdus: tuple[int, ...] = ()
+    jetons_foret: tuple[tuple[tuple[int, int], tuple[str, ...]], ...] = ()
+    jetons_pares: tuple[tuple[tuple[int, int], tuple[str, ...]], ...] = ()
+    pions_oubli: tuple[int, ...] = ()
+    pions_retires: int = 0
+    zone_a: int = 0
+    zone_b: int = 0
+    zone_eveil: int = 0
+    zone_sommeil: int = 0
+    eveil_arbres: int = 0
+    sommeil_arbres: int = 0
+    tour_zones: int = 0
+
+
+class FinsState:
+    """État du jeton spécial, des pions Oubli et du mini-plateau (options éteintes par défaut).
+
+    Un jeton spécial porte le nom du Gardien où attend son Défenseur en consigne : `jetons_foret` et `jetons_pares`
+    rangent, par parcelle, les jetons posés ce tour-ci (pas encore parés, puis parés). Un jeton « en main » est une
+    consigne marquée de `GameState.protection` dont le jeton n'est pas posé.
+    """
+
+    __slots__ = (
+        "eveil_arbres",
+        "jetons_foret",
+        "jetons_pares",
+        "jetons_perdus",
+        "jetons_reserve",
+        "jetons_sortis",
+        "pions_oubli",
+        "pions_retires",
+        "sommeil_arbres",
+        "tour_zones",
+        "zone_a",
+        "zone_b",
+        "zone_eveil",
+        "zone_sommeil",
+    )
+
+    def __init__(self, config: GameConfig) -> None:
+        n = config.n_players
+        self.jetons_reserve: list[int] = [int(config.jetons_par_peuple) if config.jeton_special else 0] * n
+        self.jetons_sortis: list[int] = [0] * n
+        self.jetons_perdus: list[int] = [0] * n
+        self.jetons_foret: dict[tuple[int, int], list[str]] = {}
+        self.jetons_pares: dict[tuple[int, int], list[str]] = {}
+        self.pions_oubli: list[int] = list(config.pions_oubli) if config.pions_oubli is not None else []
+        self.pions_retires: int = 0
+        self.zone_a: int = 0
+        self.zone_b: int = 0
+        self.zone_eveil: int = 0
+        self.zone_sommeil: int = 0
+        self.eveil_arbres: int = 0
+        self.sommeil_arbres: int = 0
+        self.tour_zones: int = 0
+
+    def clone(self) -> FinsState:
+        st = object.__new__(FinsState)
+        st.jetons_reserve = self.jetons_reserve.copy()
+        st.jetons_sortis = self.jetons_sortis.copy()
+        st.jetons_perdus = self.jetons_perdus.copy()
+        st.jetons_foret = {k: list(v) for k, v in self.jetons_foret.items()} if self.jetons_foret else {}
+        st.jetons_pares = {k: list(v) for k, v in self.jetons_pares.items()} if self.jetons_pares else {}
+        st.pions_oubli = self.pions_oubli.copy()
+        st.pions_retires = self.pions_retires
+        st.zone_a = self.zone_a
+        st.zone_b = self.zone_b
+        st.zone_eveil = self.zone_eveil
+        st.zone_sommeil = self.zone_sommeil
+        st.eveil_arbres = self.eveil_arbres
+        st.sommeil_arbres = self.sommeil_arbres
+        st.tour_zones = self.tour_zones
+        return st
+
+    def jetons_poses(self) -> set[str]:
+        """Gardiens dont le jeton est posé en forêt ce tour-ci, paré ou non."""
+        return {t for v in self.jetons_foret.values() for t in v} | {t for v in self.jetons_pares.values() for t in v}
+
+    def nb_jetons(self, secteur: int, rang: int) -> int:
+        """Jetons spéciaux présents sur cette parcelle (chacun vaut 2 en défense)."""
+        cle = (secteur, rang)
+        return len(self.jetons_foret.get(cle, ())) + len(self.jetons_pares.get(cle, ()))
+
+    def as_key(self) -> tuple[Any, ...]:
+        return (
+            tuple(self.jetons_reserve),
+            tuple(self.jetons_sortis),
+            tuple(self.jetons_perdus),
+            tuple(sorted((k, tuple(v)) for k, v in self.jetons_foret.items())),
+            tuple(sorted((k, tuple(v)) for k, v in self.jetons_pares.items())),
+            tuple(self.pions_oubli),
+            self.zone_a,
+            self.zone_b,
+            self.zone_eveil,
+            self.zone_sommeil,
+            self.tour_zones,
+        )
+
+    def to_obs(self) -> FinsObs:
+        return FinsObs(
+            jetons_reserve=tuple(self.jetons_reserve),
+            jetons_sortis=tuple(self.jetons_sortis),
+            jetons_perdus=tuple(self.jetons_perdus),
+            jetons_foret=tuple(sorted((k, tuple(v)) for k, v in self.jetons_foret.items())),
+            jetons_pares=tuple(sorted((k, tuple(v)) for k, v in self.jetons_pares.items())),
+            pions_oubli=tuple(self.pions_oubli),
+            pions_retires=self.pions_retires,
+            zone_a=self.zone_a,
+            zone_b=self.zone_b,
+            zone_eveil=self.zone_eveil,
+            zone_sommeil=self.zone_sommeil,
+            eveil_arbres=self.eveil_arbres,
+            sommeil_arbres=self.sommeil_arbres,
+            tour_zones=self.tour_zones,
+        )
+
+    @classmethod
+    def from_obs(cls, obs: FinsObs) -> FinsState:
+        st = object.__new__(cls)
+        st.jetons_reserve = list(obs.jetons_reserve)
+        st.jetons_sortis = list(obs.jetons_sortis)
+        st.jetons_perdus = list(obs.jetons_perdus)
+        st.jetons_foret = {k: list(v) for k, v in obs.jetons_foret}
+        st.jetons_pares = {k: list(v) for k, v in obs.jetons_pares}
+        st.pions_oubli = list(obs.pions_oubli)
+        st.pions_retires = int(obs.pions_retires)
+        st.zone_a = int(obs.zone_a)
+        st.zone_b = int(obs.zone_b)
+        st.zone_eveil = int(obs.zone_eveil)
+        st.zone_sommeil = int(obs.zone_sommeil)
+        st.eveil_arbres = int(obs.eveil_arbres)
+        st.sommeil_arbres = int(obs.sommeil_arbres)
+        st.tour_zones = int(obs.tour_zones)
+        return st
+
+
+def fins_en_jeu(config: GameConfig) -> bool:
+    """Vrai si le jeton spécial, les pions Oubli ou le mini-plateau sont allumés."""
+    return bool(config.jeton_special or config.pions_oubli is not None or config.mini_plateau)
+
+
+@dataclass(frozen=True, slots=True)
 class SeatDrawObs:
     seat: int
     peuple: str
@@ -1507,6 +1699,8 @@ class PlayerObservation:
     # Variante `marqueur_jusqu_a_parade` : marqueurs détenus par siège, et sièges des marqueurs posés par parcelle
     marqueurs: tuple[int, ...] = ()
     proteges_sieges: tuple[tuple[tuple[int, int], tuple[int, ...]], ...] = ()
+    # Jeton spécial, pions Oubli et mini-plateau des fins anticipées (None tant que ces options sont éteintes)
+    fins: FinsObs | None = None
     caiman_pos: tuple[int, int] | None = None
     candidat_matamata_pos: tuple[int, int] | None = None
     candidat_anaconda_machine: tuple[int, str] | None = None
@@ -1703,6 +1897,7 @@ class GameState:
         self.proteges_foret: dict[tuple[int, int], int] = {}
         self.marqueurs: list[int] = [0] * n
         self.proteges_sieges: dict[tuple[int, int], list[int]] = {}
+        self.fins: FinsState | None = FinsState(config) if fins_en_jeu(config) else None
         self.fact_journal: Any = None
         self.candidat_machine_flags: dict[tuple[int, str], set[str]] = {}
         self.candidat_parcel_bonus: dict[tuple[int, int], int] = {}
@@ -2297,6 +2492,7 @@ class GameState:
                 proteges_foret=tuple(sorted(self.proteges_foret.items())),
                 marqueurs=tuple(self.marqueurs),
                 proteges_sieges=tuple(sorted((k, tuple(v)) for k, v in self.proteges_sieges.items())),
+                fins=None if self.fins is None else self.fins.to_obs(),
                 caiman_pos=self.caiman_pos,
                 candidat_matamata_pos=self.candidat_matamata_pos,
                 candidat_anaconda_machine=self.candidat_anaconda_machine,
@@ -2312,6 +2508,11 @@ class GameState:
         return self.make_observations_for_seats((observer_seat,))[observer_seat]
 
     def _central_key(self) -> Any:
+        """Clé des fins anticipées ; inchangée tant que le jeton, les pions Oubli et le mini-plateau sont éteints."""
+        base_k = self._central_key_presages()
+        return base_k if self.fins is None else (base_k, self.fins.as_key())
+
+    def _central_key_presages(self) -> Any:
         """Clé de la ou des pistes de Présage ; inchangée tant que les options du remaniement sont éteintes."""
         base = None if self.central_track is None else self.central_track.as_key()
         if self.config.protection_gardien:
@@ -2338,6 +2539,17 @@ class GameState:
         """Variante `marqueur_jusqu_a_parade` : marqueurs de ce siège pas encore posés en forêt ce tour-ci."""
         poses = sum(v.count(seat) for v in self.proteges_sieges.values())
         return max(0, self.marqueurs[seat] - poses)
+
+    def jetons_speciaux_en_main(self, seat: int) -> tuple[str, ...]:
+        """Option `jeton_special` : Gardiens dont ce siège tient le jeton (Défenseur en consigne, jeton pas encore posé)."""
+        if self.fins is None:
+            return ()
+        poses = self.fins.jetons_poses()
+        return tuple(sorted(t for t, (s, m) in self.protection.items() if s == seat and m and t not in poses))
+
+    def consignes_en_attente(self, seat: int) -> int:
+        """Option `jeton_special` : Défenseurs de ce siège posés ce tour-ci sur un Gardien, jeton pas encore pris."""
+        return sum(1 for s, m in self.protection.values() if s == seat and not m)
 
     def pions_proteges(self, seat: int) -> int:
         """Nombre de Défenseurs de ce siège posés sur un emplacement de protection."""
@@ -2371,6 +2583,7 @@ class GameState:
         st.proteges_foret = dict(self.proteges_foret)
         st.marqueurs = list(self.marqueurs)
         st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
+        st.fins = None if self.fins is None else self.fins.clone()
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
@@ -2394,6 +2607,7 @@ class GameState:
         st.proteges_foret = dict(self.proteges_foret)
         st.marqueurs = list(self.marqueurs)
         st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
+        st.fins = None if self.fins is None else self.fins.clone()
         st.fact_journal = None
         st.candidat_machine_flags = {
             k: set(v) for k, v in self.candidat_machine_flags.items()
@@ -2479,6 +2693,7 @@ class GameState:
         st.proteges_foret = dict(self.proteges_foret)
         st.marqueurs = list(self.marqueurs)
         st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
+        st.fins = None if self.fins is None else self.fins.clone()
         st.result = self.result
         st.veillee_au_bilan = self.veillee_au_bilan
         st.triomphe_snapshot = self.triomphe_snapshot
@@ -2502,6 +2717,7 @@ class GameState:
         st.proteges_foret = dict(self.proteges_foret)
         st.marqueurs = list(self.marqueurs)
         st.proteges_sieges = {k: list(v) for k, v in self.proteges_sieges.items()}
+        st.fins = None if self.fins is None else self.fins.clone()
         st.fact_journal = None
         st.candidat_machine_flags = (
             {k: set(v) for k, v in self.candidat_machine_flags.items()}
@@ -3281,6 +3497,24 @@ def audit_invariants(state: GameState) -> list[str]:
             f"Conservation Insectes violée : {insectes_cnt} != {cfg._expected_insectes}"
         )
 
+    fins = state.fins
+    if fins is not None:
+        if cfg.jeton_special:
+            for s in range(n):
+                en_cours = sum(1 for sj, mj in state.protection.values() if sj == s and mj)
+                tot_j = fins.jetons_reserve[s] + en_cours + fins.jetons_sortis[s] + fins.jetons_perdus[s]
+                if tot_j != cfg.jetons_par_peuple or fins.jetons_reserve[s] < 0:
+                    errs.append(
+                        f"Conservation des jetons spéciaux violée pour le siège {s} : {tot_j} != {cfg.jetons_par_peuple}"
+                    )
+            for t_j in sorted(fins.jetons_poses()):
+                if t_j not in state.protection or not state.protection[t_j][1]:
+                    errs.append(f"Jeton spécial posé sans Défenseur en consigne : {t_j}")
+        if cfg.pions_oubli is not None and (
+            any(x < 0 for x in fins.pions_oubli)
+            or sum(fins.pions_oubli) + fins.pions_retires != sum(cfg.pions_oubli)
+        ):
+            errs.append("Conservation des pions Oubli violée")
     return errs
 
 

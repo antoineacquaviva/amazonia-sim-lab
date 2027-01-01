@@ -143,3 +143,21 @@ Entrée écrite par Claude. Les règles sont décrites dans `docs/REGLES_V1_CAND
 - `B4_EXPERT` regarde un tour devant lui. Bâtir, protéger, sortir, parer : ce plan en quatre tours lui échappe en grande partie. Il bâtit 0,3 à 0,4 Gardien par partie et se met sous protection une fois toutes les quatre parties. Son faible usage de la règle dit donc autant son horizon que la règle. Le joueur par anticipation, lui, déroule la partie entière et joue la règle.
 - Les partenaires simulés dans la recherche ne se mettent jamais sous protection.
 - Aucun bot ne garde un protégé en réserve pour une attaque précise du Cœur : il sort dès qu'il sait tenir une Parade.
+
+### 16. Le mini-plateau des fins anticipées : rien n'est encore appris (1er janv. 2027)
+
+**Pourquoi.** L'auteur a décidé d'écrire dans le moteur le jeton spécial, les pions Oubli et le mini-plateau (`docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 7), en options éteintes par défaut. Cette première étape n'adapte aucun joueur simulé. Options éteintes, rien ne change : les 653 parties témoins sont identiques.
+
+**Ce qui a été fait.** Une seule retouche, sans effet sur les décisions : l'état que les bots à recherche reconstruisent depuis une observation (`bots/beliefs.py`) reprend désormais `fins`, pour que leurs parties imaginées suivent les mêmes règles que la vraie.
+
+**Ce que les bots font de la règle, sans l'avoir apprise.**
+- La pose d'un jeton a la même forme que la sortie d'un Défenseur protégé (pose en forêt à cinq éléments, le dernier nommant le Gardien) : tous les bots la jouent donc avec leurs réflexes de la protection, pour qui « le protégé compte double ».
+- Les bots à recherche et le joueur par anticipation déroulent la partie avec les nouvelles règles : ils voient les fins par le mini-plateau et les pions Oubli qui s'épuisent.
+
+**Ce que les bots ne savent pas faire.**
+- Lire la défense d'un jeton déjà posé : leurs calculs à vue comptent les Défenseurs et les protégés, pas les jetons.
+- Viser les zones : aucune prime pour une Parade avec jeton, ni pour un Oubli, quand le mini-plateau est en jeu.
+- Surveiller la zone A, c'est-à-dire éviter de perdre le palet de trop.
+- Économiser les pions Oubli, ou éviter de servir un Rêve sur une case sans pion (la table attentive et les recettes ne le voient pas).
+- Compter les jetons qui restent à leur Peuple.
+

@@ -19,6 +19,8 @@ from engine.catalog import (
 from engine.catalog_candidat import candidat_ralliement_sans_plafond
 from engine.fin_alternative import (
     FAMILLE_SOMMEIL,
+    consommer_pion_oubli,
+    pion_oubli_disponible,
     record_central_oubli,
     track_of_famille,
 )
@@ -207,6 +209,13 @@ def _lien_machines_on_track(
     return out
 
 
+def _avec_pion_oubli(state: GameState, cibles: list[tuple[int, str, int]]) -> list[tuple[int, str, int]]:
+    """Option `pions_oubli` : une Carte ne peut Oublier qu'un jeton Machine dont la case porte encore un pion Oubli."""
+    if state.config.pions_oubli is None:
+        return cibles
+    return [c for c in cibles if pion_oubli_disponible(state, c[2])]
+
+
 def _table_machines_on_track(
     state: GameState,
     *,
@@ -274,6 +283,12 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
     col = mach.track_col
     if col <= 0:
         return
+    if state.config.pions_oubli is not None:
+        # Une Carte qui Oublie prend un pion Oubli sur la case du jeton visé ; sans pion, pas d'Oubli
+        if not pion_oubli_disponible(state, col):
+            return
+        dest_pion = consommer_pion_oubli(state, col)
+        _j_card(state, tile_id, "PION_OUBLI", col=col, detail=f"cause=CARTE;destination={dest_pion}")
     jid = _jeton_id(state, ms, mt)
     s_p = _decideur_seat(state, tile_id)
     was_alone = _is_alone_on_col(state, col, ms, mt)
@@ -521,7 +536,7 @@ def _eff_ouverture_02(state: GameState, tile_id: str) -> DecisionRequest | None:
                 state.seat_draws[d_seat].drawn_piece = None
             state.record_tile_activation("#02")
             _j_card(state, tile_id, "RETOUR_EN_JEU_DEPUIS_SAC")
-        targets = _table_machines_on_track(state)
+        targets = _avec_pion_oubli(state, _table_machines_on_track(state))
         if not targets:
             return None
         cur.cand_effect_sub = ("OUBLI_RETOUR",)
@@ -629,7 +644,7 @@ def _eff_ouverture_04(state: GameState, tile_id: str) -> DecisionRequest | None:
             _finish_effect(state)
         return None
     # C.3A : portée globale « de la table », seul sur sa case, facultatif
-    targets = _table_machines_on_track(state, alone_only=True)
+    targets = _avec_pion_oubli(state, _table_machines_on_track(state, alone_only=True))
     if not targets:
         if cur.cand_effect_sub:
             _finish_effect(state)
@@ -651,7 +666,7 @@ def _apply_04_oubli(state: GameState, req: DecisionRequest, choice: Any) -> None
     state.record_tile_activation("#04")
     cur = _cur(state)
     rem = int(cur.cand_effect_sub[1]) - 1
-    if rem <= 0 or not _table_machines_on_track(state, alone_only=True):
+    if rem <= 0 or not _avec_pion_oubli(state, _table_machines_on_track(state, alone_only=True)):
         _finish_effect(state)
     else:
         cur.cand_effect_sub = ("REM", rem)
@@ -1384,7 +1399,7 @@ def _eff_ouverture_17(state: GameState, tile_id: str) -> DecisionRequest | None:
     if state.rayons[nr].parcel(np).insectes < 2:
         return None
     # C.3A : 1 jeton Machine de la table
-    targets = _table_machines_on_track(state)
+    targets = _avec_pion_oubli(state, _table_machines_on_track(state))
     if not targets:
         return None
     opts: list[Action] = [("PASSER",)]
@@ -1437,7 +1452,7 @@ def _eff_ouverture_19(state: GameState, tile_id: str) -> DecisionRequest | None:
     nr, np = ts.nid_pos
     if state.rayons[nr].parcel(np).insectes < 1:
         return None
-    targets = _lien_machines_on_track(state, tile_id, alone_only=True)
+    targets = _avec_pion_oubli(state, _lien_machines_on_track(state, tile_id, alone_only=True))
     if not targets:
         return None
     opts: list[Action] = [("PASSER",)]
@@ -1469,7 +1484,7 @@ def _eff_ouverture_20(state: GameState, tile_id: str) -> DecisionRequest | None:
     n_ins = state.rayons[nr].parcel(np).insectes
     opts: list[Action] = [("PASSER",)]
     if n_ins >= 1:
-        for rs, mt, _ in _lien_machines_on_track(state, tile_id, has_anneau=True):
+        for rs, mt, _ in _avec_pion_oubli(state, _lien_machines_on_track(state, tile_id, has_anneau=True)):
             opts.append(("OUBLI_ANNEAU", rs, mt))
     if n_ins >= 2 and state.reserve_anneaux >= 1:
         for rs, mt in _lien_machines_in_forest(state, tile_id, no_anneau=True):

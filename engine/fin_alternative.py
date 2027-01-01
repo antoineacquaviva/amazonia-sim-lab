@@ -8,7 +8,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from engine.assises import ALL_197_CIRCLES, DIFFICULTIES
+from engine.assises import (
+    ALL_197_CIRCLES,
+    DIFFICULTIES,
+    PEUPLE_ENTITES,
+    PEUPLE_HUMAINS,
+    PEUPLE_MAMMIFERES,
+    PEUPLE_OISEAUX,
+    PEUPLE_REPTILES,
+)
 from engine.rng import MACHINE_ABATTEUSE, MACHINE_BULLDOZER
 from engine.state import (
     OUTCOME_TRIOMPHE_EVEIL,
@@ -410,13 +418,125 @@ def _track_stop(state: GameState, ct: CentralTrackState) -> tuple[bool, str, str
     return (False, "", "")
 
 
+# --- Mini-plateau des fins anticipées (règle à l'essai du 1er janvier 2027, éteinte par défaut) ---
+
+PEUPLES_SAUVAGES: tuple[str, ...] = (PEUPLE_MAMMIFERES, PEUPLE_REPTILES, PEUPLE_OISEAUX)
+PEUPLES_ONIRIQUES: tuple[str, ...] = (PEUPLE_HUMAINS, PEUPLE_ENTITES)
+
+
+def taille_zone(config: GameConfig, nom: str) -> int:
+    """Nombre d'emplacements d'une zone du mini-plateau (`zone_a`, `zone_b`, `zone_eveil`, `zone_sommeil`)."""
+    grille = getattr(config, nom)
+    return 0 if grille is None else int(grille[config.n_players - 3])
+
+
+def fin_eveil_ouverte(config: GameConfig) -> bool:
+    """L'Éveil de la Forêt est ouvert s'il y a un Peuple d'animaux sauvages à la table."""
+    return bool(
+        config.mini_plateau
+        and taille_zone(config, "zone_eveil") > 0
+        and any(p in PEUPLES_SAUVAGES for p in config.peuples)
+    )
+
+
+def fin_sommeil_ouverte(config: GameConfig) -> bool:
+    """Le Sommeil du Patron est ouvert s'il y a un Peuple onirique à la table."""
+    return bool(
+        config.mini_plateau
+        and taille_zone(config, "zone_sommeil") > 0
+        and any(p in PEUPLES_ONIRIQUES for p in config.peuples)
+    )
+
+
+def verser_jeton_zone_eveil(state: GameState) -> bool:
+    """Un jeton spécial vient de réussir une Parade : il va dans la zone Éveil s'il y reste une place (sinon la boîte)."""
+    fins = state.fins
+    cfg = state.config
+    if fins is None or not fin_eveil_ouverte(cfg) or fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
+        return False
+    fins.zone_eveil += 1
+    return True
+
+
+def pion_oubli_disponible(state: GameState, col: int) -> bool:
+    """Sans la règle des pions Oubli, toujours vrai ; avec elle, il faut un pion sur la case."""
+    if state.config.pions_oubli is None:
+        return True
+    fins = state.fins
+    return fins is not None and 1 <= col <= len(fins.pions_oubli) and fins.pions_oubli[col - 1] > 0
+
+
+def consommer_pion_oubli(state: GameState, col: int) -> str:
+    """Retire un pion Oubli de la case : il va dans la zone Sommeil s'il y reste une place, sinon dans la boîte."""
+    fins = state.fins
+    cfg = state.config
+    if cfg.pions_oubli is None or fins is None:
+        return ""
+    fins.pions_oubli[col - 1] -= 1
+    fins.pions_retires += 1
+    if fin_sommeil_ouverte(cfg) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
+        fins.zone_sommeil += 1
+        return "ZONE_SOMMEIL"
+    return "BOITE"
+
+
+def mini_plateau_fin_assaut(state: GameState) -> tuple[str, ...]:
+    """Fin de l'Assaut : si la zone A n'est pas pleine, un Arbre va dans B, ou dans chaque zone de fin ouverte.
+
+    Rend les gestes faits, pour le journal : `ZONE_A_PLEINE`, `ARBRE_ZONE_B`, `ARBRE_ZONE_EVEIL`,
+    `ARBRE_ZONE_SOMMEIL`. La zone A est vidée dans tous les cas. Ne fait rien deux fois le même tour.
+    """
+    fins = state.fins
+    cfg = state.config
+    if fins is None or not cfg.mini_plateau or fins.tour_zones == state.tour:
+        return ()
+    fins.tour_zones = state.tour
+    gestes: list[str] = []
+    if fins.zone_a >= taille_zone(cfg, "zone_a"):
+        gestes.append("ZONE_A_PLEINE")
+    elif fins.zone_b < taille_zone(cfg, "zone_b"):
+        fins.zone_b += 1
+        gestes.append("ARBRE_ZONE_B")
+    else:
+        if fin_eveil_ouverte(cfg) and fins.zone_eveil < taille_zone(cfg, "zone_eveil"):
+            fins.zone_eveil += 1
+            fins.eveil_arbres += 1
+            gestes.append("ARBRE_ZONE_EVEIL")
+        if fin_sommeil_ouverte(cfg) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
+            fins.zone_sommeil += 1
+            fins.sommeil_arbres += 1
+            gestes.append("ARBRE_ZONE_SOMMEIL")
+    fins.zone_a = 0
+    return tuple(gestes)
+
+
+def check_mini_plateau_stop(state: GameState) -> tuple[bool, str, str]:
+    """La partie s'arrête quand la zone B est pleine et qu'une zone de fin ouverte est pleine."""
+    fins = state.fins
+    cfg = state.config
+    if fins is None or not cfg.mini_plateau or fins.zone_b < taille_zone(cfg, "zone_b"):
+        return (False, "", "")
+    if fin_eveil_ouverte(cfg) and fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
+        return (True, OUTCOME_TRIOMPHE_EVEIL, f"MINI_PLATEAU_EVEIL:zone={fins.zone_eveil};arbres={fins.eveil_arbres}")
+    if fin_sommeil_ouverte(cfg) and fins.zone_sommeil >= taille_zone(cfg, "zone_sommeil"):
+        return (
+            True,
+            OUTCOME_TRIOMPHE_SOMMEIL,
+            f"MINI_PLATEAU_SOMMEIL:zone={fins.zone_sommeil};arbres={fins.sommeil_arbres}",
+        )
+    return (False, "", "")
+
+
 def check_central_stop(state: GameState) -> tuple[bool, str, str]:
     """Vérifie la condition d'arrêt centrale en fin d'Assaut (après la case 6).
 
     Arrêt si `remaining <= 0`, OU si `remaining == 1` et la tuile Jumelle est `Enracinée`. Avec deux Présages,
     le premier accompli arrête la partie (la piste principale est regardée d'abord). Avec `eveil_seuil_palets`,
     un Présage d'Éveil ne s'accomplit que si le compteur de palets retirés a lui aussi atteint son Seuil.
+    Avec `mini_plateau`, les Présages sont hors jeu : c'est le mini-plateau qui arrête la partie.
     """
+    if state.config.mini_plateau:
+        return check_mini_plateau_stop(state)
     for ct in tracks_of(state):
         res = _track_stop(state, ct)
         if res[0]:

@@ -38,14 +38,18 @@ from engine.fin_alternative import (
     advance_eligible_presages_oubli,
     advance_eligible_presages_parade,
     check_central_stop,
+    consommer_pion_oubli,
     derived_seed,
     eligible_central_cards,
     init_central_tracks,
+    mini_plateau_fin_assaut,
+    pion_oubli_disponible,
     record_central_oubli,
     record_central_parade,
     track_of_famille,
     tracks_of,
     update_palets_retires,
+    verser_jeton_zone_eveil,
 )
 from engine.regles import (
     compute_advance_dest,
@@ -348,7 +352,9 @@ def _init_central_track_if_available(state: GameState, scenario_seed: int) -> No
         return
     if state._fast_sim and state.config.sans_arret_presage:
         return
-    state.central_track, state.central_track_bis = init_central_tracks(state.config, scenario_seed)
+    if not state.config.mini_plateau:
+        # Avec le mini-plateau des fins anticipées, les Présages et leurs Jumelles sont hors jeu
+        state.central_track, state.central_track_bis = init_central_tracks(state.config, scenario_seed)
     if state.fact_journal is not None and not state._fast_sim:
         state.fact_journal.sync_state_meta(state, scenario_seed=scenario_seed)
     for ct_init in tracks_of(state):
@@ -445,11 +451,31 @@ def _central_record_oubli(
         )
 
 
+def _mini_plateau_fin_assaut(state: GameState) -> None:
+    """Mini-plateau : à la fin de l'Assaut, on regarde la zone A, on pose l'Arbre du tour, on vide A."""
+    fins = state.fins
+    if fins is None:
+        return
+    a_avant = fins.zone_a
+    for geste in mini_plateau_fin_assaut(state):
+        _j_op(
+            state,
+            "P3_PRESAGE",
+            "MINI_PLATEAU",
+            "rangement_arbitre",
+            geste,
+            detail=(
+                f"zone_a={a_avant};zone_b={fins.zone_b};zone_eveil={fins.zone_eveil};"
+                f"zone_sommeil={fins.zone_sommeil}"
+            ),
+        )
+
+
 def _central_check_stop(state: GameState) -> tuple[bool, str, str]:
     if (
         state.candidat_suppress_central_stop
         or state.config.sans_arret_presage
-        or state.central_track is None
+        or (state.central_track is None and not state.config.mini_plateau)
     ):
         return (False, "", "")
     if state.config.eveil_seuil_palets is not None:
@@ -563,6 +589,27 @@ def _apply_wave_submissions_candidat(
             use_duel = bool(act[3]) if len(act) >= 4 else False
             tid_prot = str(act[4]) if len(act) >= 5 else None
             du_marqueur = tid_prot == MARQUEUR_EN_MAIN
+            if cfg.jeton_special and tid_prot is not None:
+                # Jeton spécial : il se pose seul ; son Défenseur attend en consigne sur le Gardien nommé
+                fins_j = state.fins
+                p_j = state.rayons[r_seat].parcel(p_rang)
+                if (
+                    fins_j is None
+                    or state.protection.get(tid_prot) != (seat, True)
+                    or tid_prot in fins_j.jetons_poses()
+                    or not p_j.est_boisee
+                ):
+                    continue
+                fins_j.jetons_foret.setdefault((r_seat, p_rang), []).append(tid_prot)
+                _j_op(
+                    state,
+                    "P3_CARTE",
+                    tid_prot,
+                    "rituel_joueur",
+                    f"POSE_VAGUE{wave}_JETON",
+                    detail=f"seat={seat};tile={tid_prot};secteur={r_seat};parcelle={p_rang}",
+                )
+                continue
             if tid_prot is None:
                 if state.hands[seat] <= 0:
                     continue
@@ -737,6 +784,8 @@ def _legal_wave_actions_protection(
       Gardien) ou rester (`PASSER`). Il sort en 1re vague, ou en 2e si son joueur n'a plus de pion en main.
     """
     cfg = state.config
+    if cfg.jeton_special:
+        return _legal_wave_actions_jeton(state, seat, wave=wave)
     marques = state.proteges_marques(seat)
     en_main = state.hands[seat] > 0
     if not en_main and not marques:
@@ -764,6 +813,47 @@ def _legal_wave_actions_protection(
                     for tid in marques:
                         actions.append(("FORET", r_seat, p.rang, False, tid))
         actions.append(("PASSER",))
+    if not actions:
+        return (("PASSER",),)
+    return tuple(actions)
+
+
+def _legal_wave_actions_jeton(
+    state: GameState, seat: int, *, wave: int
+) -> tuple[Action, ...]:
+    """Poses légales avec le jeton spécial (`jeton_special`).
+
+    - Un Défenseur en main se pose comme d'habitude, ou en consigne sur un Gardien bâti libre (`PROTEGER`), tant
+      que son Peuple a encore un jeton en réserve.
+    - Un jeton tenu en main se pose seul, en forêt seulement : chez soi en 1re vague, partout en 2e (`FORET` à
+      cinq éléments, le dernier nommant le Gardien où attend son Défenseur). Il n'est jamais obligatoire : qui
+      n'a plus que des jetons en main peut passer.
+    """
+    cfg = state.config
+    fins = state.fins
+    jetons = state.jetons_speciaux_en_main(seat)
+    en_main = state.hands[seat] > 0
+    if not en_main and not jetons:
+        return (("PASSER",),)
+    actions: list[Action] = list(_legal_wave_actions_main(state, seat, wave=wave)) if en_main else []
+    if actions == [("PASSER",)]:
+        actions = []
+    if en_main and fins is not None and fins.jetons_reserve[seat] - state.consignes_en_attente(seat) > 0:
+        for tid in cfg.active_tiles:
+            if protection_emplacement_libre(state, tid):
+                actions.append(("PROTEGER", tid))
+    if jetons:
+        sector_range = (seat,) if wave == 1 else cfg.universal_seats
+        for r_seat in sector_range:
+            ray = state.rayons[r_seat]
+            if ray.est_rase:
+                continue
+            for p in ray.parcelles:
+                if p.est_boisee:
+                    for tid in jetons:
+                        actions.append(("FORET", r_seat, p.rang, False, tid))
+        if not en_main:
+            actions.append(("PASSER",))
     if not actions:
         return (("PASSER",),)
     return tuple(actions)
@@ -1139,7 +1229,9 @@ def _step3_reve_col(
         "#29", etiquette=ETIQ_ASSAUT
     )
     oubli_power = len(ts.occupants) + (1 if (aieule_active and ts.tambour) else 0)
-    if oubli_power == 2 and 1 <= col <= 5:
+    # Sans pions Oubli : jamais d'Oubli en case 6. Avec eux, la case n'a plus de règle à part : il faut un pion.
+    col_permise = (1 <= col <= 5) if cfg.pions_oubli is None else pion_oubli_disponible(state, col)
+    if oubli_power == 2 and col_permise:
         if aieule_active and ts.tambour and len(ts.occupants) == 1:
             state.record_tile_activation("#29")
         machines_here: list[tuple[int, str]] = []
@@ -1149,6 +1241,18 @@ def _step3_reve_col(
                 if ray.machine(mt).track_col == col:
                     machines_here.append((ms, mt))
         was_alone = len(machines_here) == 1
+        if machines_here and cfg.pions_oubli is not None:
+            # Un seul pion Oubli par Oubli : toutes les machines de la case sont Oubliées
+            dest_pion = consommer_pion_oubli(state, col)
+            _j_op(
+                state,
+                "P2_PARAVENT",
+                prot_paravent,
+                "rangement_arbitre",
+                "PION_OUBLI",
+                col=col,
+                detail=f"cause=REVE;reve={reve_tid};destination={dest_pion}",
+            )
         ent_participated = any(
             cfg.peuples[s] == PEUPLE_ENTITES for s in ts.occupants
         )
@@ -1341,6 +1445,9 @@ def _apply_percee_damage(
             p.arbres_debout -= 1
             state.palets_retires += 1
 
+    if state.config.mini_plateau and state.fins is not None:
+        # Mini-plateau : tout palet qui quitte le secteur, Arbre ou Souche, va dans la zone A
+        state.fins.zone_a += (a_before + s_before) - (p.arbres_debout + p.souches)
     arbres_perdus = max(0, a_before - p.arbres_debout)
     souches_creees = max(0, p.souches - s_before)
     souches_perdues = max(0, s_before - p.souches)
@@ -1492,7 +1599,13 @@ def _step3_process_machine_until_pause(
         if cfg.protection_gardien
         else 0
     )
-    bonus = state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0) + n_proteges
+    fins_c = state.fins if cfg.jeton_special else None
+    n_jetons = fins_c.nb_jetons(ms, p.rang) if fins_c is not None else 0
+    n_jetons_nouveaux = len(fins_c.jetons_foret.get((ms, p.rang), ())) if fins_c is not None else 0
+    # Un jeton spécial vaut 2, seul ou non, et ne compte pas comme un Défenseur
+    bonus = (
+        state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0) + n_proteges + 2 * n_jetons
+    )
     ev = compute_combat_values(
         p.chiffre_grave,
         p.rang,
@@ -1577,6 +1690,8 @@ def _step3_process_machine_until_pause(
     )
     if cfg.protection_gardien:
         combat_common = f"{combat_common};proteges={n_proteges}"
+    if cfg.jeton_special:
+        combat_common = f"{combat_common};jetons_speciaux={n_jetons}"
 
     # (e) Résolution de l'issue (0.1A)
     if defense >= force:
@@ -1617,9 +1732,26 @@ def _step3_process_machine_until_pause(
             parcel_rang=p.rang,
             mtype=mt,
             jeton_id=jid,
-            n_proteges=n_proteges,
+            n_proteges=n_proteges + n_jetons_nouveaux,
             n_insectes=ins_before,
         )
+        if fins_c is not None and n_jetons_nouveaux > 0:
+            # Les jetons qui viennent de parer sont comptés une fois ; ils défendent la parcelle jusqu'au Ménage
+            for tid_j in fins_c.jetons_foret.pop((ms, p.rang), []):
+                dans_zone = verser_jeton_zone_eveil(state)
+                fins_c.jetons_pares.setdefault((ms, p.rang), []).append(tid_j)
+                _j_op(
+                    state,
+                    "P3_CARTE",
+                    tid_j,
+                    "rangement_arbitre",
+                    "JETON_PARE",
+                    col=col,
+                    detail=(
+                        f"seat={state.protection[tid_j][0]};tile={tid_j};secteur={ms};parcelle={p.rang};"
+                        f"destination={'ZONE_EVEIL' if dans_zone else 'BOITE'}"
+                    ),
+                )
         if cfg.marqueur_jusqu_a_parade and n_proteges > 0:
             # Variante : les marqueurs de cette Parade sont défaussés ; un second Combat ici ne compte plus double
             for s_m in state.proteges_sieges.pop((ms, p.rang), []):
@@ -2068,6 +2200,71 @@ def _compute_and_apply_final_decompte(
     return res
 
 
+def _menage_jetons_speciaux(state: GameState) -> int:
+    """Ménage du jeton spécial (`jeton_special`). Rend le nombre de Défenseurs revenus de consigne.
+
+    1. Un jeton qui a réussi une Parade quitte le jeu : son Défenseur en consigne revient en main, le Gardien est libre.
+    2. Un jeton posé qui n'a pas paré revient en main. Variante `jeton_usage_unique` : il est défaussé, et son
+       Défenseur revient lui aussi.
+    3. Un Défenseur posé ce tour-ci sur un Gardien y reste en consigne : son joueur prend un jeton de sa réserve.
+       Un Gardien retourné « À construire » rend son Défenseur, et son jeton non joué retourne à la réserve.
+    """
+    fins = state.fins
+    if fins is None:
+        return 0
+    revenus = 0
+    for cle in sorted(fins.jetons_pares):
+        for tid in fins.jetons_pares[cle]:
+            if tid not in state.protection:
+                continue
+            seat = state.protection.pop(tid)[0]
+            fins.jetons_sortis[seat] += 1
+            state.hands[seat] += 1
+            revenus += 1
+            _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "RETOUR_CONSIGNE", detail=f"seat={seat};tile={tid};sort=PARE")
+    fins.jetons_pares.clear()
+    for cle in sorted(fins.jetons_foret):
+        for tid in fins.jetons_foret[cle]:
+            if tid not in state.protection:
+                continue
+            seat = state.protection[tid][0]
+            if state.config.jeton_usage_unique:
+                del state.protection[tid]
+                fins.jetons_perdus[seat] += 1
+                state.hands[seat] += 1
+                revenus += 1
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_DEFAUSSE", detail=f"seat={seat};tile={tid}")
+            else:
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_REPRIS", detail=f"seat={seat};tile={tid}")
+    fins.jetons_foret.clear()
+    for tid in sorted(state.protection, key=lambda t: int(t[1:])):
+        seat, marque = state.protection[tid]
+        if state.tiles[tid].status == STATUS_A_CONSTRUIRE:
+            del state.protection[tid]
+            state.hands[seat] += 1
+            revenus += 1
+            if marque:
+                fins.jetons_reserve[seat] += 1
+            _j_op(
+                state,
+                "P3_CARTE",
+                tid,
+                "rangement_arbitre",
+                "RETOUR_CONSIGNE",
+                detail=f"seat={seat};tile={tid};sort={'RESERVE' if marque else 'SANS_JETON'}",
+            )
+        elif not marque:
+            if fins.jetons_reserve[seat] > 0:
+                fins.jetons_reserve[seat] -= 1
+                state.protection[tid] = (seat, True)
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_PRIS", detail=f"seat={seat};tile={tid}")
+            else:
+                del state.protection[tid]
+                state.hands[seat] += 1
+                revenus += 1
+    return revenus
+
+
 def _candidat_menage(state: GameState) -> None:
     """Clôture 4.4 : retour en main des pions debout et du surplus (les couchés restent couchés)."""
     n_def_ret = 0
@@ -2102,7 +2299,9 @@ def _candidat_menage(state: GameState) -> None:
         # emplacement de protection reçoivent le leur. Un Gardien retourné « À construire » rend son Défenseur.
         state.proteges_foret.clear()
         state.proteges_sieges.clear()  # variante : un marqueur posé qui n'a pas paré reste à son joueur
-        for tid in sorted(state.protection, key=lambda t: int(t[1:])):
+        if state.config.jeton_special:
+            n_def_ret += _menage_jetons_speciaux(state)
+        for tid in ([] if state.config.jeton_special else sorted(state.protection, key=lambda t: int(t[1:]))):
             p_seat, p_marque = state.protection[tid]
             if state.config.marqueur_jusqu_a_parade:
                 # Variante : le Défenseur rentre en main avec un marqueur (deux au plus par joueur)
@@ -2642,13 +2841,15 @@ def candidat_advance_until_decision(
                 }
                 if len(state.candidat_assaut_presages_history) < state.tour:
                     state.candidat_assaut_presages_history.append(snap_pres)
+            if cfg.mini_plateau:
+                _mini_plateau_fin_assaut(state)
             stopped, outcome, _motif = _central_check_stop(state)
             if all(state.col_sombre):
                 raw_t7_hit = (
                     False
                     if (
                         state.candidat_suppress_central_stop
-                        or state.central_track is None
+                        or (state.central_track is None and not cfg.mini_plateau)
                     )
                     else check_central_stop(state)[0]
                 )

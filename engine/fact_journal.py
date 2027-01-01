@@ -127,6 +127,16 @@ class FactJournal:
             self.meta["eveil_compte"] = str(cfg.eveil_compte)
             self.meta["eveil_insectes"] = bool(cfg.eveil_insectes)
             self.meta["marqueur_jusqu_a_parade"] = bool(cfg.marqueur_jusqu_a_parade)
+        if cfg is not None and getattr(cfg, "jeton_special", False):
+            self.meta["jeton_special"] = True
+            self.meta["jetons_par_peuple"] = int(cfg.jetons_par_peuple)
+            self.meta["jeton_usage_unique"] = bool(cfg.jeton_usage_unique)
+        if cfg is not None and getattr(cfg, "pions_oubli", None) is not None:
+            self.meta["pions_oubli"] = [int(x) for x in cfg.pions_oubli]
+        if cfg is not None and getattr(cfg, "mini_plateau", False):
+            self.meta["mini_plateau"] = True
+            for nom_z in ("zone_a", "zone_b", "zone_eveil", "zone_sommeil"):
+                self.meta[nom_z] = int(getattr(cfg, nom_z)[cfg.n_players - 3])
         if scenario_seed is not None:
             self.meta["scenario_seed"] = int(scenario_seed)
 
@@ -316,6 +326,19 @@ class FactJournal:
             ]
             if getattr(state.config, "marqueur_jusqu_a_parade", False):
                 turn_entry["marqueurs"] = [int(x) for x in state.marqueurs]
+        fins = getattr(state, "fins", None)
+        if fins is not None:
+            turn_entry["fins"] = {
+                "jetons_reserve": [int(x) for x in fins.jetons_reserve],
+                "jetons_sortis": [int(x) for x in fins.jetons_sortis],
+                "jetons_perdus": [int(x) for x in fins.jetons_perdus],
+                "pions_oubli": [int(x) for x in fins.pions_oubli],
+                "zone_b": int(fins.zone_b),
+                "zone_eveil": int(fins.zone_eveil),
+                "zone_sommeil": int(fins.zone_sommeil),
+                "eveil_arbres": int(fins.eveil_arbres),
+                "sommeil_arbres": int(fins.sommeil_arbres),
+            }
         hist = getattr(state, "candidat_assaut_presages_history", None)
         if isinstance(hist, list) and 1 <= int(state.tour) <= len(hist):
             turn_entry["presages_fin_assaut"] = hist[int(state.tour) - 1]
