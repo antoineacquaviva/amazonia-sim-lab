@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-6383 mesures, 461 calculs. 6 à jour, 0 à rejouer, 6377 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+6392 mesures, 462 calculs. 6 à jour, 0 à rejouer, 6386 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -1103,6 +1103,22 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | R_REVES | 64.60 %, descriptif | 432 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | T_EVEIL | 60.92 %, descriptif | 432 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | T_SOMMEIL | 67.36 %, descriptif | 432 parties |
+
+## tir-c2t5-p4
+
+1 janv. 2027 · historique · commit `0df677b` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_CHOIX:4,B7_EVEIL:3,B7_SOMMEIL:3,B3_ATTENTIF:6,T_EVEIL:6,T_SOMMEIL:6,R_EVEIL:6,R_REVES:6,R_JETONS:6 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,0,0],"mini_plateau":true,"zone_a":[4,4,4,4],"zone_b":[5,5,5,5],"zone_eveil":[2,2,2,2],"zone_sommeil":[4,4,4,4]} --question Mini-plateau, seconde campagne, c2t5-p4 --graine 20270103 --tailles 5`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 56.91 %, descriptif | 432 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_CHOIX | 71.98 %, descriptif | 288 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_EVEIL | 69.73 %, descriptif | 216 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL | 71.67 %, descriptif | 216 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL | 58.37 %, descriptif | 432 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_JETONS | 53.26 %, descriptif | 432 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_REVES | 61.22 %, descriptif | 432 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_EVEIL | 58.18 %, descriptif | 432 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_SOMMEIL | 63.85 %, descriptif | 432 parties |
 
 ## tir-c2t4-z1
 
