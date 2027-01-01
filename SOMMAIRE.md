@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5961 mesures, 421 calculs. 6 à jour, 0 à rejouer, 5955 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5962 mesures, 422 calculs. 6 à jour, 0 à rejouer, 5956 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -566,6 +566,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_PROTEGE_CYCLE | 41.27 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_REVES_COMPLET | 55.72 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | C_REVES_SECRET | 54.44 %, descriptif | 591 parties |
+
+## tir-c2x-z1-x2
+
+1 janv. 2027 · historique · commit `002d737` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_CHOIX_X2:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"zone_a":[4,4,4,4],"zone_b":[5,5,5,5],"zone_eveil":[2,2,2,2],"zone_sommeil":[5,5,5,5]} --question Mini-plateau, seconde campagne, c2x-z1-x2`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_CHOIX_X2 | 74.97 %, descriptif | 197 parties |
 
 ## tir-c2v-z8
 
