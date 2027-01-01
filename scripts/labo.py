@@ -485,6 +485,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_m2.add_argument("--k-avenirs", type=int, default=6, help="Avenirs communs P2.")
     p_m2.add_argument("--max-options-p2", type=int, default=24, help="Plafond d'options légales pour P2.")
     p_m2.add_argument("--limite-cercles", type=int, default=0, help="Sous-ensemble stratifié pour essai local.")
+    p_m2.add_argument("--tailles", default="", help="Ne joue que ces nombres de joueurs (ex. 3 ou 3,6) ; vide : toutes.")
     p_m2.add_argument("--reglage", default="", help="Réglage Marche 3 optionnel (C0..C9 ou nom complet).")
     p_m2.add_argument(
         "--sans-arret-presage",
@@ -1210,6 +1211,7 @@ def _run_marche2_candidat(args: argparse.Namespace) -> int:
         config_json=str(args.config_json) if args.config_json else None,
         profils_graines=str(args.profils_graines) if args.profils_graines else None,
         partenaire=str(args.partenaire),
+        tailles=tuple(int(t) for t in str(args.tailles).split(",") if t.strip()) or None,
     )
     del k_avenirs
     _emit_instrument(args, report, formater_constat_marche2(report))
