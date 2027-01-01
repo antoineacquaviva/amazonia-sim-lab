@@ -1,0 +1,9 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_SOMMEIL_X0:2,B7_SOMMEIL:1,B7_SOMMEIL_X2:1 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"sans_arret_presage":true}' --question 'Mini-plateau, seconde campagne, mp3-b7a-7t'
+Marche 2/3 [v1a-socle, 7T_pleins] : 788 partie(s) en 657.1 s | dnr=0 | holdout_violations=0
+  B7_SOMMEIL_X0|naturel (n=394, NORMAL) : score=64.85% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 62.1% | 4J 63.4% | 5J 66.4% | 6J 65.0%
+  B7_SOMMEIL_X2|naturel (n=197, NORMAL) : score=74.60% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 70.3% | 4J 73.3% | 5J 76.6% | 6J 74.6%
+  B7_SOMMEIL|naturel (n=197, NORMAL) : score=72.43% | T1-T4=0.00% | T5-T6=0.00% | T7=100.00%
+      fins anticipées : Éveil 0.0% | Sommeil 0.0% ; score par taille : 3J 68.6% | 4J 73.0% | 5J 72.6% | 6J 73.1%
+Machine : PyPy 3.11.17, 4 cœurs, 657 s, code 0
