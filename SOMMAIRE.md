@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5694 mesures, 377 calculs. 6 à jour, 0 à rejouer, 5688 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5699 mesures, 378 calculs. 6 à jour, 0 à rejouer, 5693 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -20,6 +20,18 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_COMPLET | 66.06 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_SIMPLE | 62.02 %, descriptif | 591 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | S_SOMMEIL | 66.52 %, descriptif | 591 parties |
+
+## tir-mp2-sans-pions
+
+1 janv. 2027 · historique · commit `bf6c19c` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines S_REVES_SIMPLE:3,S_REVES_COMPLET:3,S_MIXTE:3,S_EVEIL:3,S_SOMMEIL:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":null,"mini_plateau":true,"sans_arret_presage":true} --question Mini-plateau des fins anticipees, reglage mp2-sans-pions`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_EVEIL | 55.52 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_MIXTE | 66.25 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_COMPLET | 72.89 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_REVES_SIMPLE | 62.63 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | S_SOMMEIL | 71.51 %, descriptif | 591 parties |
 
 ## tir-mp2-sans-fin
 
