@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5755 mesures, 386 calculs. 6 à jour, 0 à rejouer, 5749 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5756 mesures, 387 calculs. 6 à jour, 0 à rejouer, 5750 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-mp3-menace-recettes
+
+1 janv. 2027 · historique · commit `84a7bbe` · `labo.py marche2-candidat --volet menace-piste --plans naturel --profils-graines S_SOMMEIL:3,S_REVES_COMPLET:3,S_EVEIL:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, mp3-menace-recettes`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 37912 parties |
 
 ## tir-mp2-usage-unique
 
