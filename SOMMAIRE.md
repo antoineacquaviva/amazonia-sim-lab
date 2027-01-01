@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5772 mesures, 391 calculs. 6 à jour, 0 à rejouer, 5766 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5775 mesures, 392 calculs. 6 à jour, 0 à rejouer, 5769 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -60,6 +60,16 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL_X0 | 66.65 %, descriptif | 394 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL_X2 | 75.58 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL | 73.72 %, descriptif | 197 parties |
+
+## tir-mp3-b7a-7t
+
+1 janv. 2027 · historique · commit `a1ede0e` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_SOMMEIL_X0:2,B7_SOMMEIL:1,B7_SOMMEIL_X2:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"sans_arret_presage":true} --question Mini-plateau, seconde campagne, mp3-b7a-7t`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL_X0 | 64.85 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL_X2 | 74.60 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL | 72.43 %, descriptif | 197 parties |
 
 ## tir-mp2-usage-unique
 
