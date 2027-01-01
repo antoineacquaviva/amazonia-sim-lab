@@ -70,16 +70,17 @@ _REVES = tuple(
 DEFAUT: dict[str, Any] = dict(
     D=0, d_utile=0, B=0, W=0, P=0, H=0, N=0, ordre="HNB", max_tuiles=9, dernier_chantier=5,
     g=0, k=0, m=0, gmax=2, g_dernier=2, k_dernier=5, k_v1=0,
-    soutien=2, assurance=1, garde_v1=0, parade_avant=0, renoncer=6, acc=None, approche_avant=0, garde_v2=0, j=0, k_tous=0, g_paires=0, g_harpie=0,
+    soutien=2, assurance=1, garde_v1=0, parade_avant=0, renoncer=6, acc=None, approche_avant=0, garde_v2=0, j=0, k_tous=0, g_paires=0, g_harpie=0, X=0, Y=0, appr=0, perte=0,
 )
 
 
 class TableProjet(_Table):
-    __slots__ = ("gardiens", "gardiens_h", "humains", "ordre_s", "pions")
+    __slots__ = ("gardiens", "gardiens_h", "humains", "ordre_s", "pions", "vraie_perte")
 
     def __init__(self, cfg: GameConfig) -> None:
         super().__init__(cfg)
         self.pions = cfg.pions_oubli is not None
+        self.vraie_perte = False
         actives = set(cfg.active_tiles)
         self.humains = cfg.seat_of("HUMAINS")
         self.gardiens = tuple(sorted((t for t in actives if self.famille[t] == FAMILLE_GARDIEN), key=_num))
@@ -88,7 +89,21 @@ class TableProjet(_Table):
             "H": tuple(t for t in (_GARDIEN_OUBLI,) if t in actives),
             "N": tuple(t for t in _NIDS_OUBLI if t in actives),
             "B": tuple(t for t in _REVES if t in actives),
+            "X": tuple(sorted((t for t in actives if self.famille[t] == FAMILLE_NID and t not in _NIDS_OUBLI), key=_num)),
+            "Y": self.gardiens_h,
         }
+
+    def perte(self, sim: GameState, ms: int, mt: str, rang: int) -> int:
+        """Ce que coûte vraiment une Percée, en quarts d'Arbre : un Arbre abattu laisse une Souche que la Repousse peut relever."""
+        p = sim.rayons[ms].parcelles[rang - 1]
+        if rang == 5 or sim.patron_ray == ms:
+            return 4 * p.arbres_debout + p.souches
+        if mt == "ABATTEUSE":
+            return 3 * p.arbres_debout if p.arbres_debout else 1
+        return p.souches if p.souches else 4
+
+    def degat(self, sim: GameState, ms: int, mt: str, rang: int) -> int:
+        return self.perte(sim, ms, mt, rang) if self.vraie_perte else super().degat(sim, ms, mt, rang)
 
     def oublie(self, sim: GameState, col: int) -> bool:
         if self.pions and sim.fins is not None:
@@ -113,6 +128,7 @@ class PolitiqueProjet(_Politique):
         super().__init__(table, convention_entraide=True, tie_seed=tie_seed)
         self.plan = plan
         self.R = {**DEFAUT, **(R or {})}
+        table.vraie_perte = bool(self.R["perte"])
         self.poids = poids
 
     # ---- gestes
@@ -130,13 +146,17 @@ class PolitiqueProjet(_Politique):
             a = self._eveil(sim, s, vague, legal)
             if a is not None:
                 return a
-        if vague == 2 and (R["B"] or R["H"] or R["N"]):
+        if vague == 2 and (R["B"] or R["H"] or R["N"] or R["X"] or R["Y"]):
             if R["parade_avant"] or R["approche_avant"]:
                 seaux = self.classer(sim, s, legal)
                 if R["parade_avant"] and seaux[M_PARADE]:
                     return seaux[M_PARADE][0]
                 if R["approche_avant"] and seaux[M_APPROCHE]:
                     return seaux[M_APPROCHE][0]
+                if R["appr"] and seaux[M_APPROCHE] and sim.tour >= R["appr"]:
+                    m = self.menace(sim, s)
+                    if m is not None and m[2] - self.t.defense(sim, m[0], m[1]) == 2:
+                        return seaux[M_APPROCHE][0]
             return self._chantier(sim, s, legal)
         return None
 
