@@ -1,0 +1,17 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B3_ATTENTIF:3,B6_ROLLOUT:1,C_PROTEGE_CYCLE:3,C_CHAINE_SOBRE:3,C_REVES_SECRET:3,C_REVES_COMPLET:3,C_MIXTE:3 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"zone_b":[4,4,4,4]}' --question 'Mini-plateau des fins anticipees, reglage mp1-b4'
+Marche 2/3 [v1a-socle] : 3743 partie(s) en 395.04 s | dnr=0 | holdout_violations=0
+  B3_ATTENTIF|naturel (n=591, NORMAL) : score=58.92% | T1-T4=0.51% | T5-T6=17.77% | T7=81.73%
+      fins anticipées : Éveil 17.6% | Sommeil 0.7% ; score par taille : 3J 59.4% | 4J 59.9% | 5J 59.8% | 6J 56.9%
+  B6_ROLLOUT|naturel (n=197, NORMAL) : score=64.00% | T1-T4=1.52% | T5-T6=41.62% | T7=56.85%
+      fins anticipées : Éveil 36.5% | Sommeil 6.6% ; score par taille : 3J 58.2% | 4J 64.9% | 5J 65.6% | 6J 63.3%
+  C_CHAINE_SOBRE|naturel (n=591, NORMAL) : score=47.97% | T1-T4=1.52% | T5-T6=49.92% | T7=48.56%
+      fins anticipées : Éveil 51.4% | Sommeil 0.0% ; score par taille : 3J 51.6% | 4J 47.7% | 5J 47.6% | 6J 47.4%
+  C_MIXTE|naturel (n=591, NORMAL) : score=45.95% | T1-T4=1.35% | T5-T6=44.50% | T7=54.15%
+      fins anticipées : Éveil 45.9% | Sommeil 0.0% ; score par taille : 3J 48.4% | 4J 44.5% | 5J 45.5% | 6J 46.7%
+  C_PROTEGE_CYCLE|naturel (n=591, NORMAL) : score=45.10% | T1-T4=1.18% | T5-T6=45.18% | T7=53.64%
+      fins anticipées : Éveil 46.4% | Sommeil 0.0% ; score par taille : 3J 51.6% | 4J 46.1% | 5J 44.3% | 6J 43.2%
+  C_REVES_COMPLET|naturel (n=591, NORMAL) : score=58.47% | T1-T4=0.51% | T5-T6=42.81% | T7=56.68%
+      fins anticipées : Éveil 9.3% | Sommeil 34.0% ; score par taille : 3J 56.9% | 4J 59.1% | 5J 57.7% | 6J 59.4%
+  C_REVES_SECRET|naturel (n=591, NORMAL) : score=56.07% | T1-T4=0.17% | T5-T6=27.58% | T7=72.25%
+      fins anticipées : Éveil 11.0% | Sommeil 16.8% ; score par taille : 3J 54.8% | 4J 56.4% | 5J 55.0% | 6J 57.6%
+Machine : PyPy 3.11.17, 4 cœurs, 395 s, code 0
