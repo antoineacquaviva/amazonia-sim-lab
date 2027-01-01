@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-5775 mesures, 392 calculs. 6 à jour, 0 à rejouer, 5769 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+5778 mesures, 393 calculs. 6 à jour, 0 à rejouer, 5772 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -50,6 +50,16 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_EVEIL | 60.20 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES_DB | 63.73 %, descriptif | 197 parties |
 | Marche 2 (NORMAL, naturel) : score moyen pondéré | X_B6_REVES | 64.61 %, descriptif | 197 parties |
+
+## tir-mp3-b7b-fin
+
+1 janv. 2027 · historique · commit `8c6554a` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_EVEIL_X0:2,B7_EVEIL:1,B7_CHOIX:1 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, mp3-b7b-fin`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_CHOIX | 73.00 %, descriptif | 197 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_EVEIL_X0 | 63.43 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_EVEIL | 71.41 %, descriptif | 197 parties |
 
 ## tir-mp3-b7a-fin
 
