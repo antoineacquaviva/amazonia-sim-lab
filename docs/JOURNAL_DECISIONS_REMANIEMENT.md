@@ -255,13 +255,15 @@ L'auteur a pris ces décisions dans une autre discussion, consacrée à la conce
 | 37 | **Les fins sont ouvertes par les *Présages***, et non par la seule présence des Peuples. À la mise en place, on tire un *Présage* d'Éveil et un de Sommeil parmi ceux dont la Jumelle est sur la table. Chacun ouvre sa fin et aide à remplir sa jauge. Deux *Présages* spéciaux serviront aux trois tables qui n'en ont aucun. Remplace la décision 21. | Non écrit : `mini_plateau` ne tire aucun *Présage* et ouvre les fins selon les Peuples |
 | 38 | **Épargner un pion Oubli** : un Rêve servi par deux Défenseurs peut épargner le pion Oubli de sa case. Son Protecteur l'annonce à la fin de l'Ouverture, avant l'Assaut. Les machines agissent alors normalement, le pion reste, et le Rêve glisse quand même. | Non écrit |
 | 39 | **Onze Cartes seront remodelées** : #02 le Jaguar, #04 la Harpie féroce, #07 le Tapir, #10 la Matamata, #11 l'Ara rouge, #14 le Téju, #15 le Colibri, #19 la Ruche des Mélipones, #20 les Jardins des Coupe-Feuilles, #22 le Rêve de l'Activiste, #29 l'Aïeule d'Écorce. Leurs effets et ceux des *Présages* se conçoivent dans l'autre discussion, avec l'aide de plusieurs IA. L'auteur les apportera quand ils seront prêts à être testés. | Non écrit |
+| 40 | **Les tables à une seule fin sont voulues.** Sur 197 tables, 49 n'ouvrent que l'Éveil et 7 que le Sommeil : le déséquilibre entre les deux fins est assumé. Les deux *Présages* spéciaux ne servent qu'aux 3 tables qui n'ouvriraient aucune fin. | Non écrit |
+| 41 | **Les cinq Cartes à exceptions pour le jeton** (décision 20 : l'Atèle, le Toucan toco, l'Anaconda vert, le Rêve de la Guerrière, la Termitière-Cathédrale) sont **mises en réserve**. On y reviendra si les nouveaux effets n'apportent pas assez à l'Éveil. | Non écrit |
 
 Le même jour, l'auteur a aussi changé le **statut des fins anticipées** : elles font partie du jeu, pensé comme un tout avec elles. Un mode initiation-découverte permet de jouer sans elles, sans être optimisé en priorité. Cela remplace la décision 22 (« mode avancé »).
 
-### 9.2 Points laissés ouverts
+Les décisions 40 et 41 ont été prises à 16 h 22. Depuis, la conception et la tenue du dépôt se font dans une seule et même discussion.
 
-Relevés à l'inscription, **non tranchés** :
+### 9.2 Point laissé ouvert
 
-- **Les tables où un seul *Présage* est possible.** Avec les neuf Jumelles actuelles, 138 tables sur 197 peuvent tirer les deux *Présages*, 49 n'ont que celui d'Éveil, 7 n'ont que celui de Sommeil, et 3 n'en ont aucun (4 joueurs : Mammifères-Humains-Reptiles-Entités, Mammifères-Humains-Oiseaux-Entités, Reptiles-Humains-Oiseaux-Entités). La décision 37 ne parle que des 3 dernières. Les 56 autres n'auraient qu'une seule fin ouverte.
-- **Les cinq Cartes à exceptions** (décision 20 : l'Atèle, le Toucan toco, l'Anaconda vert, le Rêve de la Guerrière, la Termitière-Cathédrale) ne sont pas parmi les onze. Rien ne dit si cette piste est gardée.
+Relevé à l'inscription, **non tranché** (les deux autres points ouverts sont devenus les décisions 40 et 41) :
+
 - **La base de travail a été mesurée avec des fins ouvertes par les Peuples**, sans *Présage*, et jamais en mode Difficile. Ses résultats (`docs/ESSAI_JAUGES.md`) ne vaudront plus tels quels une fois les décisions 37 à 39 écrites.
