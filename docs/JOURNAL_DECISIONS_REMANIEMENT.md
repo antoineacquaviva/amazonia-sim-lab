@@ -232,11 +232,36 @@ Critères de réussite, fixés avant de voir les chiffres :
 ### 8.4 Ce qui n'est pas fait
 
 - **Le critère C4 n'est pas tenu pour l'Éveil** au réglage recommandé : le viser sans l'obtenir coûte 3,0 ± 0,6 points d'Arbres au meilleur joueur, pour 2 au plus. Les cinq autres critères sont tenus.
-- **Le réglage n'est pas choisi.** La seconde campagne recommande une zone A de 4, une zone B de 5, une zone Éveil de 2 et une zone Sommeil de 5 à toutes les tables, avec un pion Oubli sur chacune des cases 1 à 5. Les valeurs par défaut du moteur n'ont pas bougé : elles attendent le choix de l'auteur.
+- **Le réglage des zones A et B n'a pas été choisi** : les jauges les remplacent (section 9). La seconde campagne recommande une zone A de 4, une zone B de 5, une zone Éveil de 2 et une zone Sommeil de 5 à toutes les tables, avec un pion Oubli sur chacune des cases 1 à 5. Les valeurs par défaut du moteur n'ont pas bougé.
 - **La dépense des pions ralentie en début de partie** n'est pas écrite : la règle était à choisir avec l'auteur, et la zone A de 4 suffit à tenir la recette de Rêves.
 - Les cinq Cartes à exceptions ne sont pas écrites.
 - Le livret n'est pas mis à jour.
 - Le registre des mesures n'est pas touché : aucune équivalence n'est déclarée pour cette branche (`AGENTS.md`, section 5). Options éteintes, les 653 parties témoins sont identiques.
 - **Une limite de zone A par tour** (`zone_a_par_tour`, essai du 2 janvier 2027, `docs/ESSAI_LIMITE_PAR_TOUR.md`) passe de peu la barre fixée d'avance. Elle n'est pas adoptée : l'auteur a proposé entre-temps une architecture à jauges, à l'étude.
-- **Les jauges** (`jauge_max`, `docs/ESSAI_JAUGES.md`), proposées par l'auteur le 2 janvier 2027, remplacent la zone B. Décidé : les Arbres sauvés comptent sur les deux jauges. Essai concluant, sauf pour la table attentive qui vise l'Éveil. Non adoptées : l'auteur choisit.
-- **Un maximum par tour sur les jauges** (`docs/ESSAI_JAUGES_PAR_TOUR.md`, 2 janvier 2027) : gain modeste, dû surtout au jeton porté à 4 marqueurs. Non adopté : l'auteur choisit.
+- **Les jauges** (`jauge_max`, `docs/ESSAI_JAUGES.md`), proposées par l'auteur le 2 janvier 2027, remplacent la zone B. Décidé : les Arbres sauvés comptent sur les deux jauges. Essai concluant, sauf pour la table attentive qui vise l'Éveil. Retenues comme base de travail provisoire (section 9, décision 34).
+- **Un maximum par tour sur les jauges** (`docs/ESSAI_JAUGES_PAR_TOUR.md`, 2 janvier 2027) : gain modeste, dû surtout au jeton porté à 4 marqueurs. Non retenu pour l'instant ; le mini-plateau garde la possibilité d'un maximum différent à chaque tour (section 9, décision 35).
+
+## 9. Décisions du 2 janvier 2027 — jauges, mini-plateau et Présages
+
+L'auteur a pris ces décisions dans une autre discussion, consacrée à la conception, et les a apportées ici à 15 h 54. **Rien n'est écrit dans le moteur ni dans les bots, et aucun test n'est lancé** : les options citées existaient déjà, et restent éteintes par défaut.
+
+### 9.1 Décisions de l'auteur
+
+| N° | Décision | Dans le moteur |
+| --- | --- | --- |
+| 34 | **Base de travail provisoire** des jauges : 4 palets perdus au maximum à chaque tour, un jeton spécial vaut 3 marqueurs, un pion Oubli 2, jauge Éveil de 22, jauge Sommeil de 25. On **n'affine plus ces nombres** : ils seront réglés quand les *Présages* et certaines Cartes auront leurs nouveaux effets. | `jauge_max`, `poids_jeton`, `poids_pion`, `zone_eveil`, `zone_sommeil` : jouables, défauts inchangés |
+| 35 | **Mini-plateau à 6 rangées**, une par tour (Tours 1 à 6). Une rangée a autant d'emplacements que le maximum de palets du tour, ce qui garde la possibilité d'un maximum différent à chaque tour. Chaque emplacement porte d'avance un petit pion Arbre sauvé par fin ouverte. Un palet perdu recouvre un emplacement. À la fin de l'Assaut, les pions encore visibles vont sur leur jauge. | Même calcul que `jauge_max` ; c'est le geste sur table qui est décidé |
+| 36 | **Les jauges se remplissent avec les pièces du jeu, selon leur largeur** : Arbre sauvé 1 case, pion Oubli 2 cases, jeton spécial 3 cases. Ce que donnerait la Jumelle Enracinée est **à l'étude**. | Poids déjà jouables ; Jumelle non écrite |
+| 37 | **Les fins sont ouvertes par les *Présages***, et non par la seule présence des Peuples. À la mise en place, on tire un *Présage* d'Éveil et un de Sommeil parmi ceux dont la Jumelle est sur la table. Chacun ouvre sa fin et aide à remplir sa jauge. Deux *Présages* spéciaux serviront aux trois tables qui n'en ont aucun. Remplace la décision 21. | Non écrit : `mini_plateau` ne tire aucun *Présage* et ouvre les fins selon les Peuples |
+| 38 | **Épargner un pion Oubli** : un Rêve servi par deux Défenseurs peut épargner le pion Oubli de sa case. Son Protecteur l'annonce à la fin de l'Ouverture, avant l'Assaut. Les machines agissent alors normalement, le pion reste, et le Rêve glisse quand même. | Non écrit |
+| 39 | **Onze Cartes seront remodelées** : #02 le Jaguar, #04 la Harpie féroce, #07 le Tapir, #10 la Matamata, #11 l'Ara rouge, #14 le Téju, #15 le Colibri, #19 la Ruche des Mélipones, #20 les Jardins des Coupe-Feuilles, #22 le Rêve de l'Activiste, #29 l'Aïeule d'Écorce. Leurs effets et ceux des *Présages* se conçoivent dans l'autre discussion, avec l'aide de plusieurs IA. L'auteur les apportera quand ils seront prêts à être testés. | Non écrit |
+
+Le même jour, l'auteur a aussi changé le **statut des fins anticipées** : elles font partie du jeu, pensé comme un tout avec elles. Un mode initiation-découverte permet de jouer sans elles, sans être optimisé en priorité. Cela remplace la décision 22 (« mode avancé »).
+
+### 9.2 Points laissés ouverts
+
+Relevés à l'inscription, **non tranchés** :
+
+- **Les tables où un seul *Présage* est possible.** Avec les neuf Jumelles actuelles, 138 tables sur 197 peuvent tirer les deux *Présages*, 49 n'ont que celui d'Éveil, 7 n'ont que celui de Sommeil, et 3 n'en ont aucun (4 joueurs : Mammifères-Humains-Reptiles-Entités, Mammifères-Humains-Oiseaux-Entités, Reptiles-Humains-Oiseaux-Entités). La décision 37 ne parle que des 3 dernières. Les 56 autres n'auraient qu'une seule fin ouverte.
+- **Les cinq Cartes à exceptions** (décision 20 : l'Atèle, le Toucan toco, l'Anaconda vert, le Rêve de la Guerrière, la Termitière-Cathédrale) ne sont pas parmi les onze. Rien ne dit si cette piste est gardée.
+- **La base de travail a été mesurée avec des fins ouvertes par les Peuples**, sans *Présage*, et jamais en mode Difficile. Ses résultats (`docs/ESSAI_JAUGES.md`) ne vaudront plus tels quels une fois les décisions 37 à 39 écrites.
