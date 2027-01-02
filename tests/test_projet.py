@@ -73,7 +73,7 @@ def test_cloisonnement_et_cartes_reconnues_par_leur_lien() -> None:
     assert re.search(r"#\d\d", src) is None
     for node in ast.walk(ast.parse(src)):
         if isinstance(node, ast.ImportFrom) and node.module and node.module.split(".")[0] in ("bots", "campaigns", "analysis"):
-            assert node.module == "bots.famille3", node.module
+            assert node.module in ("bots.famille3", "bots.presages"), node.module
     assert [CATALOG_30_TILES[t].famille for t in _ORDRE_REVES] == ["REVE"] * 10 and len(set(_ORDRE_REVES)) == 10
     assert _REVE_QUI_ATTIRE is not None and _REVE_QUI_GLISSE is not None and _GARDIEN_A_OUBLIS is not None
     assert CATALOG_30_TILES[_GARDIEN_A_OUBLIS].famille == "GARDIEN"

@@ -17,6 +17,13 @@ from engine.catalog import (
     FAMILLE_REVE,
 )
 from engine.catalog_candidat import candidat_ralliement_sans_plafond
+from engine.essai import (
+    ajouter_marqueurs,
+    berceuse_sur,
+    defenseur_de_la_carapace,
+    essai_de,
+    remodelee,
+)
 from engine.fin_alternative import (
     FAMILLE_SOMMEIL,
     consommer_pion_oubli,
@@ -293,6 +300,20 @@ def _forget_machine_by_card(state: GameState, tile_id: str, ms: int, mt: str) ->
     s_p = _decideur_seat(state, tile_id)
     was_alone = _is_alone_on_col(state, col, ms, mt)
     mach.track_col = 0
+    if berceuse_sur(state, ms, mach.pos):
+        pose_b = ajouter_marqueurs(state, "SOMMEIL", 2)
+        fj_b = state.fact_journal
+        if fj_b is not None and not state._fast_sim:
+            fj_b.record_operation(
+                tour=state.tour,
+                etape=state.etape,
+                col=0,
+                porteur="P3_PRESAGE",
+                source="#19",
+                categorie_geste="rangement_arbitre",
+                action="BONUS_PRESAGE",
+                detail=f"presage=#19;sorte=SOMMEIL;gain=2;pose={pose_b}",
+            )
     bp = machine_piece(state.config.peuples[ms], mt)
     state.bag.append(bp)
     _j_card(
@@ -536,6 +557,18 @@ def _eff_ouverture_02(state: GameState, tile_id: str) -> DecisionRequest | None:
                 state.seat_draws[d_seat].drawn_piece = None
             state.record_tile_activation("#02")
             _j_card(state, tile_id, "RETOUR_EN_JEU_DEPUIS_SAC")
+        if remodelee(state.config, tile_id):
+            # Le bond : Oublier un jeton de ce lien, ou se poser sur une parcelle de la table (2 en Défense)
+            opts_b: list[Action] = [
+                ("OUBLIER", rs, mt) for rs, mt, _ in _avec_pion_oubli(state, _lien_machines_on_track(state, tile_id))
+            ]
+            opts_b.extend(("BONDIR", rs, pr) for rs, pr in _table_wooded_parcels(state))
+            if not opts_b:
+                return None
+            cur.cand_effect_sub = ("OUBLI_RETOUR",)
+            return _opt_req(
+                state, tile_id, "CAND_02_OUBLI", tuple(opts_b), etape="3_OUVERTURE_ASSAUT", moment="JAGUAR_BOND"
+            )
         targets = _avec_pion_oubli(state, _table_machines_on_track(state))
         if not targets:
             return None
@@ -573,6 +606,13 @@ def _apply_02_entrer_sac(state: GameState, req: DecisionRequest, choice: Any) ->
 def _apply_02_oubli(state: GameState, req: DecisionRequest, choice: Any) -> None:
     if choice[0] == "OUBLIER":
         _forget_machine_by_card(state, "#02", int(choice[1]), str(choice[2]))
+    elif choice[0] == "BONDIR":
+        cle = (int(choice[1]), int(choice[2]))
+        state.candidat_parcel_bonus[cle] = state.candidat_parcel_bonus.get(cle, 0) + 2
+        essai = essai_de(state)
+        if essai is not None:
+            essai.jaguar_pos = cle
+        _j_card(state, "#02", "JAGUAR_BONDIT", col=0, detail=f"secteur={cle[0]};parcelle={cle[1]}")
     _finish_effect(state)
 
 
@@ -636,6 +676,21 @@ def _eff_ouverture_04(state: GameState, tile_id: str) -> DecisionRequest | None:
     if ts is None or ts.status != STATUS_ACTIF:
         return None
     cur = _cur(state)
+    if remodelee(state.config, tile_id):
+        # Le piqué : une proie seule sur sa case ; déployer tous les Défenseurs dans son secteur, ou, à deux, l'Oublier
+        if not ts.occupants:
+            return None
+        proies = _table_machines_on_track(state, alone_only=True)
+        opts_p: list[Action] = [("PASSER",)]
+        if len(ts.occupants) >= 2:
+            opts_p.extend(("OUBLIER", rs, mt) for rs, mt, _ in _avec_pion_oubli(state, proies))
+        secteurs = {rs for rs, _mt, _c in proies}
+        opts_p.extend(("PIQUER", rs, pr) for rs, pr in _table_wooded_parcels(state) if rs in secteurs)
+        if len(opts_p) == 1:
+            return None
+        return _opt_req(
+            state, tile_id, "CAND_04_PIQUE", tuple(opts_p), etape="3_OUVERTURE_ASSAUT", moment="HARPIE_PIQUE"
+        )
     rem = int(cur.cand_effect_sub[1]) if (cur.cand_effect_sub and cur.cand_effect_sub[0] == "REM") else len(ts.occupants)
     if state.config.harpie_une_proie:
         rem = min(rem, 1)  # option : une seule proie par tour, quel que soit le nombre de Défenseurs
@@ -656,6 +711,17 @@ def _eff_ouverture_04(state: GameState, tile_id: str) -> DecisionRequest | None:
     return _opt_req(
         state, tile_id, "CAND_04_OUBLI", tuple(opts), etape="3_OUVERTURE_ASSAUT", moment="HARPIE_OUBLI"
     )
+
+
+def _apply_04_pique(state: GameState, req: DecisionRequest, choice: Any) -> None:
+    if choice[0] == "OUBLIER":
+        _forget_machine_by_card(state, "#04", int(choice[1]), str(choice[2]))
+        state.record_tile_activation("#04")
+    elif choice[0] == "PIQUER":
+        rs, pr = int(choice[1]), int(choice[2])
+        n = _deploy_all_defenders_to_parcel(state, "#04", rs, pr)
+        state.record_tile_activation("#04")
+        _j_card(state, "#04", "HARPIE_PIQUE", col=0, detail=f"secteur={rs};parcelle={pr};nb={n}")
 
 
 def _apply_04_oubli(state: GameState, req: DecisionRequest, choice: Any) -> None:
@@ -882,6 +948,60 @@ def _eff_decompte_07(state: GameState, tile_id: str) -> DecisionRequest | None:
     return None
 
 
+def _eff_cloture_07(state: GameState, tile_id: str) -> DecisionRequest | None:
+    """#07 remodelé, « Couché sur la souche » : un Défenseur posé sur une parcelle blessée du lien s'y couche.
+
+    Il est en consigne sans quitter la parcelle, et garde 1 Souche. Son joueur décide seul, dans l'ordre des Peuples.
+    """
+    ts = state.tiles.get(tile_id)
+    fins = state.fins
+    if not remodelee(state.config, tile_id) or ts is None or ts.status != STATUS_ACTIF or fins is None:
+        return None
+    cur = _cur(state)
+    vus = tuple(cur.cand_effect_sub[1:]) if cur.cand_effect_sub else ()
+    if tile_id not in state.protection and fins.jetons_gardien.get(tile_id, 0) > 0:
+        for seat in state.config.universal_seats:
+            if seat in vus:
+                continue
+            lits = [
+                (rs, pr)
+                for rs, pr in _lien_wooded_parcels(state, tile_id)
+                if seat in state.rayons[rs].parcel(pr).defenseurs and state.rayons[rs].parcel(pr).souches >= 1
+            ]
+            if not lits:
+                continue
+            cur.cand_effect_sub = ("TAPIR", *vus, seat)
+            return DecisionRequest(
+                request_id=0,
+                seat=seat,
+                kind="CONCERTATION_OPTION",
+                etape="4_CLOTURE",
+                context="CAND_07_COUCHER",
+                tile_id=tile_id,
+                moment="TAPIR_COUCHER",
+                options=(("PASSER",), *(("COUCHER", rs, pr) for rs, pr in lits)),
+            )
+    if cur.cand_effect_sub:
+        _finish_effect(state)
+    return None
+
+
+def _apply_07_coucher(state: GameState, req: DecisionRequest, choice: Any) -> None:
+    if choice[0] != "COUCHER":
+        return  # la question passe au joueur suivant
+    rs, pr = int(choice[1]), int(choice[2])
+    state.rayons[rs].parcel(pr).defenseurs.remove(req.seat)
+    state.protection["#07"] = (req.seat, False)
+    essai = essai_de(state)
+    assert essai is not None
+    essai.tapir_souche = (rs, pr)
+    state.record_tile_activation("#07")
+    _j_card(
+        state, "#07", "TAPIR_COUCHE", categorie="rituel_joueur", detail=f"seat={req.seat};secteur={rs};parcelle={pr}"
+    )
+    _finish_effect(state)
+
+
 def _eff_ouverture_08(state: GameState, tile_id: str) -> DecisionRequest | None:
     """#08 Le Boto (C.2A, 0 place) : cycle au sac + 1 Anneau sur machine non annelée du lien."""
     ts = state.tiles.get(tile_id)
@@ -1001,6 +1121,20 @@ def _apply_10_poser(state: GameState, req: DecisionRequest, choice: Any) -> None
         _finish_effect(state)
 
 
+def _consignes_libres(state: GameState) -> list[str]:
+    """Gardiens bâtis dont l'emplacement de consigne est libre et qui portent encore un jeton spécial."""
+    from engine.candidat import protection_emplacement_libre
+
+    fins = state.fins
+    if fins is None:
+        return []
+    return [
+        tid
+        for tid in state.config.active_tiles
+        if fins.jetons_gardien.get(tid, 0) > 0 and protection_emplacement_libre(state, tid)
+    ]
+
+
 def _eff_ouverture_11(state: GameState, tile_id: str) -> DecisionRequest | None:
     ts = state.tiles.get(tile_id)
     if ts is None or ts.status != STATUS_ACTIF or not ts.occupants:
@@ -1008,6 +1142,7 @@ def _eff_ouverture_11(state: GameState, tile_id: str) -> DecisionRequest | None:
             _finish_effect(state)
         return None
     dests: list[Action] = []
+    messager = remodelee(state.config, tile_id)
     for rs, pr in _lien_wooded_parcels(state, tile_id):
         dests.append(("PARCELLE", rs, pr))
     for rid in ("#21", "#22", "#23", "#24", "#25"):
@@ -1024,6 +1159,12 @@ def _eff_ouverture_11(state: GameState, tile_id: str) -> DecisionRequest | None:
             )
         ):
             dests.append(("REVE_HUMAINS", rid))
+    if messager:
+        # Le messager : une troisième sorte de destination, et deux Défenseurs vont à deux sortes différentes
+        dests.extend(("CONSIGNE", tid) for tid in _consignes_libres(state))
+        deja = _cur(state).cand_effect_sub[1:] if _cur(state).cand_effect_sub else ()
+        autres = [d for d in dests if d[0] not in deja]
+        dests = autres or dests
     if not dests:
         if _cur(state).cand_effect_sub:
             _finish_effect(state)
@@ -1035,11 +1176,14 @@ def _eff_ouverture_11(state: GameState, tile_id: str) -> DecisionRequest | None:
             for d in dests:
                 if d[0] == "PARCELLE":
                     opts.append(("PARCELLE_COULEUR", c, d[1], d[2]))
+                elif d[0] == "CONSIGNE":
+                    opts.append(("CONSIGNE_COULEUR", c, d[1]))
                 else:
                     opts.append(("REVE_HUMAINS_COULEUR", c, d[1]))
     else:
         opts = dests
-    _cur(state).cand_effect_sub = ("LOOP",)
+    if not messager or not _cur(state).cand_effect_sub:
+        _cur(state).cand_effect_sub = ("LOOP",)
     return _opt_req(
         state, tile_id, "CAND_11_DEPLOY", tuple(opts), etape="3_OUVERTURE_ASSAUT", moment="ARA_DEPLOY"
     )
@@ -1047,6 +1191,22 @@ def _eff_ouverture_11(state: GameState, tile_id: str) -> DecisionRequest | None:
 
 def _apply_11_deploy(state: GameState, req: DecisionRequest, choice: Any) -> None:
     kind = choice[0]
+    if remodelee(state.config, "#11"):
+        _cur(state).cand_effect_sub = (*_cur(state).cand_effect_sub, str(kind).removesuffix("_COULEUR"))
+    if kind in ("CONSIGNE", "CONSIGNE_COULEUR"):
+        siege = (
+            _pop_defender_by_color(state, "#11", str(choice[1]))
+            if kind == "CONSIGNE_COULEUR"
+            else _return_one_defender_from_tile(state, "#11")
+        )
+        if siege is not None:
+            tid_c = str(choice[-1])
+            state.protection[tid_c] = (siege, False)
+            state.record_tile_activation("#11")
+            _j_card(state, "#11", "ARA_DEPLOY_CONSIGNE", col=0, detail=f"owner={siege};tile={tid_c}")
+        if not state.tiles["#11"].occupants:
+            _finish_effect(state)
+        return
     if kind in ("PARCELLE_COULEUR", "REVE_HUMAINS_COULEUR"):
         owner = _pop_defender_by_color(state, "#11", str(choice[1]))
         payload = choice[2:]
@@ -1214,6 +1374,20 @@ def _eff_ouverture_14(state: GameState, tile_id: str) -> DecisionRequest | None:
     ts = state.tiles.get(tile_id)
     if ts is None or ts.status != STATUS_ACTIF:
         return None
+    if remodelee(state.config, tile_id):
+        # La mue : échanger les places d'un Piège et d'un Insecte posés sur deux parcelles différentes du lien
+        pieges_m = _lien_wooded_parcels(state, tile_id, with_piege=True)
+        insectes_m = _lien_wooded_parcels(state, tile_id, without_piege=True, with_insectes_min=1)
+        if not pieges_m or not insectes_m:
+            return None
+        return _opt_req(
+            state,
+            tile_id,
+            "CAND_14_MUE",
+            (("PASSER",), *(("MUE", sr, sp, ir, ip) for sr, sp in pieges_m for ir, ip in insectes_m)),
+            etape="3_OUVERTURE_ASSAUT",
+            moment="TEJU_MUE",
+        )
     cur = _cur(state)
     sub = cur.cand_effect_sub
     if sub and sub[0] == "PIEGE":
@@ -1238,6 +1412,26 @@ def _eff_ouverture_14(state: GameState, tile_id: str) -> DecisionRequest | None:
     opts = tuple(("PARCELLE", rs, pr) for rs, pr in parcels)
     return _opt_req(
         state, tile_id, "CAND_14_DEPLOY", opts, etape="3_OUVERTURE_ASSAUT", moment="TEJU_DEPLOY"
+    )
+
+
+def _apply_14_mue(state: GameState, req: DecisionRequest, choice: Any) -> None:
+    if choice[0] != "MUE":
+        return
+    sr, sp, ir, ip = (int(x) for x in choice[1:])
+    avec_piege = state.rayons[sr].parcel(sp)
+    avec_insecte = state.rayons[ir].parcel(ip)
+    avec_piege.piege = False
+    avec_piege.insectes += 1
+    avec_insecte.insectes -= 1
+    avec_insecte.piege = True
+    state.record_tile_activation("#14")
+    _j_card(
+        state,
+        "#14",
+        "TEJU_MUE",
+        col=0,
+        detail=f"piege_secteur={sr};piege_parcelle={sp};insecte_secteur={ir};insecte_parcelle={ip}",
     )
 
 
@@ -1286,6 +1480,8 @@ def _eff_ouverture_15(state: GameState, tile_id: str) -> DecisionRequest | None:
         return None
     if state.config.is_tile_power_disabled("#15", etiquette="OUVERTURE"):
         return None
+    if remodelee(state.config, "#15"):
+        return _nectar(state, tile_id)
     if state.reserve_insectes < 1:
         return None
     machines = [
@@ -1311,6 +1507,65 @@ def _eff_ouverture_15(state: GameState, tile_id: str) -> DecisionRequest | None:
         tuple(opts),
         etape="3_OUVERTURE_ASSAUT",
         moment="COLIBRI_DECALER_POSER",
+    )
+
+
+def _nectar(state: GameState, tile_id: str) -> DecisionRequest | None:
+    """#15 remodelé, « Le nectar » : isoler une machine rapporte un Insecte, la grouper ou l'amener à un Rêve en coûte un."""
+    cfg = state.config
+    peuples = cfg.peuples
+    fins = state.fins
+    reves = _occupied_reve_cols(state)
+    jetons = [(rs, mt, c) for rs, mt, c in _lien_machines_on_track(state, tile_id) if c >= 2]
+    if not jetons:
+        return None
+    parcelles = _lien_wooded_parcels(state, tile_id)
+    accueil = [
+        (rs, pr)
+        for rs, pr in parcelles
+        if state.rayons[rs].parcel(pr).defenseurs
+        or (fins is not None and fins.nb_jetons(rs, pr) > 0)
+        or defenseur_de_la_carapace(cfg, state.protection, state.candidat_matamata_pos, rs, pr) is not None
+    ]
+    bourses = [(rs, pr) for rs, pr in parcelles if state.rayons[rs].parcel(pr).insectes >= 1]
+    opts: list[Action] = [("PASSER",)]
+    for ms, mt, col in jetons:
+        libre = (col - 1) not in reves and not any(c == col - 1 for _r, _m, c in _table_machines_on_track(state))
+        if libre and state.reserve_insectes >= 1:
+            opts.extend(("NECTAR_GAGNER", peuples[ms], mt, peuples[rs], pr) for rs, pr in accueil)
+        elif not libre:
+            opts.extend(("NECTAR_PAYER", peuples[ms], mt, peuples[rs], pr) for rs, pr in bourses)
+    if len(opts) == 1:
+        return None
+    return _opt_req(
+        state, tile_id, "CAND_15_NECTAR", tuple(opts), etape="3_OUVERTURE_ASSAUT", moment="COLIBRI_NECTAR"
+    )
+
+
+def _apply_15_nectar(state: GameState, req: DecisionRequest, choice: Any) -> None:
+    if choice[0] == "PASSER":
+        return
+    ms = state.config.seat_of(str(choice[1]))
+    mt = str(choice[2])
+    rs = state.config.seat_of(str(choice[3]))
+    pr = int(choice[4])
+    assert ms is not None and rs is not None
+    gain = 1 if choice[0] == "NECTAR_GAGNER" else -1
+    mach = state.rayons[ms].machine(mt)
+    c0 = mach.track_col
+    mach.track_col = c0 - 1
+    state.reserve_insectes -= gain
+    state.rayons[rs].parcel(pr).insectes += gain
+    state.record_tile_activation("#15")
+    _j_card(
+        state,
+        "#15",
+        str(choice[0]),
+        col=0,
+        detail=(
+            f"jeton={_jeton_id(state, ms, mt)};decideur_seat={_decideur_seat(state, '#15')};col_avant={c0};"
+            f"col_apres={c0 - 1};pos_avant={mach.pos};pos_apres={mach.pos};dst_secteur={rs};dst_parcelle={pr};nb={gain}"
+        ),
     )
 
 
@@ -1450,9 +1705,10 @@ def _eff_ouverture_19(state: GameState, tile_id: str) -> DecisionRequest | None:
     if ts is None or ts.status != STATUS_ACTIF or ts.nid_pos is None:
         return None
     nr, np = ts.nid_pos
-    if state.rayons[nr].parcel(np).insectes < 1:
+    miel = remodelee(state.config, tile_id)  # Le prix du miel : 2 Insectes, sans exiger une machine seule
+    if state.rayons[nr].parcel(np).insectes < (2 if miel else 1):
         return None
-    targets = _avec_pion_oubli(state, _lien_machines_on_track(state, tile_id, alone_only=True))
+    targets = _avec_pion_oubli(state, _lien_machines_on_track(state, tile_id, alone_only=not miel))
     if not targets:
         return None
     opts: list[Action] = [("PASSER",)]
@@ -1470,8 +1726,9 @@ def _apply_19_ruche(state: GameState, req: DecisionRequest, choice: Any) -> None
     if ts.nid_pos is None:
         return
     nr, np = ts.nid_pos
-    state.rayons[nr].parcel(np).insectes -= 1
-    state.reserve_insectes += 1
+    prix = 2 if remodelee(state.config, "#19") else 1
+    state.rayons[nr].parcel(np).insectes -= prix
+    state.reserve_insectes += prix
     state.record_tile_activation("#19")
     _forget_machine_by_card(state, "#19", int(choice[1]), str(choice[2]))
 
@@ -1507,6 +1764,10 @@ def _apply_20_jardins(state: GameState, req: DecisionRequest, choice: Any) -> No
         state.rayons[nr].parcel(np).insectes -= 1
         state.reserve_insectes += 1
         state.record_tile_activation("#20")
+        if remodelee(state.config, "#20"):
+            # La récolte des Anneaux : l'Oubli consomme aussi l'Anneau de la machine
+            state.rayons[int(choice[1])].machine(str(choice[2])).anneaux -= 1
+            state.reserve_anneaux += 1
         _forget_machine_by_card(state, "#20", int(choice[1]), str(choice[2]))
     elif choice[0] == "POSER_ANNEAU":
         ms, mt = int(choice[1]), str(choice[2])
@@ -1587,9 +1848,12 @@ def _eff_ouverture_22(state: GameState, tile_id: str) -> DecisionRequest | None:
     if ts is None or ts.status != STATUS_ACTIF or not ts.occupants:
         return None
     dsts = _lien_wooded_parcels(state, tile_id, without_piege=True)
-    if not dsts:
+    barricade = remodelee(state.config, tile_id)
+    if not dsts and not barricade:
         return None
     opts: list[Action] = [("PASSER",)]
+    if barricade:
+        opts.extend(("RETIRER", sr, sp) for sr, sp in _lien_wooded_parcels(state, tile_id, with_piege=True))
     if state.reserve_pieges > 0:
         for dr, dp in dsts:
             opts.append(("RESERVE", dr, dp))
@@ -1604,7 +1868,16 @@ def _eff_ouverture_22(state: GameState, tile_id: str) -> DecisionRequest | None:
 
 
 def _apply_22_activiste(state: GameState, req: DecisionRequest, choice: Any) -> None:
-    if choice[0] == "RESERVE":
+    essai = essai_de(state)
+    if choice[0] != "PASSER" and essai is not None and remodelee(state.config, "#22"):
+        essai.reves_muets = (*essai.reves_muets, "#22")  # la barricade : ce Rêve n'Oublie pas ce tour
+    if choice[0] == "RETIRER":
+        sr, sp = int(choice[1]), int(choice[2])
+        state.rayons[sr].parcel(sp).piege = False
+        state.reserve_pieges += 1
+        state.record_tile_activation("#22")
+        _j_card(state, "#22", "ACTIVISTE_PIEGE_RETIRE", col=0, detail=f"src_secteur={sr};src_parcelle={sp}")
+    elif choice[0] == "RESERVE":
         dr, dp = int(choice[1]), int(choice[2])
         state.reserve_pieges -= 1
         state.rayons[dr].parcel(dp).piege = True
@@ -2056,6 +2329,7 @@ def install_all_candidat_card_effects() -> None:
 
     # Clôture
     register_card_effect(ETIQ_CLOTURE, "#01", _eff_cloture_01)
+    register_card_effect(ETIQ_CLOTURE, "#07", _eff_cloture_07)
     register_card_effect(ETIQ_CLOTURE, "#10", _eff_cloture_10)
     register_card_effect(ETIQ_CLOTURE, "#16", _eff_cloture_ponte_nid_card)
     register_card_effect(ETIQ_CLOTURE, "#17", _eff_cloture_ponte_nid_card)
@@ -2075,7 +2349,9 @@ def install_all_candidat_card_effects() -> None:
     register_effect_applier("CAND_03_DEPLOY", _apply_03_deploy)
     register_effect_applier("CAND_03_DUEL", _apply_03_duel)
     register_effect_applier("CAND_04_OUBLI", _apply_04_oubli)
+    register_effect_applier("CAND_04_PIQUE", _apply_04_pique)
     register_effect_applier("CAND_05_SHIFT", _apply_05_shift)
+    register_effect_applier("CAND_07_COUCHER", _apply_07_coucher)
     register_effect_applier("CAND_05_DEPLOY", _apply_05_deploy)
     register_effect_applier("CAND_06_RECUL", _apply_06_recul)
     register_effect_applier("CAND_06_DEPLOY", _apply_06_deploy)
@@ -2089,6 +2365,8 @@ def install_all_candidat_card_effects() -> None:
     register_effect_applier("CAND_13_INS", _apply_13_ins)
     register_effect_applier("CAND_14_DEPLOY", _apply_14_deploy)
     register_effect_applier("CAND_14_PIEGE", _apply_14_piege)
+    register_effect_applier("CAND_14_MUE", _apply_14_mue)
+    register_effect_applier("CAND_15_NECTAR", _apply_15_nectar)
     register_effect_applier("CAND_15_COLIBRI", _apply_15_colibri)
     register_effect_applier("CAND_17_BIVOUAC", _apply_17_bivouac)
     register_effect_applier("CAND_18_PONTE", _apply_18_ponte)

@@ -53,6 +53,7 @@ from engine.core import (
 from engine.fin_alternative import derived_seed
 from engine.rng import GameScenario
 from engine.state import (
+    CARTES_REMODELEES,
     DEFAULT_CHIFFRES_GRAVES,
     HORLOGE_H0,
     HORLOGE_H1_ALTERNEE,
@@ -559,6 +560,84 @@ def _detail_d_une_cellule(
     }
 
 
+def _essai_d_une_partie(journal: dict[str, Any]) -> dict[str, Any] | None:
+    """Présages tirés, bonus et emplois des Cartes à l'essai (`engine/essai.py`) ; None si ces règles sont éteintes."""
+    tirage: tuple[str, str] = ("", "")
+    bonus: dict[str, int] = {}
+    gestes: dict[str, int] = {}
+    vu = False
+    for op in journal.get("operations") or []:
+        act = str(op.get("action", ""))
+        if act == "TIRAGE_PRESAGES":
+            vu = True
+            det = dict(x.split("=", 1) for x in str(op.get("detail", "")).split(";") if "=" in x)
+            tirage = (det.get("eveil", ""), det.get("sommeil", ""))
+        elif act == "BONUS_PRESAGE":
+            vu = True
+            det = dict(x.split("=", 1) for x in str(op.get("detail", "")).split(";") if "=" in x)
+            nom = det.get("presage", "?")
+            bonus[nom] = bonus.get(nom, 0) + int(det.get("pose") or 0)
+        else:
+            src = str(op.get("source", ""))
+            if src in CARTES_REMODELEES and op.get("porteur") == "P3_CARTE":
+                cle = f"{src}:{act}"
+                gestes[cle] = gestes.get(cle, 0) + 1
+    if not vu:
+        return None
+    turns = journal.get("turns") or []
+    etats = turns[-1].get("tuiles_etat", {}) if turns else {}
+    return {
+        "tirage": tirage,
+        "bonus": bonus,
+        "gestes": gestes,
+        "table": sorted(etats),
+        "baties": sorted(t for t, e in etats.items() if e != "A_CONSTRUIRE"),
+    }
+
+
+def _detail_essai(vals: Sequence[tuple[dict[str, Any], float, int, str]]) -> dict[str, Any]:
+    """Résultats par Présage tiré et par Carte. `vals` : (essai, score, dernier tour, issue) de chaque partie."""
+    par_presage: dict[str, list[float]] = {}
+    gestes: dict[str, int] = {}
+    cartes: dict[str, list[float]] = {}
+    for e, ratio, tour_fin, issue in vals:
+        for sorte, nom in zip(("EVEIL", "SOMMEIL"), e["tirage"], strict=True):
+            if not nom:
+                continue
+            a = par_presage.setdefault(f"{sorte}:{nom}", [0.0] * 5)
+            a[0] += 1
+            a[1] += ratio
+            a[2] += tour_fin <= 6 and sorte in issue
+            a[3] += e["bonus"].get(nom, 0)
+            a[4] += e["bonus"].get(nom, 0) > 0
+        for k, nb in e["gestes"].items():
+            gestes[k] = gestes.get(k, 0) + nb
+        baties = set(e["baties"])
+        for t in e["table"]:
+            c = cartes.setdefault(t, [0.0] * 4)
+            c[0] += 1
+            c[1] += ratio
+            if t in baties:
+                c[2] += 1
+                c[3] += ratio
+    return {
+        "par_presage": {
+            k: {
+                "n": int(a[0]),
+                "score_pct_moy": round(100.0 * a[1] / a[0], 2),
+                "sa_fin_pct": round(100.0 * a[2] / a[0], 2),
+                "marqueurs_bonus": round(a[3] / a[0], 3),
+                "parties_avec_bonus_pct": round(100.0 * a[4] / a[0], 1),
+            }
+            for k, a in sorted(par_presage.items())
+        },
+        "gestes_pour_100_parties": {k: round(100.0 * v / len(vals), 2) for k, v in sorted(gestes.items())},
+        "cartes": {
+            t: {"en_jeu": int(c[0]), "batie_pct": round(100.0 * c[2] / c[0], 1)} for t, c in sorted(cartes.items())
+        },
+    }
+
+
 def _par_cercle(vals: Sequence[tuple[int, float, int, str]]) -> dict[str, list[int]]:
     """Résultats par départ (ordre des cercles), pour comparer deux réglages table par table.
 
@@ -989,6 +1068,7 @@ def executer_marche2(
             stats_acc: dict[tuple[str, str], list[tuple[float, float, int, str]]] = {}
             detail_acc: dict[tuple[str, str], list[tuple[int, float, float, int, str, dict[str, int]]]] = {}
             cercle_acc: dict[tuple[str, str], list[tuple[int, float, int, str]]] = {}
+            essai_acc: dict[tuple[str, str], list[tuple[dict[str, Any], float, int, str]]] = {}
             for row in rows:
                 n_games += 1
                 total_dnr += int(row["dnr"])
@@ -1012,6 +1092,11 @@ def executer_marche2(
                 cercle_acc.setdefault((row["profil"], row["plan"]), []).append(
                     (int(row["circle_id"]), float(r["ratio_score"]), int(r["tour_fin"]), str(r["outcome"]))
                 )
+                essai = _essai_d_une_partie(j)
+                if essai is not None:
+                    essai_acc.setdefault((row["profil"], row["plan"]), []).append(
+                        (essai, float(r["ratio_score"]), int(r["tour_fin"]), str(r["outcome"]))
+                    )
                 detail_acc.setdefault((row["profil"], row["plan"]), []).append(
                     (
                         int(j["meta"]["n_players"]),
@@ -1041,6 +1126,8 @@ def executer_marche2(
                 }
                 par_cellule[f"{prof}|{plan_n}"].update(_detail_d_une_cellule(detail_acc[(prof, plan_n)]))
                 par_cellule[f"{prof}|{plan_n}"]["par_cercle"] = _par_cercle(cercle_acc[(prof, plan_n)])
+                if (prof, plan_n) in essai_acc:
+                    par_cellule[f"{prof}|{plan_n}"]["essai"] = _detail_essai(essai_acc[(prof, plan_n)])
             synthese = {"cellules": par_cellule}
 
         elif volet == "p1-ablation":

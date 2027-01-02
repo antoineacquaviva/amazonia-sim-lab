@@ -55,8 +55,12 @@ from bots.famille3 import (
     _Politique,
     _Table,
 )
+from bots.presages import geste_presage
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.core import Action
+from engine.essai import PRESAGE_FOSSE, presage_joue, valeur_jeton
+from engine.fin_alternative import PEUPLES_ONIRIQUES, PEUPLES_SAUVAGES
+from engine.regles import compute_advance_dest
 from engine.rng import (
     MACHINE_ABATTEUSE,
     MACHINE_TYPES,
@@ -65,6 +69,7 @@ from engine.rng import (
     GameScenario,
 )
 from engine.state import (
+    PRESAGE_ALLIANCE,
     RULESET_PROFILE_CANDIDAT,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
@@ -202,7 +207,9 @@ class PolitiqueProjet(_Politique):
         if len(legal) == 1:
             return legal[0]
         co = self.conduite
-        a = self._jeton_sur_ma_machine(sim, s, legal) if co.jeton_vise else None
+        a = self._geste_presage(sim, s, vague, legal) if sim.fins is not None and sim.fins.essai is not None else None
+        if a is None and co.jeton_vise:
+            a = self._jeton_sur_ma_machine(sim, s, legal)
         if a is None:
             a = self._servir(sim, s, vague, legal)
         if a is None and vague == 2:
@@ -245,15 +252,68 @@ class PolitiqueProjet(_Politique):
     ) -> Action:
         return self.pose(vue, s, vague, legal)
 
+    def _geste_presage(self, sim: GameState, s: int, vague: int, legal: tuple[Action, ...]) -> Action | None:
+        """Présages à l'essai : percher mon jeton, ou bercer ma machine, quand cela rapporte à coup sûr."""
+        sd = sim.seat_draws[s]
+        piece = sd.drawn_piece
+        if piece is None or piece.kind != PIECE_KIND_MACHINE or not sd.dice:
+            return None
+        ms = sim.config.seat_of(piece.peuple or "")
+        if ms is None or sim.rayons[ms].est_rase:
+            return None
+        t = self.t
+        mt = piece.subtype or ""
+        col = sd.kept_die or (sd.dice[0] if len(sd.dice) == 1 else sd.dice[self.de_prefere(sim, ms, mt, sd.dice)])
+        return geste_presage(
+            sim,
+            s,
+            (ms, mt, col),
+            legal,
+            vague=vague,
+            combat=lambda r, m, c: t.combat(sim, r, m, c),
+            defense=lambda r, rg: t.defense(sim, r, rg),
+        )
+
+    def _jeton_dans_la_fosse(self, sim: GameState, s: int, legal: tuple[Action, ...]) -> Action | None:
+        """La Fosse : ma machine va s'arrêter sur un Piège, mon jeton l'y attend si sa Parade est sûre."""
+        fins = sim.fins
+        sd = sim.seat_draws[s]
+        piece = sd.drawn_piece
+        if (
+            fins is None
+            or not presage_joue(sim.config, fins.essai, PRESAGE_FOSSE)
+            or piece is None
+            or piece.kind != PIECE_KIND_MACHINE
+            or not sd.dice
+        ):
+            return None
+        ms = sim.config.seat_of(piece.peuple or "")
+        if ms is None or sim.rayons[ms].est_rase:
+            return None
+        ray = sim.rayons[ms]
+        mach = ray.machine(piece.subtype or "")
+        if mach.anneaux:
+            return None
+        tac = sim.tactic_at(sd.kept_die or sd.dice[0])
+        rg = compute_advance_dest(ray, mach.pos, max(0, tac.avance))
+        p = ray.parcelles[rg - 1]
+        if not p.piege or max(1, p.chiffre_grave + tac.mod_seuil - 2) - self.t.defense(sim, ms, rg) > 2:
+            return None
+        return next((a for a in legal if a[0] == "FORET" and len(a) >= 5 and a[1] == ms and a[2] == rg), None)
+
     def _jeton_sur_ma_machine(self, sim: GameState, s: int, legal: tuple[Action, ...]) -> Action | None:
         """Un jeton spécial en main va d'abord parer la machine dont je connais seul la cible."""
         if sim.fins is None or not sim.jetons_speciaux_en_main(s):
             return None
+        fosse = self._jeton_dans_la_fosse(sim, s, legal) if sim.fins.essai is not None else None
+        if fosse is not None:
+            return fosse
         m = self.menace(sim, s)
         if m is None:
             return None
         r, rg, seuil, _col = m
-        if seuil - self.t.defense(sim, r, rg) > 2 + (1 if sim.hands[s] else 0):
+        valeur = valeur_jeton(sim.config, sim.fins, sim.rayons[r].parcelles[rg - 1])
+        if seuil - self.t.defense(sim, r, rg) > valeur + (1 if sim.hands[s] else 0):
             return None
         for a in legal:
             if a[0] == "FORET" and len(a) >= 5 and a[1] == r and a[2] == rg:
@@ -465,6 +525,8 @@ class PolitiqueProjet(_Politique):
             if manque_min <= manque <= manque_max or (manque_max == 0 and manque < 0 and vise):
                 besoins.append((manque, -p.arbres_debout, t.rang[r], rg, r))
         besoins.sort()
+        if manque_min == 0 and base.fins is not None and presage_joue(base.config, base.fins.essai, PRESAGE_ALLIANCE):
+            self._allier(base, attendues, libres)
         for manque, _arbres, _rang, rg, r in besoins:
             nb = max(1, manque)
             if len(libres) < nb:
@@ -477,6 +539,30 @@ class PolitiqueProjet(_Politique):
                     continue
             for _ in range(nb):
                 attendues[libres.pop(0)] = ("FORET", r, rg, False)
+
+    def _allier(self, base: GameState, attendues: dict[int, Action], libres: list[int]) -> None:
+        """L'Alliance des Deux Mondes : compléter autour d'un jeton le Peuple sauvage ou onirique qui manque."""
+        cfg = base.config
+        assert base.fins is not None
+        cibles = {k for k, v in base.fins.jetons_foret.items() if v}
+        cibles |= {(a[1], a[2]) for a in attendues.values() if a[0] == "FORET" and len(a) >= 5}
+        for r, rg in sorted(cibles, key=lambda x: (self.t.rang[x[0]], x[1])):
+            la = {cfg.peuples[x] for x in base.rayons[r].parcelles[rg - 1].defenseurs}
+            la |= {
+                cfg.peuples[x]
+                for x, a in attendues.items()
+                if x not in libres and a[0] == "FORET" and len(a) == 4 and (a[1], a[2]) == (r, rg)
+            }
+            manquants = [f for f in (PEUPLES_SAUVAGES, PEUPLES_ONIRIQUES) if not la & set(f)]
+            venus = []
+            for f in manquants:
+                x = next((y for y in libres if cfg.peuples[y] in f and y not in venus), None)
+                if x is not None:
+                    venus.append(x)
+            if manquants and len(venus) == len(manquants):
+                for x in venus:
+                    libres.remove(x)
+                    attendues[x] = ("FORET", r, rg, False)
 
     def choix_req(self, sim: GameState, req: DecisionRequest) -> Any:
         if req.kind == "WAVE2_CONFIRM" and len(req.options) > 1 and self.convention_entraide:

@@ -43,6 +43,7 @@ from dataclasses import replace as dataclass_replace
 from functools import lru_cache
 from typing import Any
 
+from bots.presages import classer_parcelles
 from engine.assises import PEUPLE_OISEAUX, UNIVERSAL_ORDER, UNIVERSAL_RANK
 from engine.catalog import CATALOG_30_TILES, FAMILLE_NID, FAMILLE_REVE
 from engine.catalog_candidat import (
@@ -64,6 +65,12 @@ from engine.core import (
     run_step1_ecoute,
     run_step2_pose_et_revelation,
     run_wave2_and_reveal,
+)
+from engine.essai import (
+    PRESAGE_FOSSE,
+    defenseur_de_la_carapace,
+    presage_joue,
+    valeur_jeton,
 )
 from engine.fin_alternative import derived_seed, fin_eveil_ouverte, taille_zone
 from engine.regles import (
@@ -312,8 +319,17 @@ class _Table:
             if dest <= 0:
                 return None
             p = ray.parcelles[dest - 1]
+            fosse = 0
             if p.piege:
-                return None
+                # La Fosse : la machine combat, affaiblie, si un jeton spécial l'attend sur le Piège
+                if (
+                    sim.fins is None
+                    or sim.fins.essai is None
+                    or not sim.fins.jetons_foret.get((ms, dest))
+                    or not presage_joue(self.cfg, sim.fins.essai, PRESAGE_FOSSE)
+                ):
+                    return None
+                fosse = 2
             force = compute_combat_values(
                 p.chiffre_grave,
                 dest,
@@ -322,7 +338,7 @@ class _Table:
                 p.insectes,
                 False,
             ).force
-            return (dest, force)
+            return (dest, max(1, force - fosse))
         pas = tac.avance
         if pas > 1:
             for t in self.freins[ms]:
@@ -368,7 +384,13 @@ class _Table:
             if sim.proteges_foret:
                 bonus_g += min(sim.proteges_foret.get((ms, rang), 0), nb)  # un protégé sorti compte double
             if sim.fins is not None:
-                bonus_g += 2 * sim.fins.nb_jetons(ms, rang)  # un jeton spécial déjà posé vaut 2
+                nb_j = sim.fins.nb_jetons(ms, rang)
+                if nb_j:
+                    bonus_g += nb_j * valeur_jeton(self.cfg, sim.fins, p)  # un jeton spécial déjà posé vaut 2
+                if sim.fins.essai is not None and defenseur_de_la_carapace(
+                    self.cfg, sim.protection, sim.candidat_matamata_pos, ms, rang
+                ) is not None:
+                    nb += 1
             return compute_combat_values(
                 p.chiffre_grave,
                 rang,
@@ -558,7 +580,7 @@ class _Politique:
             and sim.config.jeton_special
             and not sim.config.sans_arret_presage
             and sim.fins is not None
-            and fin_eveil_ouverte(sim.config)
+            and fin_eveil_ouverte(sim.config, sim.fins)
             and sim.fins.zone_eveil < taille_zone(sim.config, "zone_eveil")
         )
         for a in legal:
@@ -592,6 +614,8 @@ class _Politique:
                     continue
                 if r == mr and rg == mp:
                     apport = (2 if a[3] else 1) + (1 if sortie else 0)
+                    if sortie and sim.fins is not None and sim.fins.essai is not None:
+                        apport = valeur_jeton(sim.config, sim.fins, rayons[r].parcelles[rg - 1])
                     if sortie and eveil_proteges and apport >= manque:
                         # Un protégé dans une Parade réussie vaut un cran d'Éveil, même quand un pion ordinaire
                         # suffirait : c'est la pose à essayer d'abord.
@@ -650,7 +674,7 @@ class _Politique:
                         else:
                             seaux[M_REVE_SOLO].append(a)
                     elif t.candidat:
-                        if candidat_places_en_jeu(tid) == 2 and not sim.config.is_tile_neutralized(tid) and not ts.in_bag:
+                        if candidat_places_en_jeu(tid, sim.config) == 2 and not sim.config.is_tile_neutralized(tid) and not ts.in_bag:
                             seaux[M_GARDIEN].append(a)
                         else:
                             seaux[M_RESTE].append(a)
@@ -796,6 +820,10 @@ class _Politique:
         )
         if req.kind == "CONCERTATION_ACCALMIE":
             return self._accalmie(sim, options, u)
+        if sim.fins is not None and sim.fins.essai is not None and req.kind == "CONCERTATION_OPTION":
+            utiles = self.options_utiles(sim, req)
+            if utiles:
+                return utiles[0]
         return self._pouvoir(sim, options, u)
 
     def _tenir(self, sim: GameState, req: DecisionRequest) -> Any:
@@ -908,6 +936,19 @@ class _Politique:
         garde = self.garde(sim)
         self._garde_cle = -1
         return garde
+
+    def options_utiles(self, sim: GameState, req: DecisionRequest) -> list[Action]:
+        """Règles à l'essai : les déploiements qui changent une Percée en Parade, les plus utiles d'abord."""
+        t = self.t
+        ts = sim.tiles.get(req.tile_id)
+        return classer_parcelles(
+            sim,
+            req.options,
+            len(ts.occupants) if ts is not None else 1,
+            lambda ms, mt, col: t.combat(sim, ms, mt, col),
+            lambda ms, rg: t.defense(sim, ms, rg),
+            lambda ms, mt, rg: t.degat(sim, ms, mt, rg),
+        )
 
     def _pouvoir(self, sim: GameState, options: tuple[Action, ...], u: int) -> Action:
         actifs = [o for o in options if o[0] not in _RENONCER]
@@ -1825,7 +1866,20 @@ class RolloutAgent:
             return defaut
         nb_max = 4 + 2 * self.budget
         candidats: list[Any] = [defaut] + [o for o in options if o != defaut]
-        if len(candidats) > nb_max:
+        if len(candidats) > nb_max and base.fins is not None and base.fins.essai is not None:
+            # Présages et Cartes à l'essai : les options que la politique juge utiles passent devant
+            tetes = pol.options_utiles(probe, req)
+            candidats = [defaut] + [o for o in tetes if o != defaut] + [o for o in candidats[1:] if o not in tetes]
+            nb_tetes = min(len(tetes), nb_max - 3)
+            figes = candidats[: 1 + nb_tetes]
+            reste_e = [o for o in candidats if o not in figes]
+            if options[0][0] in _RENONCER and options[0] in reste_e:
+                figes.append(options[0])
+                reste_e.remove(options[0])
+            depart_e = h.sous(len(reste_e))
+            a_tirer_e = nb_max - len(figes)
+            candidats = figes + [reste_e[(depart_e + (j * len(reste_e)) // a_tirer_e) % len(reste_e)] for j in range(a_tirer_e)]
+        elif len(candidats) > nb_max:
             # Trop d'options pour le budget : la préférée, celle qui renonce, et un tirage régulier du reste
             reste = candidats[1:]
             garde: list[Any] = [defaut]

@@ -50,7 +50,16 @@ from bots.routines_externes import (
 )
 from engine.assises import UNIVERSAL_RANK
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
-from engine.rng import PIECE_KIND_MACHINE
+from engine.essai import (
+    PRESAGE_BERCEUSE,
+    PRESAGE_CHOEUR,
+    PRESAGE_FOSSE,
+    PRESAGE_LUCIDE,
+    PRESAGE_PERCHOIR,
+    PRESAGE_REFLUX,
+    presage_joue,
+)
+from engine.rng import MACHINE_ABATTEUSE, PIECE_KIND_MACHINE
 from engine.state import STATUS_A_CONSTRUIRE, STATUS_ACTIF, TRACK_LEN
 
 Action = tuple[Any, ...]
@@ -457,6 +466,73 @@ class SurcoucheEveil(_Surcouche):
         return self._verrou_de_base(obs, chosen_action, legal_actions)
 
 
+class SurcouchePresages(_Surcouche):
+    """La table qui joue pour ses deux Présages, au prix de sa forêt s'il le faut (recette d'abus du 2 janv. 2027).
+
+    Le Reflux et La Fosse : des Pièges à chaque Accalmie. Le Perchoir : le jeton perché sur ma case, quoi qu'il en
+    coûte. La Berceuse : le Tambour au pied de ma machine si sa case porte un pion. Le Chœur et Le Rêve Lucide : un
+    Rêve servi épargne son pion tant qu'il n'y a pas deux machines sur sa case.
+    """
+
+    def _presage(self, obs: Any, nom: str) -> bool:
+        return obs.fins is not None and presage_joue(obs.config, obs.fins.essai, nom)
+
+    def choose_wave_action(self, obs: Any, legal_actions: tuple[Action, ...], *, wave: int) -> Action:
+        legal = tuple(legal_actions)
+        piece = obs.own_drawn_piece
+        if (
+            len(legal) > 1
+            and not obs.tentative_wave2
+            and not obs.wave2_locked_seats
+            and piece is not None
+            and piece.kind == PIECE_KIND_MACHINE
+            and len(obs.own_dice) == 1
+        ):
+            ms = obs.config.seat_of(piece.peuple)
+            col = int(obs.own_dice[0])
+            if ms is not None and not obs.rayons[ms].est_rase:
+                if self._presage(obs, PRESAGE_PERCHOIR):
+                    perches = sorted((a for a in legal if a[0] == "PERCHER" and a[1] == col), key=lambda a: _numero(str(a[2])))
+                    if perches:
+                        return self._retenir(obs, wave, perches[0])
+                if self._presage(obs, PRESAGE_BERCEUSE) and case_peut_oublier(obs, col):
+                    ray = obs.rayons[ms]
+                    pos = (ray.abatteuse if piece.subtype == MACHINE_ABATTEUSE else ray.bulldozer).pos
+                    if ("BERCER", ms, pos) in legal:
+                        return self._retenir(obs, wave, ("BERCER", ms, pos))
+        if obs.tentative_wave2 or obs.wave2_locked_seats:
+            pris = self._mem_get(obs, "pris")
+            if pris is not None and pris in legal:
+                return pris
+        return self.base.choose_wave_action(obs, legal_actions, wave=wave)
+
+    def _retenir(self, obs: Any, wave: int, a: Action) -> Action:
+        if wave == 2:
+            self._mem_set(obs, "pris", a)
+        return a
+
+    def choose_wave2_lock(self, obs: Any, chosen_action: Action, legal_actions: tuple[Action, ...]) -> bool:
+        if self._mem_get(obs, "pris") is not None:
+            return True
+        return self._verrou_de_base(obs, chosen_action, legal_actions)
+
+    def choose_accalmie_action(self, obs: Any, legal_actions: tuple[Action, ...]) -> Action:
+        if self._presage(obs, PRESAGE_REFLUX) or self._presage(obs, PRESAGE_FOSSE):
+            me = obs.observer_seat
+            poses = [a for a in legal_actions if a[0] == "TENDRE_PIEGE" and a[3] == "RESERVE"]
+            if poses:  # devant la machine la plus proche de chez moi, du plus haut au plus bas
+                return min(poses, key=lambda a: (int(a[4]) != me, int(a[5]), int(a[2]), UNIVERSAL_RANK[obs.config.peuples[int(a[1])]]))
+        return self.base.choose_accalmie_action(obs, legal_actions)
+
+    def choose_option(self, obs: Any, context: str, tile_id: str, options: tuple[Action, ...]) -> Action:
+        if context == "CAND_EPARGNER_PION" and (self._presage(obs, PRESAGE_CHOEUR) or self._presage(obs, PRESAGE_LUCIDE)):
+            case = obs.tile(tile_id).reve_col
+            nb = sum(1 for ray in obs.rayons for m in (ray.abatteuse, ray.bulldozer) if m.track_col == case)
+            if nb == 1 and obs.tour <= 5 and ("PASSER",) in options:
+                return ("PASSER",)
+        return self.base.choose_option(obs, context, tile_id, options)
+
+
 # code -> (joueur de base, gestes de Rêves, gestes d'Éveil, nom)
 SURCOUCHES: dict[str, tuple[str, str, str, str]] = {
     "S_REVES_SIMPLE": ("C_APPEL_PIEGE", "DB", "", "Recette de Rêves simple"),
@@ -468,11 +544,14 @@ SURCOUCHES: dict[str, tuple[str, str, str, str]] = {
     "R_REVES": ("C_APPEL_PIEGE", "DVBWQHNX", "", "Recette de Rêves durcie"),
     "R_EVEIL": ("C_APPEL_PIEGE", "DVBWQHNX", "ghKjmp", "Recette d'Éveil durcie"),
     "R_JETONS": ("C_APPEL_PIEGE", "", "ghKjmp", "Recette d'Éveil sans Rêves : Gardiens, consignes et jetons"),
+    "R_PRESAGES": ("C_APPEL_PIEGE", "DVBWQHNX", "ghKjmp", "Recette d'abus : tout pour les deux Présages tirés"),
+    "T_PRESAGES": ("B3_ATTENTIF", "DVBWQHNX", "ghKjmp", "Table attentive, puis tout pour les deux Présages tirés"),
     "T_SOMMEIL": ("B3_ATTENTIF", "DVBWQHNX", "", "Table attentive qui vise le Sommeil, gestes durcis"),
     "T_EVEIL": ("B3_ATTENTIF", "DVBWQHNX", "ghKjmp", "Table attentive qui vise l'Éveil, gestes durcis"),
 }
 # Dernier tour de chantier, quand ce n'est pas le Tour 5 : qui vise l'Éveil a besoin de ses pions plus tôt
-_DERNIER_CHANTIER: dict[str, int] = {"R_EVEIL": 2, "T_EVEIL": 2}
+_DERNIER_CHANTIER: dict[str, int] = {"R_EVEIL": 2, "T_EVEIL": 2, "R_PRESAGES": 3, "T_PRESAGES": 3}
+_POUR_LES_PRESAGES: frozenset[str] = frozenset({"R_PRESAGES", "T_PRESAGES"})
 SURCOUCHE_KINDS: tuple[str, ...] = tuple(SURCOUCHES)
 
 
@@ -484,4 +563,6 @@ def envelopper(code: str, base: Any) -> Any:
         agent = SurcoucheReves(agent, reves, dernier_chantier=_DERNIER_CHANTIER.get(code, 5))
     if eveil:
         agent = SurcoucheEveil(agent, eveil, gardiens_max=2)
+    if code in _POUR_LES_PRESAGES:
+        agent = SurcouchePresages(agent)
     return agent

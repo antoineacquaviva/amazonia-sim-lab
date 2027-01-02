@@ -228,3 +228,18 @@ Les parties témoins n'incluent pas ces profils, comme pour les recettes : 653 p
 **Suite.** Joueurs et recettes sont gelés au commit `45851a4`. Ce qu'ils donnent à chaque réglage, et sur des parties neuves : `docs/CAMPAGNE_2_MINI_PLATEAU.md`.
 
 **Ce que les bots ne savent toujours pas faire.** Changer de plan en cours de tour ; compter les jetons restés sur une Carte ; choisir quel Gardien bâtir selon son pouvoir ; viser une fin à une exacte place près.
+
+## Les Présages et les Cartes à l'essai (2 janvier 2027)
+
+**Pourquoi.** Deux séries de mesures ont déjà été jetées parce que les joueurs simulés ignoraient une règle nouvelle. Les effets de `docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 8, ajoutent deux poses, une décision d'épargne et onze textes : sans rien changer, aucun joueur ne perchait, ne berçait, ni ne donnait de valeur aux jauges.
+
+**Ce qui a été fait.** Un savoir commun, `bots/presages.py`, inactif tant que ces règles sont éteintes (653 parties témoins identiques) :
+- percher son jeton sur la case de sa machine secrète quand la Parade y est acquise, ou à un pion près en 1re vague ; bercer sa machine quand un Rêve servi, ou la Ruche, va l'Oublier ;
+- la vraie valeur d'un jeton (La Haute Futaie), la Fosse, le Défenseur de la Matamata dans la Défense visible ;
+- pour une Carte qui déploie des forces n'importe où, regarder d'abord les parcelles où cela change une Percée en Parade ;
+- pour la table attentive, une valeur en Arbres à l'avance prise sur les jauges ouvertes ;
+- pour `B7_*`, L'Alliance : compléter autour d'un jeton le Peuple sauvage ou onirique qui manque.
+
+**Recettes d'abus.** `R_PRESAGES` (automate) et `T_PRESAGES` (table attentive) jouent tout pour les deux *Présages* tirés : Piège à chaque Accalmie pour Le Reflux et La Fosse, jeton toujours perché, machine toujours bercée, pion épargné jusqu'à ce que deux machines se trouvent sur la case.
+
+**Ce qu'ils ne savent pas faire.** Lire un message : pour eux, un jeton perché ou un Tambour posé ne dit rien de plus que ce qu'ils voient. Le Perchoir et La Berceuse seront donc sous-estimés. Ils bâtissent encore les Gardiens dans l'ordre des numéros : les derniers (Ara, Téju, Colibri) sont rarement *En jeu*. D'où l'option de mesure `gardiens_deja_batis`.

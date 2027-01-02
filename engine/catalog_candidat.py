@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 _CATALOG_CANDIDAT_PATH = (
     Path(__file__).resolve().parent.parent
@@ -76,8 +77,14 @@ def load_tiles_catalog_candidat() -> dict[str, CandidatTileDef]:
 CATALOG_CANDIDAT_30_TILES: dict[str, CandidatTileDef] = load_tiles_catalog_candidat()
 
 
-def candidat_places_en_jeu(tile_id: str) -> int:
-    """Retourne le nombre de places de Défenseur `En jeu` (0 ou 2) sous `v1_0_candidat`."""
+# Cartes remodelées (`GameConfig.cartes_remodelees`) dont le nouveau texte change le nombre de places
+PLACES_REMODELEES: dict[str, int] = {"#14": 0}
+
+
+def candidat_places_en_jeu(tile_id: str, config: Any = None) -> int:
+    """Nombre de places de Défenseur `En jeu` (0 ou 2) sous `v1_0_candidat`, avec le texte que joue cette partie."""
+    if config is not None and tile_id in PLACES_REMODELEES and tile_id in config.cartes_remodelees:
+        return PLACES_REMODELEES[tile_id]
     return CATALOG_CANDIDAT_30_TILES[tile_id].places_en_jeu
 
 

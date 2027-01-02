@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from dataclasses import replace as dataclass_replace
 from functools import lru_cache
 from types import MappingProxyType
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal, NamedTuple, TypedDict
 
 from engine.assises import (
     DIFFICULTIES,
@@ -190,6 +190,30 @@ def _grille_entiers(brut: Any, longueur: int, mini: int, nom: str) -> tuple[int,
         raise ValueError(f"{nom} invalide : {brut!r} (attendu {longueur} entiers >= {mini})")
     return tuple(int(x) for x in brut)
 
+
+# Présages à l'essai : neuf portent le nom de leur Carte jumelle, deux sont réservés aux tables sans Jumelle
+PRESAGE_ALLIANCE: str = "ALLIANCE"
+PRESAGE_PATRON: str = "PATRON"
+PRESAGES_ESSAI_EVEIL: tuple[str, ...] = ("#01", "#03", "#05", "#13", "#14", "#15", PRESAGE_ALLIANCE)
+PRESAGES_ESSAI_SOMMEIL: tuple[str, ...] = ("#19", "#20", "#29", PRESAGE_PATRON)
+PRESAGES_ESSAI: tuple[str, ...] = PRESAGES_ESSAI_EVEIL + PRESAGES_ESSAI_SOMMEIL
+CARTES_REMODELEES: tuple[str, ...] = ("#02", "#04", "#07", "#10", "#11", "#14", "#15", "#19", "#20", "#22", "#29")
+
+
+def _liste_connue(brut: Any, permis: tuple[str, ...], tout: str | None, nom: str) -> tuple[str, ...]:
+    """Normalise une liste de noms, dans l'ordre de `permis` ; `tout` les prend tous."""
+    if brut is None:
+        return ()
+    if tout is not None and brut == tout:
+        return permis
+    if isinstance(brut, str) or not isinstance(brut, (list, tuple, set, frozenset)):
+        raise TypeError(f"{nom} invalide : {brut!r} (attendu une liste prise dans {permis})")
+    inconnus = [x for x in brut if x not in permis]
+    if inconnus:
+        raise ValueError(f"{nom} : noms inconnus {inconnus} (attendu dans {permis})")
+    return tuple(x for x in permis if x in brut)
+
+
 @dataclass(frozen=True, slots=True)
 class GameConfig:
     """Configuration immuable d'une partie v1.0-rc1 S1/S2."""
@@ -304,6 +328,14 @@ class GameConfig:
     zone_b: Any = None  # None = (5, 5, 5, 5)
     zone_eveil: Any = None  # None = (2, 2, 2, 2) ; 0 = fin fermée
     zone_sommeil: Any = None  # None = (5, 5, 5, 5) ; 0 = fin fermée
+    # Présages et Cartes remodelées (règle à l'essai du 2 janv. 2027 ; tout est éteint par défaut, `engine/essai.py`)
+    presages_ouvrent: bool = False  # un Présage de chaque sorte est tiré et ouvre sa fin ; les autres restent fermées
+    presages_effets: Any = ()  # Présages dont l'effet joue : "TOUS" ou une liste (`PRESAGES_ESSAI`)
+    presages_imposes: Any = ()  # Présages pris d'office quand ils sont possibles à cette table (le tirage sinon)
+    epargner_pion: bool = False  # un Rêve servi peut épargner son pion Oubli : son Protecteur l'annonce à l'Ouverture
+    # Instrument de mesure, jamais une règle : Gardiens posés déjà Actifs au départ, pour mesurer leur texte
+    gardiens_deja_batis: Any = ()
+    cartes_remodelees: Any = ()  # Cartes jouées avec leur nouveau texte : "TOUTES" ou une liste (`CARTES_REMODELEES`)
 
     _tactic_faces: tuple[tuple[TacticFace, TacticFace], ...] = field(
         init=False, repr=False, compare=False
@@ -713,6 +745,24 @@ class GameConfig:
                 raise ValueError(f"{nom_p} invalide : {val_p!r} (attendu un entier >= 1)")
             if val_p != 1 and self.jauge_max is None:
                 raise ValueError(f"{nom_p} exige jauge_max")
+        object.__setattr__(self, "presages_ouvrent", bool(self.presages_ouvrent))
+        object.__setattr__(self, "epargner_pion", bool(self.epargner_pion))
+        for nom_e, permis, tout in (
+            ("presages_effets", PRESAGES_ESSAI, "TOUS"),
+            ("presages_imposes", PRESAGES_ESSAI, None),
+            ("cartes_remodelees", CARTES_REMODELEES, "TOUTES"),
+            (
+                "gardiens_deja_batis",
+                tuple(t for t, d in CATALOG_30_TILES.items() if d.famille == FAMILLE_GARDIEN),
+                None,
+            ),
+        ):
+            object.__setattr__(self, nom_e, _liste_connue(getattr(self, nom_e), permis, tout, nom_e))
+        essai = self.presages_ouvrent or self.epargner_pion or self.cartes_remodelees
+        if essai and (not self.jeton_special or self.pions_oubli is None or self.jauge_max is None):
+            raise ValueError("Présages et Cartes à l'essai : il faut jeton_special, pions_oubli, mini_plateau et jauge_max")
+        if (self.presages_effets or self.presages_imposes) and not self.presages_ouvrent:
+            raise ValueError("presages_effets et presages_imposes exigent presages_ouvrent=True")
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
@@ -1520,6 +1570,83 @@ class TileObs:
     repousse_epuisee: bool = False
 
 
+class EssaiObs(NamedTuple):
+    """Présages et Cartes à l'essai : tout ce qui se lit sur la table. Mêmes noms que `EssaiState`."""
+
+    presage_eveil: str = ""  # Présage d'Éveil tiré ("" : fin fermée)
+    presage_sommeil: str = ""
+    tires: bool = False
+    perches: tuple[tuple[int, str], ...] = ()  # jetons spéciaux posés sur la Piste : (case, Gardien)
+    perches_pares: tuple[tuple[int, str], ...] = ()
+    retournes: int = 0  # jetons posés retournés sur la jauge : une Repousse chacun au Décompte
+    tambour_parcelle: tuple[int, int] | None = None
+    berceuse_faite: bool = False
+    reves_muets: tuple[str, ...] = ()  # Rêves qui n'Oublient pas ce tour : pion épargné, ou barricade
+    epargne_vue: tuple[str, ...] = ()  # Rêves déjà interrogés à la fin de l'Ouverture
+    lucide: bool = False  # le Rêve de la case en cours était servi et n'a pas Oublié
+    parades_case: int = 0
+    force_moins: int = 0  # case dont les machines ont 1 de Force en moins
+    patron_col: int = 0
+    patron_endormi: bool = False
+    tapir_souche: tuple[int, int] | None = None
+    jaguar_pos: tuple[int, int] | None = None
+    bonus_eveil: int = 0  # marqueurs venus des effets de Présage, pour les comptes
+    bonus_sommeil: int = 0
+
+
+class EssaiState:
+    """État mutable des Présages et des Cartes à l'essai. Ne contient que des valeurs immuables : la copie est directe."""
+
+    __slots__ = EssaiObs._fields
+
+    presage_eveil: str
+    presage_sommeil: str
+    tires: bool
+    perches: tuple[tuple[int, str], ...]
+    perches_pares: tuple[tuple[int, str], ...]
+    retournes: int
+    tambour_parcelle: tuple[int, int] | None
+    berceuse_faite: bool
+    reves_muets: tuple[str, ...]
+    epargne_vue: tuple[str, ...]
+    lucide: bool
+    parades_case: int
+    force_moins: int
+    patron_col: int
+    patron_endormi: bool
+    tapir_souche: tuple[int, int] | None
+    jaguar_pos: tuple[int, int] | None
+    bonus_eveil: int
+    bonus_sommeil: int
+
+    def __init__(self, obs: EssaiObs | None = None) -> None:
+        for nom, val in zip(EssaiObs._fields, obs if obs is not None else EssaiObs(), strict=True):
+            setattr(self, nom, val)
+
+    def clone(self) -> EssaiState:
+        st = object.__new__(EssaiState)
+        for nom in EssaiObs._fields:
+            setattr(st, nom, getattr(self, nom))
+        return st
+
+    def to_obs(self) -> EssaiObs:
+        return EssaiObs(*(getattr(self, nom) for nom in EssaiObs._fields))
+
+    def fin_de_tour(self) -> None:
+        """Ce qui ne dure qu'un tour s'efface au Ménage."""
+        self.perches = ()
+        self.perches_pares = ()
+        self.tambour_parcelle = None
+        self.berceuse_faite = False
+        self.reves_muets = ()
+        self.epargne_vue = ()
+        self.lucide = False
+        self.parades_case = 0
+        self.force_moins = 0
+        self.patron_col = 0
+        self.jaguar_pos = None
+
+
 @dataclass(frozen=True, slots=True)
 class FinsObs:
     """Vue publique du jeton spécial, des pions Oubli et du mini-plateau des fins anticipées."""
@@ -1539,6 +1666,7 @@ class FinsObs:
     eveil_arbres: int = 0
     sommeil_arbres: int = 0
     tour_zones: int = 0
+    essai: EssaiObs | None = None
 
     def nb_jetons(self, secteur: int, rang: int) -> int:
         """Jetons spéciaux posés sur cette parcelle (chacun vaut 2 en défense)."""
@@ -1547,7 +1675,11 @@ class FinsObs:
 
     def jetons_poses(self) -> frozenset[str]:
         """Gardiens dont le jeton est posé en forêt ce tour-ci, paré ou non."""
-        return frozenset(t for _k, v in self.jetons_foret for t in v) | frozenset(t for _k, v in self.jetons_pares for t in v)
+        poses = frozenset(t for _k, v in self.jetons_foret for t in v) | frozenset(t for _k, v in self.jetons_pares for t in v)
+        e = self.essai
+        if e is not None and (e.perches or e.perches_pares):
+            return poses | {t for _c, t in e.perches} | {t for _c, t in e.perches_pares}
+        return poses
 
 
 class FinsState:
@@ -1559,6 +1691,7 @@ class FinsState:
     """
 
     __slots__ = (
+        "essai",
         "eveil_arbres",
         "jetons_foret",
         "jetons_gardien",
@@ -1604,6 +1737,9 @@ class FinsState:
         self.eveil_arbres: int = 0
         self.sommeil_arbres: int = 0
         self.tour_zones: int = 0
+        self.essai: EssaiState | None = (
+            EssaiState() if config.presages_ouvrent or config.epargner_pion or config.cartes_remodelees else None
+        )
 
     def clone(self) -> FinsState:
         st = object.__new__(FinsState)
@@ -1622,11 +1758,16 @@ class FinsState:
         st.eveil_arbres = self.eveil_arbres
         st.sommeil_arbres = self.sommeil_arbres
         st.tour_zones = self.tour_zones
+        st.essai = None if self.essai is None else self.essai.clone()
         return st
 
     def jetons_poses(self) -> set[str]:
         """Gardiens dont le jeton est posé en forêt ce tour-ci, paré ou non."""
-        return {t for v in self.jetons_foret.values() for t in v} | {t for v in self.jetons_pares.values() for t in v}
+        poses = {t for v in self.jetons_foret.values() for t in v} | {t for v in self.jetons_pares.values() for t in v}
+        e = self.essai
+        if e is not None and (e.perches or e.perches_pares):
+            poses |= {t for _c, t in e.perches} | {t for _c, t in e.perches_pares}
+        return poses
 
     def nb_jetons(self, secteur: int, rang: int) -> int:
         """Jetons spéciaux présents sur cette parcelle (chacun vaut 2 en défense)."""
@@ -1647,6 +1788,7 @@ class FinsState:
             self.zone_eveil,
             self.zone_sommeil,
             self.tour_zones,
+            *(() if self.essai is None else (tuple(self.essai.to_obs()),)),
         )
 
     def to_obs(self) -> FinsObs:
@@ -1666,6 +1808,7 @@ class FinsState:
             eveil_arbres=self.eveil_arbres,
             sommeil_arbres=self.sommeil_arbres,
             tour_zones=self.tour_zones,
+            essai=None if self.essai is None else self.essai.to_obs(),
         )
 
     @classmethod
@@ -1686,6 +1829,7 @@ class FinsState:
         st.eveil_arbres = int(obs.eveil_arbres)
         st.sommeil_arbres = int(obs.sommeil_arbres)
         st.tour_zones = int(obs.tour_zones)
+        st.essai = None if obs.essai is None else EssaiState(obs.essai)
         return st
 
 
@@ -1876,6 +2020,9 @@ class GameState:
         self.tiles: dict[str, TileState] = {
             tid: TileState(tile_id=tid) for tid in config.active_tiles
         }
+        for tid in config.gardiens_deja_batis:
+            if tid in self.tiles:
+                self.tiles[tid].status = STATUS_ACTIF
 
         self.bag: list[BagPiece] = []
         for seat in config.universal_seats:
@@ -2105,7 +2252,7 @@ class GameState:
             else:
                 from engine.catalog_candidat import candidat_places_en_jeu
 
-                cap = candidat_places_en_jeu(tile_id)
+                cap = candidat_places_en_jeu(tile_id, self.config)
                 if cap == 0:
                     return 0
             if td.famille == FAMILLE_REVE:
@@ -2191,7 +2338,7 @@ class GameState:
                 return True
             from engine.catalog_candidat import candidat_places_en_jeu
 
-            return candidat_places_en_jeu(tile_id) == 2
+            return candidat_places_en_jeu(tile_id, self.config) == 2
         return self.tile_free_places(tile_id) >= 1
 
     def reve_at(self, col_1_6: int) -> str | None:
@@ -3428,7 +3575,7 @@ def audit_invariants(state: GameState) -> list[str]:
             if is_cand:
                 from engine.catalog_candidat import candidat_places_en_jeu
 
-                if st_tile == STATUS_ACTIF and candidat_places_en_jeu(tid) == 0 and occ:
+                if st_tile == STATUS_ACTIF and candidat_places_en_jeu(tid, cfg) == 0 and occ:
                     errs.append(f"Occupants interdits sur Gardien à 0 place En jeu actif {tid}")
                 if st_tile == STATUS_EN_REPOUSSE and occ:
                     errs.append(f"Occupants interdits sur Gardien en Repousse {tid} sous v1_0_candidat")
@@ -3524,8 +3671,11 @@ def audit_invariants(state: GameState) -> list[str]:
         if bag_set_counts[inf_id] > 1:
             errs.append(f"Plus d'un infiltré pour siège {s}")
 
-    patron_total = bag_set_counts[PATRON_PIECE.piece_id] + (
-        1 if state.patron_ray is not None else 0
+    essai = state.fins.essai if state.fins is not None else None
+    patron_total = (
+        bag_set_counts[PATRON_PIECE.piece_id]
+        + (1 if state.patron_ray is not None else 0)
+        + (1 if essai is not None and essai.patron_endormi else 0)
     )
     if patron_total != 1:
         errs.append(f"Conservation PATRON violée : {patron_total} != 1")
@@ -3551,6 +3701,8 @@ def audit_invariants(state: GameState) -> list[str]:
         errs.append(f"Conservation Pièges violée : {piege_cnt} != {cfg._expected_piege}")
 
     tamb_cnt = (1 if state.tambour_en_reserve else 0) + tamb_tiles
+    if essai is not None and essai.tambour_parcelle is not None:
+        tamb_cnt += 1
     if tamb_cnt != cfg._expected_tambour:
         errs.append(f"Conservation Tambour violée : {tamb_cnt} != {cfg._expected_tambour}")
 

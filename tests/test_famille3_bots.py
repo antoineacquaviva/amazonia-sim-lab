@@ -111,6 +111,8 @@ def test_cloisonnement_ast_strict() -> None:
             base = node.module or ""
             modules.add(base)
             modules.update(f"{base}.{alias.name}" for alias in node.names)
+    # Seule exception : le savoir commun sur les Présages et Cartes à l'essai, qui ne lit que l'état ou l'observation
+    modules = {m for m in modules if m != "bots.presages" and not m.startswith("bots.presages.")}
     for mod in modules:
         assert not any(mod == c or mod.startswith(c + ".") for c in CLOISONNES), mod
         assert mod.split(".")[0] != "bots", f"la 3e famille n'importe rien du paquet bots : {mod}"

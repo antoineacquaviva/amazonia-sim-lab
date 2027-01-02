@@ -32,6 +32,19 @@ from engine.catalog_candidat import (
     candidat_places_en_jeu,
     candidat_ralliement_sans_plafond,
 )
+from engine.essai import (
+    LARGEUR_PATRON,
+    ajouter_marqueurs,
+    berceuse_sur,
+    bonus_parade,
+    defenseur_de_la_carapace,
+    essai_de,
+    presage_joue,
+    remodelee,
+    rendre_tambour,
+    tirer_presages,
+    valeur_jeton,
+)
 from engine.fin_alternative import (
     FAMILLE_EVEIL,
     FAMILLE_SOMMEIL,
@@ -74,11 +87,13 @@ from engine.rng import (
 )
 from engine.state import (
     OUTCOME_DECOMPTE_FINAL,
+    PRESAGE_PATRON,
     STATUS_A_CONSTRUIRE,
     STATUS_ACTIF,
     STATUS_EN_REPOUSSE,
     TRACK_LEN,
     DecisionRequest,
+    EssaiState,
     GameConfig,
     GameResult,
     GameState,
@@ -491,7 +506,7 @@ def _can_place_defender_on_tile(state: GameState, tile_id: str, wave: int) -> bo
     if ts.in_bag:
         return False
     if ts.status == STATUS_ACTIF:
-        return candidat_places_en_jeu(tile_id) == 2
+        return candidat_places_en_jeu(tile_id, state.config) == 2
     return ts.status == STATUS_A_CONSTRUIRE and wave == 2
 
 
@@ -670,6 +685,47 @@ def _apply_wave_submissions_candidat(
                 "rituel_joueur",
                 f"POSE_VAGUE{wave}_FORET",
                 detail=f"seat={seat};secteur={r_seat};parcelle={p_rang}",
+            )
+        elif kind == "PERCHER":
+            # Le Perchoir (#05) : un jeton spécial se pose sur une case de la Piste, sans rien défendre
+            fins_p = state.fins
+            tid_p = str(act[2])
+            if (
+                fins_p is None
+                or fins_p.essai is None
+                or state.protection.get(tid_p) != (seat, True)
+                or tid_p in fins_p.jetons_poses()
+            ):
+                continue
+            fins_p.essai.perches = tuple(sorted((*fins_p.essai.perches, (int(act[1]), tid_p))))
+            _j_op(
+                state,
+                "P3_CARTE",
+                tid_p,
+                "rituel_joueur",
+                f"POSE_VAGUE{wave}_JETON_PERCHE",
+                detail=f"seat={seat};tile={tid_p};case={int(act[1])}",
+            )
+        elif kind == "BERCER":
+            # La Berceuse (#19) : un Défenseur des Humains et le Tambour au pied d'une machine
+            r_b, p_b = int(act[1]), int(act[2])
+            essai_b = essai_de(state)
+            parc_b = state.rayons[r_b].parcel(p_b)
+            if state.hands[seat] <= 0 or not parc_b.est_boisee or essai_b is None:
+                continue
+            state.hands[seat] -= 1
+            parc_b.defenseurs.append(seat)
+            parc_b.defenseurs.sort(key=lambda s: UNIVERSAL_RANK[cfg.peuples[s]])
+            if state.tambour_en_reserve:
+                state.tambour_en_reserve = False
+                essai_b.tambour_parcelle = (r_b, p_b)
+            _j_op(
+                state,
+                "P1_COEUR",
+                "POSE_MUETTE",
+                "rituel_joueur",
+                f"POSE_VAGUE{wave}_BERCEUSE",
+                detail=f"seat={seat};secteur={r_b};parcelle={p_b}",
             )
         elif kind == "PROTEGER":
             tid = str(act[1])
@@ -852,6 +908,8 @@ def _legal_wave_actions_jeton(
                 if p.est_boisee:
                     for tid in jetons:
                         actions.append(("FORET", r_seat, p.rang, False, tid))
+        if fins is not None and presage_joue(cfg, fins.essai, "#05"):
+            actions.extend(("PERCHER", col, tid) for col in range(1, TRACK_LEN + 1) for tid in jetons)
         if not en_main:
             actions.append(("PASSER",))
     if not actions:
@@ -880,6 +938,16 @@ def _legal_wave_actions_main(
                 if is_mamm and state.duel_en_reserve:
                     actions.append(("FORET", r_seat, p.rang, True))
 
+    if is_hum and state.tambour_en_reserve and presage_joue(cfg, essai_de(state), "#19"):
+        for r_seat in sector_range:
+            ray = state.rayons[r_seat]
+            if not ray.est_rase:
+                actions.extend(
+                    ("BERCER", r_seat, rang)
+                    for rang in sorted({m.pos for m in (ray.abatteuse, ray.bulldozer) if not m.retiree})
+                    if ray.parcel(rang).est_boisee
+                )
+
     # 2) Tuiles : En jeu (2 places) dès V1 ; À construire dès V2 (sans plafond)
     # Tambour d'appel (Humains) : sur Rêve (ACTIF en V1/V2 ou A_CONSTRUIRE en V2) sans vrai Défenseur
     for tid in cfg.active_tiles:
@@ -899,6 +967,90 @@ def _legal_wave_actions_main(
     if not actions:
         return (("PASSER",),)
     return tuple(actions)
+
+
+# --- Présages et Cartes à l'essai (`engine/essai.py`) ---
+
+
+def _bonus_presage(state: GameState, nom: str, nb: int, sorte: str, *, col: int = 0) -> None:
+    """Marqueurs gagnés par l'effet d'un Présage."""
+    pose = ajouter_marqueurs(state, sorte, nb)
+    _j_op(
+        state,
+        "P3_PRESAGE",
+        nom,
+        "rangement_arbitre",
+        "BONUS_PRESAGE",
+        col=col,
+        detail=f"presage={nom};sorte={sorte};gain={nb};pose={pose}",
+    )
+
+
+def _perchoir_apres_parade(state: GameState, essai: EssaiState, col: int) -> None:
+    """Le Perchoir (#05) : la première Parade de la case compte les jetons perchés, chaque suivante ajoute 2."""
+    if any(c == col for c, _t in essai.perches_pares):
+        _bonus_presage(state, "#05", 2, "EVEIL", col=col)
+        return
+    ici = tuple(x for x in essai.perches if x[0] == col)
+    for _c, tid in ici:
+        dans_zone = verser_jeton_zone_eveil(state)
+        _j_op(
+            state,
+            "P3_CARTE",
+            tid,
+            "rangement_arbitre",
+            "JETON_PARE",
+            col=col,
+            detail=f"seat={state.protection[tid][0]};tile={tid};case={col};destination={'ZONE_EVEIL' if dans_zone else 'BOITE'}",
+        )
+    if ici:
+        essai.perches = tuple(x for x in essai.perches if x[0] != col)
+        essai.perches_pares = (*essai.perches_pares, *ici)
+
+
+def _demande_epargne(state: GameState) -> DecisionRequest | None:
+    """Fin de l'Ouverture : le Protecteur d'un Rêve qui va Oublier peut épargner le pion de sa case (`PASSER`)."""
+    cfg = state.config
+    essai = essai_de(state)
+    if essai is None or not cfg.epargner_pion:
+        return None
+    for tid in sorted(cfg.active_tiles, key=lambda t: int(t[1:])):
+        ts = state.tiles[tid]
+        if (
+            CATALOG_30_TILES[tid].famille != FAMILLE_REVE
+            or ts.status != STATUS_ACTIF
+            or tid in essai.epargne_vue
+            or tid in essai.reves_muets
+        ):
+            continue
+        aieule = tid == "#29" and ts.tambour and not cfg.is_tile_power_disabled("#29", etiquette=ETIQ_ASSAUT)
+        if len(ts.occupants) + (1 if aieule else 0) != 2 or not pion_oubli_disponible(state, ts.reve_col):
+            continue
+        if essai.patron_col != ts.reve_col and not _collect_machines_on_col(state, ts.reve_col):
+            continue
+        return DecisionRequest(
+            request_id=0,
+            seat=cfg.tile_lien_seats(tid)[0],
+            kind="CONCERTATION_OPTION",
+            etape="3_OUVERTURE_ASSAUT",
+            context="CAND_EPARGNER_PION",
+            tile_id=tid,
+            moment="EPARGNER_PION",
+            options=(("OUBLIER_CASE",), ("PASSER",)),
+        )
+    return None
+
+
+def _appliquer_epargne(state: GameState, req: DecisionRequest, choice: Any) -> None:
+    essai = essai_de(state)
+    assert essai is not None
+    essai.epargne_vue = (*essai.epargne_vue, req.tile_id)
+    if choice[0] == "PASSER":
+        essai.reves_muets = (*essai.reves_muets, req.tile_id)
+        _j_op(state, "P3_CARTE", req.tile_id, "decision_joueur", "PION_EPARGNE", detail=f"reve={req.tile_id}")
+
+
+register_effect_applier("CAND_EPARGNER_PION", _appliquer_epargne)
 
 
 # --- Étape 1 : Écoute (paravents fermés, 0 arrêt joueur) ---
@@ -923,6 +1075,17 @@ def candidat_run_ecoute(
 
     # Initialisation indépendante de la carte centrale « Fin alternative » au Tour 1
     _init_central_track_if_available(state, scenario.scenario_seed)
+    essai = essai_de(state)
+    if essai is not None and not essai.tires and cfg.presages_ouvrent:
+        tirer_presages(state, scenario.scenario_seed)
+        _j_op(
+            state,
+            "P3_PRESAGE",
+            "PRESAGES_ESSAI",
+            "rangement_arbitre",
+            "TIRAGE_PRESAGES",
+            detail=f"eveil={essai.presage_eveil};sommeil={essai.presage_sommeil}",
+        )
 
     # Vérification #30 (Le Tisseur de Lucioles) si actif au début du tour
     ts30 = state.tiles.get("#30")
@@ -1009,6 +1172,17 @@ def candidat_run_ecoute(
             # 0.3A : posé publiquement devant le secteur du piocheur SANS repiocher ni dé
             state.patron_ray = seat
             sd.patron_drawn_this_turn = True
+            if essai is not None and presage_joue(cfg, essai, PRESAGE_PATRON):
+                # Présage du Patron : le piocheur lance son dé à découvert, Le Patron est aussi sur cette case
+                essai.patron_col = int(dice_map[cfg.peuples[seat]][0])
+                _j_op(
+                    state,
+                    "P3_PRESAGE",
+                    PRESAGE_PATRON,
+                    "rituel_joueur",
+                    "PATRON_SUR_LA_PISTE",
+                    detail=f"seat={seat};col={essai.patron_col}",
+                )
             _j_op(
                 state,
                 "P1_COEUR",
@@ -1221,6 +1395,7 @@ def _step3_reve_col(
     ts = state.tiles[reve_tid]
     if not ts.occupants and not ts.tambour:
         return None
+    essai = essai_de(state)
 
     prot_paravent = CATALOG_CANDIDAT_30_TILES[reve_tid].protecteur
     # (a) Oubli si 2 vrais Défenseurs sur cases 1..5 (jamais en case 6) ;
@@ -1234,6 +1409,16 @@ def _step3_reve_col(
         oubli_power = 1
     # Sans pions Oubli : jamais d'Oubli en case 6. Avec eux, la case n'a plus de règle à part : il faut un pion.
     col_permise = (1 <= col <= 5) if cfg.pions_oubli is None else pion_oubli_disponible(state, col)
+    patron_ici = essai is not None and essai.patron_col == col
+    if essai is not None:
+        if reve_tid in essai.reves_muets:
+            col_permise = False  # pion épargné, ou barricade de l'Activiste
+        if oubli_power == 2 and not (col_permise and (patron_ici or _collect_machines_on_col(state, col))):
+            # Un Rêve servi qui n'Oublie pas : Le Rêve Lucide guette les Parades, l'Aïeule remodelée pèse sur les machines
+            essai.lucide = presage_joue(cfg, essai, "#29")
+            if aieule_active and remodelee(cfg, "#29"):
+                essai.force_moins = col
+                state.record_tile_activation("#29")
     if oubli_power == 2 and col_permise:
         if aieule_active and ts.tambour and len(ts.occupants) == 1:
             state.record_tile_activation("#29")
@@ -1244,7 +1429,7 @@ def _step3_reve_col(
                 if ray.machine(mt).track_col == col:
                     machines_here.append((ms, mt))
         was_alone = len(machines_here) == 1
-        if machines_here and cfg.pions_oubli is not None:
+        if (machines_here or patron_ici) and cfg.pions_oubli is not None:
             # Un seul pion Oubli par Oubli : toutes les machines de la case sont Oubliées
             dest_pion = consommer_pion_oubli(state, col)
             _j_op(
@@ -1256,6 +1441,14 @@ def _step3_reve_col(
                 col=col,
                 detail=f"cause=REVE;reve={reve_tid};destination={dest_pion}",
             )
+            if patron_ici and essai is not None:
+                # Le Patron s'endort : il quitte le jeu et couvre trois cases de la jauge Sommeil
+                essai.patron_col = 0
+                essai.patron_endormi = True
+                state.patron_ray = None
+                _bonus_presage(state, PRESAGE_PATRON, LARGEUR_PATRON, "SOMMEIL", col=col)
+            if len(machines_here) >= 2 and presage_joue(cfg, essai, "#20"):
+                _bonus_presage(state, "#20", 2, "SOMMEIL", col=col)
         ent_participated = any(
             cfg.peuples[s] == PEUPLE_ENTITES for s in ts.occupants
         )
@@ -1267,6 +1460,8 @@ def _step3_reve_col(
             mach.track_col = 0
             bp = machine_piece(cfg.peuples[ms], mt)
             state.bag.append(bp)
+            if essai is not None and berceuse_sur(state, ms, mach.pos):
+                _bonus_presage(state, "#19", 2, "SOMMEIL", col=col)
             if ent_participated and mach.anneaux == 0:
                 eligibles.append((ms, mt))
             _j_op(
@@ -1353,6 +1548,9 @@ def _return_accessories_on_parcel_clear(state: GameState, ms: int, rang: int) ->
     for owner in p.defenseurs:
         state.hands[owner] += 1
     p.defenseurs.clear()
+    essai_v = essai_de(state)
+    if essai_v is not None and essai_v.tambour_parcelle == (ms, rang):
+        rendre_tambour(state)
     if p.duel:
         p.duel = False
         state.duel_en_reserve = True
@@ -1424,26 +1622,42 @@ def _apply_percee_damage(
     a_before = p.arbres_debout
     s_before = p.souches
     coupe_rase = parcel_rang == 5 or state.patron_ray == ms
+    essai = essai_de(state)
+    # #07 remodelé : la Souche où un Défenseur s'est couché ne peut pas être retirée
+    gardee = (
+        1
+        if essai is not None
+        and essai.tapir_souche == (ms, parcel_rang)
+        and p.souches >= 1
+        and "#07" in state.protection
+        and state.tiles["#07"].status == STATUS_ACTIF
+        and not state.config.is_tile_power_disabled("#07", etiquette=ETIQ_ASSAUT)
+        else 0
+    )
+    if gardee and (coupe_rase or p.arbres_debout == 0 or mt != MACHINE_ABATTEUSE):
+        _j_op(state, "P3_CARTE", "#07", "verification_pure", "TAPIR_SOUCHE_GARDEE", detail=f"secteur={ms};parcelle={parcel_rang}")
     if coupe_rase:
-        removed = p.arbres_debout + p.souches
+        removed = p.arbres_debout + p.souches - gardee
         p.arbres_debout = 0
-        p.souches = 0
+        p.souches = gardee
         state.palets_retires += removed
         state.candidat_coupes_rases += 1
         if state.patron_ray == ms:
             state.patron_ray = None
             state.bag.append(PATRON_PIECE)
+            if essai is not None:
+                essai.patron_col = 0
     elif mt == MACHINE_ABATTEUSE:
         if p.arbres_debout > 0:
             p.souches += p.arbres_debout
             p.arbres_debout = 0
-        elif p.souches > 0:
+        elif p.souches > gardee:
             p.souches -= 1
             state.palets_retires += 1
     else:
         if p.souches > 0:
-            state.palets_retires += p.souches
-            p.souches = 0
+            state.palets_retires += p.souches - gardee
+            p.souches = gardee
         elif p.arbres_debout > 0:
             p.arbres_debout -= 1
             state.palets_retires += 1
@@ -1515,6 +1729,9 @@ def _step3_process_machine_until_pause(
 
     bp = machine_piece(cfg.peuples[ms], mt)
     flags = state.candidat_machine_flags.get((ms, mt), set())
+    essai = essai_de(state)
+    reflux = presage_joue(cfg, essai, "#01")
+    dans_la_fosse = False
 
     # (a) Anneau avant l'Avance (Fiche Entités)
     if mach.anneaux >= 1 and not cur.assaut_pending_handled:
@@ -1541,7 +1758,10 @@ def _step3_process_machine_until_pause(
         if "PAS_INVERSES" in flags:
             # #26 L'Esprit aux Pas Inversés : l'Avance devient un Recul d'autant de pas
             for _ in range(max(0, tac.avance)):
+                avant_pas = mach.pos
                 mach.pos = compute_recul_dest(ray, mach.pos)
+                if reflux and mach.pos != avant_pas:
+                    _bonus_presage(state, "#01", 1, "EVEIL", col=col)
             state.record_tile_activation("#26")
             _j_op(
                 state,
@@ -1569,11 +1789,27 @@ def _step3_process_machine_until_pause(
         )
         p = ray.parcel(mach.pos)
         # (c) Piège après l'Avance (même Sur place, Fiche Reptiles)
+        if p.piege and presage_joue(cfg, essai, "#14") and state.fins is not None and state.fins.jetons_foret.get((ms, p.rang)):
+            # La Fosse : un jeton spécial attend la machine sur le Piège ; elle combat, affaiblie
+            dans_la_fosse = True
+            p.piege = False
+            state.reserve_pieges += 1
+            _j_op(
+                state,
+                "P3_PRESAGE",
+                "#14",
+                "rangement_arbitre",
+                "FOSSE",
+                col=col,
+                detail=f"jeton={jid};secteur={ms};parcelle={p.rang}",
+            )
         if p.piege:
             pos_piege = mach.pos
             p.piege = False
             state.reserve_pieges += 1
             mach.pos = compute_recul_dest(ray, mach.pos)
+            if reflux and mach.pos != pos_piege:
+                _bonus_presage(state, "#01", 1, "EVEIL", col=col)
             mach.track_col = 0
             state.bag.append(bp)
             if "PAS_INVERSES" in flags:
@@ -1605,20 +1841,33 @@ def _step3_process_machine_until_pause(
     fins_c = state.fins if cfg.jeton_special else None
     n_jetons = fins_c.nb_jetons(ms, p.rang) if fins_c is not None else 0
     n_jetons_nouveaux = len(fins_c.jetons_foret.get((ms, p.rang), ())) if fins_c is not None else 0
+    carapace = (
+        defenseur_de_la_carapace(cfg, state.protection, state.candidat_matamata_pos, ms, p.rang)
+        if not cfg.is_tile_power_disabled("#10", etiquette=ETIQ_ASSAUT)
+        else None
+    )
+    nb_defenseurs = len(p.defenseurs) + (1 if carapace is not None else 0)
     # Un jeton spécial vaut 2, seul ou non, et ne compte pas comme un Défenseur
     bonus = (
-        state.candidat_parcel_bonus.get((ms, p.rang), 0) + (1 if caiman_here else 0) + n_proteges + 2 * n_jetons
+        state.candidat_parcel_bonus.get((ms, p.rang), 0)
+        + (1 if caiman_here else 0)
+        + n_proteges
+        + (valeur_jeton(cfg, fins_c, p) * n_jetons if n_jetons else 0)
     )
     ev = compute_combat_values(
         p.chiffre_grave,
         p.rang,
         tac,
-        len(p.defenseurs),
+        nb_defenseurs,
         p.insectes,
-        p.duel and len(p.defenseurs) >= 1,
+        p.duel and nb_defenseurs >= 1,
         bonus_guerriere=bonus,
     )
     force = ev.force
+    if dans_la_fosse:
+        force = max(1, force - 2)
+    if essai is not None and essai.force_moins == col:
+        force = max(1, force - 1)
     defense = ev.defense_totale
 
     # (d) Interruption « Tenir coûte que coûte » (3.2A + 0.4A)
@@ -1656,7 +1905,7 @@ def _step3_process_machine_until_pause(
         return req
 
     # Photo exacte des forces du Combat avant couchage éventuel de Tenir
-    defs_combat = list(p.defenseurs)
+    defs_combat = list(p.defenseurs) + ([carapace] if carapace is not None else [])
     defs_str = ",".join(str(s) for s in defs_combat)
     ins_before = int(p.insectes)
     duel_act = 1 if (p.duel and len(defs_combat) >= 1) else 0
@@ -1740,6 +1989,19 @@ def _step3_process_machine_until_pause(
         )
         if fins_c is not None and n_jetons_nouveaux > 0:
             # Les jetons qui viennent de parer sont comptés une fois ; ils défendent la parcelle jusqu'au Ménage
+            if essai is not None:
+                for nom_b, nb_b in bonus_parade(
+                    state,
+                    parcelle=p,
+                    force=force,
+                    defense=defense,
+                    defenseurs=defs_combat,
+                    nouveaux_jetons=n_jetons_nouveaux,
+                    dans_la_fosse=dans_la_fosse,
+                ):
+                    _bonus_presage(state, nom_b, nb_b, "EVEIL", col=col)
+                    if nom_b == "#15":
+                        essai.retournes += n_jetons_nouveaux  # ces jetons vaudront une Repousse chacun
             for tid_j in fins_c.jetons_foret.pop((ms, p.rang), []):
                 dans_zone = verser_jeton_zone_eveil(state)
                 fins_c.jetons_pares.setdefault((ms, p.rang), []).append(tid_j)
@@ -1760,9 +2022,18 @@ def _step3_process_machine_until_pause(
             for s_m in state.proteges_sieges.pop((ms, p.rang), []):
                 state.marqueurs[s_m] = max(0, state.marqueurs[s_m] - 1)
             state.proteges_foret.pop((ms, p.rang), None)
+        if essai is not None:
+            essai.parades_case += 1
+            _perchoir_apres_parade(state, essai, col)
         if caiman_here:
             old_pos = mach.pos
-            mach.pos = compute_recul_dest(ray, compute_recul_dest(ray, mach.pos))
+            mach.pos = compute_recul_dest(ray, mach.pos)
+            pas_caiman = 1 if mach.pos != old_pos else 0
+            if pas_caiman:
+                mach.pos = compute_recul_dest(ray, pos_1 := mach.pos)
+                pas_caiman += 1 if mach.pos != pos_1 else 0
+            if reflux and pas_caiman:
+                _bonus_presage(state, "#01", pas_caiman, "EVEIL", col=col)
             state.record_tile_activation("#01")
             _j_op(
                 state,
@@ -1997,6 +2268,8 @@ def _apply_accalmie_action_candidat(
             state.candidat_machine_flags.get(am, set()).discard("NO_AVANCE")
         elif tid == "#10":
             state.candidat_matamata_pos = None
+        elif tid == "#07" and (essai_t := essai_de(state)) is not None:
+            essai_t.tapir_souche = None  # le Défenseur couché passe sur la Carte, toujours en consigne
         if ts.occupants:
             for owner in ts.occupants:
                 state.hands[owner] += 1
@@ -2133,6 +2406,9 @@ def _compute_and_apply_final_decompte(
     sym_g, sym_r, sym_n = cfg.repousse_symbols
     n_rooted = 0
     total_syms = state.candidat_decompte_bonus
+    essai_d = essai_de(state)
+    if essai_d is not None:
+        total_syms += essai_d.retournes  # Pollinisation : une Repousse par jeton posé retourné sur la jauge
     for tid in cfg.active_tiles:
         ts = state.tiles[tid]
         if ts.status == STATUS_EN_REPOUSSE:
@@ -2242,6 +2518,31 @@ def _menage_jetons_speciaux(state: GameState) -> int:
             else:
                 _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_REPRIS", detail=f"seat={seat};tile={tid}")
     fins.jetons_foret.clear()
+    essai = fins.essai
+    if essai is not None:
+        for _case, tid in essai.perches_pares:
+            if tid in state.protection:
+                seat = state.protection.pop(tid)[0]
+                fins.jetons_sortis[seat] += 1
+                state.hands[seat] += 1
+                revenus += 1
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "RETOUR_CONSIGNE", detail=f"seat={seat};tile={tid};sort=PARE")
+        for _case, tid in essai.perches:
+            if tid not in state.protection:
+                continue
+            seat = state.protection[tid][0]
+            if state.config.jeton_usage_unique:
+                del state.protection[tid]
+                fins.jetons_perdus[seat] += 1
+                state.hands[seat] += 1
+                revenus += 1
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_DEFAUSSE", detail=f"seat={seat};tile={tid}")
+            else:
+                _j_op(state, "P3_CARTE", tid, "rangement_arbitre", "JETON_REPRIS", detail=f"seat={seat};tile={tid}")
+        essai.perches = ()
+        essai.perches_pares = ()
+        if essai.tapir_souche is not None and "#07" not in state.protection:
+            essai.tapir_souche = None
     for tid in sorted(state.protection, key=lambda t: int(t[1:])):
         seat, marque = state.protection[tid]
         if state.tiles[tid].status == STATUS_A_CONSTRUIRE:
@@ -2344,6 +2645,11 @@ def _candidat_menage(state: GameState) -> None:
                     "MARQUEUR_PROTEGE",
                     detail=f"seat={p_seat};tile={tid}",
                 )
+    essai = essai_de(state)
+    if essai is not None:
+        tamb_ret = tamb_ret or essai.tambour_parcelle is not None
+        rendre_tambour(state)
+        essai.fin_de_tour()
     if n_def_ret > 0 or n_surplus_ret > 0 or duel_ret or tamb_ret:
         _j_op(
             state,
@@ -2734,6 +3040,9 @@ def candidat_advance_until_decision(
 
         if st == "CAND_STEP3_OUVERTURE_EFFECTS":
             if cur.cand_effect_idx >= len(cur.cand_effect_queue):
+                req_ep = _demande_epargne(state)
+                if req_ep is not None:
+                    return _issue_cand_req(state, cur, req_ep)
                 cur.stage = "CAND_STEP3_ASSAUT"
                 cur.assaut_col = 1
                 cur.assaut_sub = "T1"
@@ -2795,6 +3104,12 @@ def candidat_advance_until_decision(
                 continue
             if cur.assaut_sub == "T2_MACHINE":
                 if cur.assaut_machine_idx >= len(cur.assaut_remaining):
+                    essai_c = essai_de(state)
+                    if essai_c is not None:
+                        if essai_c.lucide and cur.assaut_remaining and essai_c.parades_case == len(cur.assaut_remaining):
+                            _bonus_presage(state, "#29", 2, "SOMMEIL", col=col)
+                        essai_c.lucide = False
+                        essai_c.parades_case = 0
                     cur.assaut_col = col + 1
                     cur.assaut_sub = "T1"
                     cur.assaut_remaining = ()

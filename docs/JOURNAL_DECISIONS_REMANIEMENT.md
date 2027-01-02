@@ -267,3 +267,28 @@ Les décisions 40 et 41 ont été prises à 16 h 22. Depuis, la conception et la
 Relevé à l'inscription, **non tranché** (les deux autres points ouverts sont devenus les décisions 40 et 41) :
 
 - **La base de travail a été mesurée avec des fins ouvertes par les Peuples**, sans *Présage*, et jamais en mode Difficile. Ses résultats (`docs/ESSAI_JAUGES.md`) ne vaudront plus tels quels une fois les décisions 37 à 39 écrites.
+
+### 9.3 Décisions de la soirée du 2 janvier 2027 — les effets à tester
+
+Les onze *Présages* et les onze Cartes ont été conçus à partir de trois études, réunies dans une proposition que l'auteur a acceptée comme **sélection à tester**. Rien n'est adopté : les nombres et les textes attendent les mesures. Écrit dans le moteur le soir même, éteint par défaut (`docs/REGLES_V1_CANDIDAT_MOTEUR.md`, section 8).
+
+| N° | Décision | Dans le moteur |
+| --- | --- | --- |
+| 42 | **La sélection à tester** : un effet pour chacun des neuf *Présages* jumelés, deux *Présages* spéciaux (L'Alliance des Deux Mondes, Le Patron s'endort), un nouveau texte pour chacune des onze Cartes de la décision 39. | `presages_effets`, `cartes_remodelees` |
+| 43 | **Loi confirmée par l'auteur** : aucun Arbre ne repousse avant le Décompte. Pollinisation et le Tapir sont écrits pour la respecter. | Tests dédiés |
+| 44 | **Aucune messagerie sur BGA.** Le jeu doit se jouer sans un mot écrit : aucun effet retenu ne demande de se concerter en dehors des gestes visibles. | Le Tapir : son joueur décide seul, l'ordre des Peuples départage |
+| 45 | **Choix par défaut acceptés** : une fin fermée garde ses jetons et ses pions, sans jauge ; la Jumelle Enracinée ne va pas sur la jauge ; l'Alliance demande trois pions pour 3 marqueurs ; jauges de 22 et 25 au départ ; deux jetons dans la même Parade donnent un seul bonus. | Oui |
+| 46 | **Accord de l'auteur à 20 h 57** pour préparer la première campagne. Il verra un petit essai avant la grande campagne. | — |
+
+### 9.4 Flous levés en écrivant les règles (hypothèses de codage, à relire par l'auteur)
+
+- **H42.1.** Un jeton spécial n'est compté, et ne donne un bonus, qu'à sa première Parade du tour.
+- **H42.2. Reflux** : un marqueur par pas réellement Reculé pendant l'Assaut, quelle qu'en soit la cause.
+- **H42.3. Perchoir** : à la première Parade de la case, tous les jetons perchés vont sur la jauge ; 2 marqueurs par Parade suivante de cette case.
+- **H42.4. Fosse** : le jeton posé sur le Piège ne doit pas avoir déjà paré ce tour.
+- **H42.5. Berceuse** : une fois par tour. On regarde la machine là où elle se trouve au moment de l'Oubli.
+- **H42.6. Rêve Lucide** : une machine arrêtée par un Anneau ou un Piège n'est pas « parée ».
+- **H42.7. Patron** : son dé est le premier dé de celui qui le pioche. Endormi, il rapporte 2 marqueurs pour le pion et 3 pour lui.
+- **H42.8. Tapir** : un Bulldozer qui ne trouve que la Souche gardée ne retire rien.
+- **H42.9. Colibri** : le décalage est refusé s'il n'y a pas d'Insecte à poser ou à rendre.
+- **H42.10.** Les deux *Présages* spéciaux ne sortent qu'aux 3 tables sans aucune Jumelle.

@@ -29,6 +29,7 @@ from typing import Any
 from engine.assises import UNIVERSAL_RANK
 from engine.candidat import MARQUEUR_EN_MAIN
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
+from engine.essai import defenseur_de_la_carapace, valeur_jeton
 from engine.fin_alternative import FAMILLE_EVEIL, FIN_ALTERNATIVE_CARDS
 from engine.rng import MACHINE_ABATTEUSE, PIECE_KIND_MACHINE, BotRng
 from engine.state import STATUS_A_CONSTRUIRE, STATUS_ACTIF
@@ -220,7 +221,12 @@ def defense_visible(obs: Any, secteur: int, rang: int) -> int:
         if tuple(key) == (secteur, rang):
             d += min(int(k), len(p.defenseurs))
     if obs.fins is not None:
-        d += 2 * obs.fins.nb_jetons(secteur, rang)  # un jeton spécial déjà posé vaut 2
+        nb_j = obs.fins.nb_jetons(secteur, rang)
+        d += nb_j * valeur_jeton(obs.config, obs.fins, p) if nb_j else 0  # un jeton spécial déjà posé vaut 2
+        if obs.fins.essai is not None and defenseur_de_la_carapace(
+            obs.config, obs.protection, obs.candidat_matamata_pos, secteur, rang
+        ) is not None:
+            d += 1
     return d
 
 
@@ -892,6 +898,8 @@ class RoutineAgent:
             return self._rand(obs, opts)
         if context.startswith("TENIR_COUTE_QUE_COUTE"):
             return self._tenir(obs, context, opts)
+        if context == "CAND_EPARGNER_PION":
+            return opts[0]  # épargner un pion n'est pas un pouvoir : la routine le prend, comme sans cette règle
         if sp.pouvoirs == "PIRE_MENACE":
             ch = self._pouvoir_pire_menace(obs, context, tile_id, opts)
             if ch is not None:

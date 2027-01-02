@@ -6,7 +6,7 @@ import hashlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from engine.assises import (
     ALL_197_CIRCLES,
@@ -438,8 +438,13 @@ def limite_zone_a(config: GameConfig, tour: int) -> int:
     return int(par_tour[min(max(tour, 1), len(par_tour)) - 1])
 
 
-def fin_eveil_ouverte(config: GameConfig) -> bool:
-    """L'Éveil de la Forêt est ouvert s'il y a un Peuple d'animaux sauvages à la table."""
+def fin_eveil_ouverte(config: GameConfig, fins: Any = None) -> bool:
+    """L'Éveil de la Forêt est ouvert s'il y a un Peuple d'animaux sauvages à la table.
+
+    Avec `presages_ouvrent`, c'est le Présage tiré qui l'ouvre : `fins` (état ou observation) dit lequel.
+    """
+    if config.presages_ouvrent and fins is not None:
+        return bool(fins.essai.presage_eveil) and taille_zone(config, "zone_eveil") > 0
     return bool(
         config.mini_plateau
         and taille_zone(config, "zone_eveil") > 0
@@ -447,8 +452,10 @@ def fin_eveil_ouverte(config: GameConfig) -> bool:
     )
 
 
-def fin_sommeil_ouverte(config: GameConfig) -> bool:
-    """Le Sommeil du Patron est ouvert s'il y a un Peuple onirique à la table."""
+def fin_sommeil_ouverte(config: GameConfig, fins: Any = None) -> bool:
+    """Le Sommeil du Patron est ouvert s'il y a un Peuple onirique à la table (ou par son Présage, comme l'Éveil)."""
+    if config.presages_ouvrent and fins is not None:
+        return bool(fins.essai.presage_sommeil) and taille_zone(config, "zone_sommeil") > 0
     return bool(
         config.mini_plateau
         and taille_zone(config, "zone_sommeil") > 0
@@ -460,7 +467,7 @@ def verser_jeton_zone_eveil(state: GameState) -> bool:
     """Un jeton spécial vient de réussir une Parade : il va dans la zone Éveil s'il y reste une place (sinon la boîte)."""
     fins = state.fins
     cfg = state.config
-    if fins is None or not fin_eveil_ouverte(cfg) or fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
+    if fins is None or not fin_eveil_ouverte(cfg, fins) or fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
         return False
     fins.zone_eveil = min(taille_zone(cfg, "zone_eveil"), fins.zone_eveil + cfg.poids_jeton)
     return True
@@ -482,7 +489,7 @@ def consommer_pion_oubli(state: GameState, col: int) -> str:
         return ""
     fins.pions_oubli[col - 1] -= 1
     fins.pions_retires += 1
-    if fin_sommeil_ouverte(cfg) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
+    if fin_sommeil_ouverte(cfg, fins) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
         fins.zone_sommeil = min(taille_zone(cfg, "zone_sommeil"), fins.zone_sommeil + cfg.poids_pion)
         return "ZONE_SOMMEIL"
     return "BOITE"
@@ -505,12 +512,12 @@ def mini_plateau_fin_assaut(state: GameState) -> tuple[str, ...]:
         gestes.append("ZONE_A_PLEINE")
     elif cfg.jauge_max is not None:
         # Jauges : autant de marqueurs que de palets perdus en moins, sur chaque jauge de fin ouverte
-        if fin_eveil_ouverte(cfg):
+        if fin_eveil_ouverte(cfg, fins):
             pose = min(sauves, taille_zone(cfg, "zone_eveil") - fins.zone_eveil)
             fins.zone_eveil += pose
             fins.eveil_arbres += pose
             gestes.append("JAUGE_EVEIL")
-        if fin_sommeil_ouverte(cfg):
+        if fin_sommeil_ouverte(cfg, fins):
             pose = min(sauves, taille_zone(cfg, "zone_sommeil") - fins.zone_sommeil)
             fins.zone_sommeil += pose
             fins.sommeil_arbres += pose
@@ -519,11 +526,11 @@ def mini_plateau_fin_assaut(state: GameState) -> tuple[str, ...]:
         fins.zone_b += 1
         gestes.append("ARBRE_ZONE_B")
     else:
-        if fin_eveil_ouverte(cfg) and fins.zone_eveil < taille_zone(cfg, "zone_eveil"):
+        if fin_eveil_ouverte(cfg, fins) and fins.zone_eveil < taille_zone(cfg, "zone_eveil"):
             fins.zone_eveil += 1
             fins.eveil_arbres += 1
             gestes.append("ARBRE_ZONE_EVEIL")
-        if fin_sommeil_ouverte(cfg) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
+        if fin_sommeil_ouverte(cfg, fins) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
             fins.zone_sommeil += 1
             fins.sommeil_arbres += 1
             gestes.append("ARBRE_ZONE_SOMMEIL")
@@ -542,9 +549,9 @@ def check_mini_plateau_stop(state: GameState) -> tuple[bool, str, str]:
         return (False, "", "")
     if cfg.jauge_max is None and fins.zone_b < taille_zone(cfg, "zone_b"):
         return (False, "", "")
-    if fin_eveil_ouverte(cfg) and fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
+    if fin_eveil_ouverte(cfg, fins) and fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
         return (True, OUTCOME_TRIOMPHE_EVEIL, f"MINI_PLATEAU_EVEIL:zone={fins.zone_eveil};arbres={fins.eveil_arbres}")
-    if fin_sommeil_ouverte(cfg) and fins.zone_sommeil >= taille_zone(cfg, "zone_sommeil"):
+    if fin_sommeil_ouverte(cfg, fins) and fins.zone_sommeil >= taille_zone(cfg, "zone_sommeil"):
         return (
             True,
             OUTCOME_TRIOMPHE_SOMMEIL,

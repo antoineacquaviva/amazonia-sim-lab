@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
+from bots.presages import essai_en_jeu, gain_des_jauges
 from bots.veille import lire_la_veillee
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_NID, FAMILLE_REVE
 from engine.catalog_candidat import candidat_places_en_jeu
@@ -611,6 +612,9 @@ def evaluate_state_candidat(
                 ObjectiveMode.TRIOMPHE_PRIORITAIRE: 1.8,
             }[objective]
             score += avoided * obj_m
+        if state.result.outcome != OUTCOME_DECOMPTE_FINAL and essai_en_jeu(state):
+            # Jauge pleine : les Arbres que les tours non joués auraient coûtés
+            score += 0.55 * float(max(0, 7 - state.result.tour_fin)) * float(sum(1 for r in state.rayons if not r.est_rase))
         return round(score, 10)
 
     arbres = state.total_arbres()
@@ -766,7 +770,7 @@ def evaluate_state_candidat(
                     val += weights.active_reve_bonus * rem_f
             elif fam == FAMILLE_GARDIEN:
                 if not is_neut and not ts.in_bag:
-                    places_ej = candidat_places_en_jeu(tid)
+                    places_ej = candidat_places_en_jeu(tid, cfg)
                     val += weights.active_gardien_bonus * (1.0 if places_ej == 2 else 0.9) * rem_f
             elif fam == FAMILLE_NID:
                 if not is_neut:
@@ -780,6 +784,9 @@ def evaluate_state_candidat(
                 val += weights.rooted_reve_bonus
             elif fam == FAMILLE_NID:
                 val += weights.rooted_nid_bonus
+
+    if state.fins is not None and not state.candidat_suppress_central_stop:
+        val += gain_des_jauges(state, rem_turns, n_active_sectors)
 
     # Estimation générique des pertes attendues évitées selon la proximité de ★ (0 si cercle pur)
     ct = state.central_track

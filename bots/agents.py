@@ -9,6 +9,7 @@ from dataclasses import replace as dataclass_replace
 from typing import Any
 
 from bots.beliefs import _build_fast_world_state, deduce_unseen_pieces
+from bots.presages import essai_en_jeu, geste_presage
 from bots.valuation import (
     DEFAULT_WEIGHTS,
     ObjectiveMode,
@@ -50,6 +51,7 @@ from engine.core import (
     run_step4a_engagement,
     run_step4b_assaut,
 )
+from engine.essai import defenseur_de_la_carapace, valeur_jeton
 from engine.fin_alternative import (
     FAMILLE_EVEIL,
     FAMILLE_SOMMEIL,
@@ -150,6 +152,20 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         return (kind,)
     if kind == "COL":
         return ("COL", int(choice[1]))
+    if kind == "PERCHER":
+        return ("PERCHER", int(choice[1]), str(choice[2]))
+    if kind == "MUE":
+        return (
+            "MUE",
+            UNIVERSAL_RANK[peuples[int(choice[1])]],
+            int(choice[2]),
+            UNIVERSAL_RANK[peuples[int(choice[3])]],
+            int(choice[4]),
+        )
+    if kind == "CONSIGNE":
+        return ("CONSIGNE", str(choice[1]))
+    if kind == "CONSIGNE_COULEUR":
+        return ("CONSIGNE_COULEUR", UNIVERSAL_RANK[str(choice[1])], str(choice[2]))
     if kind in ("CHOISIR", "BATIR", "ARA_REVE", "GLISSER", "METTRE_EN_JEU", "REVE_HUMAINS"):
         return (kind, str(choice[1]))
     if kind == "GARDER_PAIRE":
@@ -167,6 +183,11 @@ def _canonical_choice_key(peuples: tuple[str, ...], choice: Any) -> tuple[Any, .
         return ("TRANSFERER", UNIVERSAL_RANK[peuples[int(choice[1])]], str(choice[2]))
     if kind in (
         "PARCELLE",
+        "BERCER",
+        "BONDIR",
+        "COUCHER",
+        "PIQUER",
+        "RETIRER",
         "ACTIVISTE_RESERVE",
         "IGUANE_DEPLOYER",
         "MATAMATA_COUVRIR",
@@ -1670,6 +1691,9 @@ def candidat_fast_default_choice(state: GameState, req: DecisionRequest) -> Any:
     actifs = [o for o in options if o[0] not in ("PASSER", "ARRETER")]
     if not actifs:
         return options[0]
+    if essai_en_jeu(state) and req.tile_id in state.config.cartes_remodelees and ("PASSER",) in options:
+        # Cartes remodelées : leurs pouvoirs facultatifs ont un prix ; on ne les suppose pas joués au hasard
+        return ("PASSER",)
     return min(actifs, key=lambda o: _canonical_choice_key(state.config.peuples, o))
 
 
@@ -1705,6 +1729,8 @@ def evaluate_candidat_open_options(
     if req is None or req.seat != obs.observer_seat or req.options != options:
         return None
     pool = list(options)
+    if essai_en_jeu(obs):
+        max_options = max(max_options, 48)  # règles à l'essai : une Carte peut viser toutes les parcelles de la table
     if len(pool) > max_options:
         peuples = obs.config.peuples
         if req.context == "CAND_DERNIERE_ACCALMIE":
@@ -3226,8 +3252,13 @@ class HeuristicParameterizedAgent:
         if obs.proteges_foret:
             bonus += min(dict(obs.proteges_foret).get((rs, rang), 0), len(p.defenseurs))
         if obs.fins is not None:
-            bonus += 2 * obs.fins.nb_jetons(rs, rang)  # un jeton spécial déjà posé vaut 2
+            nb_j = obs.fins.nb_jetons(rs, rang)
+            bonus += nb_j * valeur_jeton(obs.config, obs.fins, p) if nb_j else 0  # un jeton déjà posé vaut 2
         nb = len(p.defenseurs) + extra_pawns
+        if obs.fins is not None and obs.fins.essai is not None and defenseur_de_la_carapace(
+            obs.config, obs.protection, obs.candidat_matamata_pos, rs, rang
+        ) is not None:
+            nb += 1
         return compute_combat_values(
             p.chiffre_grave,
             rang,
@@ -3371,7 +3402,7 @@ class HeuristicParameterizedAgent:
                 cfg.jeton_special
                 and not cfg.sans_arret_presage
                 and obs.fins is not None
-                and fin_eveil_ouverte(cfg)
+                and fin_eveil_ouverte(cfg, obs.fins)
                 and obs.fins.zone_eveil < taille_zone(cfg, "zone_eveil")
             )
         if cfg.eveil_compte != "PROTEGES" or cfg.sans_arret_presage:
@@ -3415,6 +3446,38 @@ class HeuristicParameterizedAgent:
         if self._eveil_par_proteges(obs):
             sc += 0.4 * PRIME_CRAN_EVEIL + (1.0 if self._presage_proche(obs, FAMILLE_EVEIL, 3) else 0.0)
         return sc
+
+    def _geste_presage(
+        self, obs: PlayerObservation, wave: int, threats_by_ray: Sequence[dict[int, tuple[int, int, str]]]
+    ) -> Action | None:
+        """Présages à l'essai : la pose nouvelle qui rapporte à coup sûr avec ma machine secrète (`bots/presages.py`)."""
+        piece = obs.own_drawn_piece
+        if piece is None or piece.kind != PIECE_KIND_MACHINE or not obs.own_dice or self.blind_own_draw:
+            return None
+        ms = obs.config.seat_of(piece.peuple or "")
+        if ms is None or obs.rayons[ms].est_rase or len(obs.own_dice) != 1:
+            return None
+        me = obs.observer_seat
+        col = obs.own_dice[0]
+        mt = piece.subtype or ""
+        jetons = [t for t, s, m in obs.protection if s == me and m and t not in (obs.fins.jetons_poses() if obs.fins else ())]
+        mach = obs.rayons[ms].abatteuse if mt == MACHINE_ABATTEUSE else obs.rayons[ms].bulldozer
+        possibles: list[Action] = [("PERCHER", col, t) for t in jetons]
+        if obs.observer_peuple == PEUPLE_HUMAINS and obs.hands[me] >= 1 and obs.tambour_en_reserve and (wave == 2 or ms == me):
+            possibles.append(("BERCER", ms, mach.pos))
+
+        def combat(r: int, m: str, _c: int) -> tuple[int, int] | None:
+            return next(((rg, f) for rg, (f, _d, m2) in threats_by_ray[r].items() if m2 == m), None)
+
+        return geste_presage(
+            obs,
+            me,
+            (ms, mt, col),
+            tuple(possibles),
+            vague=wave,
+            combat=combat,
+            defense=lambda r, rg: self._defense_candidat(obs, r, rg),
+        )
 
     def _prime_appel_piege(self, obs: PlayerObservation, rs: int, rg: int) -> float:
         """Option `piege_sur_demande` : un pion posé chez soi, devant une machine, appelle le Piège des Reptiles."""
@@ -3503,6 +3566,8 @@ class HeuristicParameterizedAgent:
             ally_def_p = ally_tent_forest.get((rs, rg), 0) if ally_tent_forest else 0
             cur_p = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def_p)
             new_p = self._defense_candidat(obs, rs, rg, extra_pawns=ally_def_p + 1) + 1
+            if obs.fins is not None and obs.fins.essai is not None:
+                new_p = cur_p + valeur_jeton(cfg, obs.fins, obs.rayons[rs].parcelles[rg - 1])
             cran = PRIME_CRAN_EVEIL if self._eveil_par_proteges(obs) else 0.0
             if cur_p < force_p <= new_p:
                 sc_p = 10.5 + 1.8 * float(dmg_p) + (4.5 if rg == 5 else 0.0) + (3.0 if obs.patron_ray == rs else 0.0)
@@ -3512,6 +3577,8 @@ class HeuristicParameterizedAgent:
             if is_last_turn:
                 return 2.0 + 0.5 * float(dmg_p)
             return -1.0
+        if act[0] in ("PERCHER", "BERCER"):
+            return 12.0 if act == self._geste_presage(obs, wave, threats_by_ray) else -12.0
         if act[0] == "FORET":
             rs = int(act[1])
             rg = int(act[2])
@@ -3638,7 +3705,7 @@ class HeuristicParameterizedAgent:
                     if self._presage_proche(obs, FAMILLE_SOMMEIL, 4):
                         sc_r += 1.2
                     return sc_r + pose_bonus
-                if td.famille == FAMILLE_GARDIEN and not is_neut and not to.in_bag and candidat_places_en_jeu(tid) == 2:
+                if td.famille == FAMILLE_GARDIEN and not is_neut and not to.in_bag and candidat_places_en_jeu(tid, cfg) == 2:
                     return (2.8 + 1.8 * rem_f) * self.tile_knowledge + pose_bonus
             return -20.0
         return -10.0
@@ -3655,7 +3722,7 @@ class HeuristicParameterizedAgent:
                 return True
             if not any(s != obs.observer_seat and h >= 1 for s, h in enumerate(obs.hands)):
                 return True
-            if chosen_action[0] == "PASSER":
+            if chosen_action[0] in ("PASSER", "PERCHER", "BERCER"):
                 return True
             if chosen_action[0] == "PROTEGER":
                 return False  # En réflexion : la passe de confirmation départage deux Peuples sur un emplacement

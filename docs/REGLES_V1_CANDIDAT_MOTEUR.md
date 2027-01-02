@@ -189,3 +189,58 @@ Les trois règles sont indépendantes : le jeton spécial et les pions Oubli app
 - **Arrêt.** Juste après, la partie s'arrête si B est pleine et si une zone de fin ouverte est pleine. Aux Tours 1 à 6, l'issue est `TRIOMPHE_EVEIL` ou `TRIOMPHE_SOMMEIL`, suivie de la Dernière Accalmie et du Décompte final habituel. Avec `continue_after_triomphe`, la prolongation jusqu'au Tour 7 est clonée comme pour les *Présages*.
 
 `PlayerObservation` expose `fins` (`None` tant que ces options sont éteintes) : réserve de jetons par siège, jetons sortis et perdus, jetons posés ce tour-ci par parcelle (pas encore parés, puis parés), pions Oubli restants par case, et le remplissage des zones A, B, Éveil et Sommeil. Un jeton « en main » est une consigne marquée de `protection` dont le jeton n'est pas posé. Le journal M0.1 ajoute `jeton_special`, `jetons_par_peuple`, `jeton_usage_unique`, `pions_oubli`, `mini_plateau` et la taille des quatre zones aux métadonnées, `fins` à chaque tour, et `jetons_speciaux=k` au détail des Combats. Les invariants vérifient la conservation des jetons spéciaux et des pions Oubli.
+
+## 8. Les *Présages* et les Cartes à l'essai (règle à l'essai du 2 janvier 2027, éteinte par défaut)
+
+Écrit sur accord de l'auteur du 2 janvier 2027 (`docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 9). **Rien n'est adopté.** Tout est éteint par défaut : les 653 parties témoins sont identiques. Code : `engine/essai.py`, `engine/candidat.py`, `engine/candidat_cards.py`. Tests : `tests/test_essai_presages_cartes.py`.
+
+Ces options exigent `jeton_special`, `pions_oubli`, `mini_plateau` et `jauge_max` (section 7). Base de réglage : jauges de 22 (Éveil) et 25 (Sommeil), 4 palets perdus au plus par tour, 3 marqueurs pour un jeton spécial, 2 pour un pion Oubli, un pion sur chacune des cases 1 à 5.
+
+| Option | Défaut | Allumée, ce que joue le moteur |
+| --- | --- | --- |
+| `presages_ouvrent` | `False` | Au Tour 1, un *Présage* d'Éveil et un de Sommeil sont tirés parmi ceux dont la Jumelle est à la table. Chacun ouvre sa fin. Une fin sans *Présage* reste fermée : ses jetons et ses pions se jouent, sans jauge. |
+| `presages_effets` | `()` | *Présages* dont l'effet joue : `"TOUS"` ou une liste. Vide : ils ouvrent seulement. |
+| `presages_imposes` | `()` | Instrument de mesure : *Présages* pris d'office aux tables où ils sont possibles. |
+| `epargner_pion` | `False` | À la fin de l'Ouverture, le Protecteur d'un Rêve servi par deux Défenseurs peut épargner le pion Oubli de sa case (demande `CAND_EPARGNER_PION`). Le Rêve n'Oublie pas et glisse normalement. |
+| `cartes_remodelees` | `()` | Cartes jouées avec leur nouveau texte : `"TOUTES"` ou une liste. |
+| `gardiens_deja_batis` | `()` | Instrument de mesure, jamais une règle : Gardiens posés *En jeu* dès le départ, pour comparer deux textes sur les mêmes parties. |
+
+Tables : 138 tirent deux *Présages*, 49 un seul d'Éveil, 7 un seul de Sommeil, et 3 reçoivent les deux *Présages* spéciaux.
+
+**Deux lois.** Aucun Arbre ne repousse avant le Décompte. Aucun effet imprévisible ne touche, en plein Assaut, un jeton Machine qui n'a pas encore agi.
+
+### 8.1 Effets des *Présages*
+
+Un effet donne son bonus **une fois par Parade**, même avec deux jetons. Un jeton spécial n'est compté qu'à sa première Parade du tour.
+
+| *Présage* | Effet joué |
+| --- | --- |
+| Éveil, `#01` Le Reflux | 1 marqueur par pas réellement Reculé pendant l'Assaut : 2 sur la parcelle du Caïman, 1 par Piège, 1 par pas de l'Esprit aux Pas Inversés. |
+| Éveil, `#03` La Haute Futaie | Un jeton vaut en Défense le nombre d'Arbres debout de sa parcelle (1 au moins) au lieu de 2. S'il pare : 1 marqueur par Arbre debout à partir du troisième. |
+| Éveil, `#05` Le Perchoir | Pose `("PERCHER", case, tuile)`, en 1re ou 2e vague : le jeton va sur une case de la Piste et n'ajoute aucune Défense. À la première Parade d'une machine de cette case, les jetons perchés vont sur la jauge ; 2 marqueurs par autre machine de la case parée. Sans Parade, le jeton revient en main. |
+| Éveil, `#13` Sur le Fil | 2 marqueurs si un jeton participe à une Parade où la Défense égale exactement une Force de 3 ou plus. |
+| Éveil, `#14` La Fosse | Une machine qui s'arrête sur un Piège où se trouve un jeton pas encore paré ne Recule pas : le Piège est retiré, elle combat avec 2 de Force en moins (1 au moins). Parée : 2 marqueurs. |
+| Éveil, `#15` Pollinisation | Parade d'un jeton sur une parcelle qui porte au moins 1 Souche : 1 marqueur, et le jeton va retourné sur la jauge. Au Décompte, chaque jeton retourné vaut 1 Repousse, qu'il y ait ou non fin anticipée. |
+| Éveil spécial, L'Alliance des Deux Mondes | 3 marqueurs si un jeton participe à une Parade avec un Défenseur sauvage et un Défenseur onirique. |
+| Sommeil, `#19` La Berceuse | Pose `("BERCER", secteur, parcelle)` : les Humains posent un Défenseur et le Tambour au pied d'une machine. Une machine de cette parcelle Oubliée ce tour, par un Rêve ou une Carte : 2 marqueurs, une fois par tour. |
+| Sommeil, `#20` Le Chœur des Lucioles | 2 marqueurs quand un Rêve fait Oublier au moins 2 machines avec un pion. |
+| Sommeil, `#29` Le Rêve Lucide | 2 marqueurs quand un Rêve servi par 2 vrais Défenseurs n'Oublie pas et que toutes les machines de sa case (au moins une) sont parées. Une machine arrêtée par un Anneau ou un Piège n'est pas parée. |
+| Sommeil spécial, Le Patron s'endort | Le dé du joueur qui pioche Le Patron le place sur la Piste, à découvert. Il y compte comme une machine pour l'Oubli d'un Rêve. Oublié, il quitte le jeu et vaut 3 marqueurs. |
+
+### 8.2 Textes des onze Cartes
+
+| Carte | Ce que joue le moteur |
+| --- | --- |
+| `#02` Le Jaguar | Ouverture, le tour où il est pioché, obligatoire : Oublier 1 jeton Machine de son lien, ou `BONDIR` sur une parcelle boisée de la table, où il vaut 2 en Défense jusqu'au Ménage. Il revient ensuite sur son lien. |
+| `#04` La Harpie féroce | Ouverture, facultatif : une machine seule sur sa case. `PIQUER` déploie ensemble ses Défenseurs sur une parcelle boisée du secteur de cette machine. Avec 2 Défenseurs, elle peut l'Oublier à la place. |
+| `#07` Le Tapir | Clôture, facultatif : un Défenseur posé sur une parcelle du lien qui porte une Souche s'y `COUCHER`, en consigne sur le Tapir sans quitter la parcelle. Son joueur décide seul, dans l'ordre des Peuples. Tant qu'il est couché, 1 Souche ne peut pas être retirée, même par une Coupe rase ; il ne compte pas comme Défenseur. |
+| `#10` La Matamata | Le Défenseur en consigne sur elle compte comme un Défenseur de sa parcelle, dès le tour de la consigne. Une Percée y est sans dégât et la renvoie *À construire*. |
+| `#11` L'Ara rouge | Ouverture, obligatoire : ses Défenseurs partent un par un vers une parcelle boisée du lien, un Rêve *En jeu* des Humains, ou une consigne libre (`CONSIGNE`). Deux Défenseurs prennent deux sortes de destinations si possible. |
+| `#14` Le Téju | Aucune place. Ouverture, facultatif : `MUE` échange un Piège et un Insecte de deux parcelles du lien ; celle de l'Insecte ne porte pas de Piège. |
+| `#15` Le Colibri | Ouverture, facultatif : 1 jeton Machine du lien recule d'une case. Case d'arrivée sans Rêve ni autre jeton : `NECTAR_GAGNER` pose 1 Insecte sur une parcelle du lien occupée. Sinon, `NECTAR_PAYER` en rend un. Impossible si l'Insecte ne peut être ni posé ni rendu. |
+| `#19` La Ruche des Mélipones | Oublier coûte 2 Insectes. La machine n'a plus besoin d'être seule sur sa case. |
+| `#20` Les Jardins des Coupe-Feuilles | Un seul choix : 2 Insectes pour poser un Anneau, ou 1 Insecte et l'Anneau d'une machine pour Oublier son jeton. |
+| `#22` Le Rêve de l'Activiste | Poser, déplacer ou `RETIRER` 1 Piège du lien ; ce Rêve ne fait alors pas Oublier ce tour. |
+| `#29` L'Aïeule d'Écorce | Servie par 2 vrais Défenseurs (le Tambour compte) et sans Oubli : chaque machine de sa case perd 1 de Force ce tour (1 au moins). Elle ne glisse jamais de plus d'une case. |
+
+Journal : `TIRAGE_PRESAGES`, `BONUS_PRESAGE`, `PION_EPARGNE`, `FOSSE`, `PATRON_SUR_LA_PISTE`, `POSE_VAGUEn_JETON_PERCHE`, `POSE_VAGUEn_BERCEUSE`, `TAPIR_COUCHE`, `TAPIR_SOUCHE_GARDEE`, et un nom par geste de Carte. `marche2-candidat` ajoute un bloc `essai` à chaque cellule : résultats par *Présage* tiré, gestes des onze Cartes et part des Cartes bâties.
