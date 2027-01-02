@@ -145,7 +145,7 @@ Cinq options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 aprè
 
 ## 7. Le mini-plateau des fins anticipées (règle à l'essai du 1er janvier 2027, éteinte par défaut)
 
-Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
+Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027, et une douzième mise à l'essai le 2 janvier (`zone_a_par_tour`). **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
 
 | Option | Défaut | Allumée, ce que joue le moteur |
 | --- | --- | --- |
@@ -157,6 +157,7 @@ Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027. **Tou
 | `pions_oubli` | `None` | Grille `[case 1, …, case 6]` de pions Oubli posés sur la Piste des Tactiques. Chaque Oubli retire un pion de sa case ; sans pion, plus d'Oubli. |
 | `mini_plateau` | `False` | Quatre zones : A, B, Éveil, Sommeil. La partie s'arrête quand B est pleine et qu'une zone de fin ouverte est pleine. Les *Présages* et leurs Jumelles sont hors jeu : aucun n'est tiré, même si `central_card_override` en nomme un. |
 | `zone_a` | `(3, 4, 5, 6)` | Emplacements de la zone A à `3J / 4J / 5J / 6J`. Réglage provisoire. |
+| `zone_a_par_tour` | `None` | Essai du 2 janvier 2027 : une limite de zone A propre à chaque tour, `[Tour 1, …, Tour 6]`, la même à toutes les tables. Remplace `zone_a`. Le Tour 7 garde la limite du Tour 6. |
 | `zone_b` | `(5, 5, 5, 5)` | Emplacements de la zone B. Réglage provisoire. |
 | `zone_eveil` | `(2, 2, 2, 2)` | Emplacements de la zone Éveil ; `0` ferme cette fin. Réglage provisoire. |
 | `zone_sommeil` | `(5, 5, 5, 5)` | Emplacements de la zone Sommeil ; `0` ferme cette fin. Réglage provisoire. |

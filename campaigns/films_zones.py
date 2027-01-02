@@ -55,18 +55,22 @@ def film_du_journal(journal: dict[str, Any], circle_id: int) -> Film:
     )
 
 
-def rejouer_zones(film: Film, a: int, b: int, e: int, s: int) -> tuple[str, int]:
-    """Issue et tour de fin de cette partie avec ces tailles de zones (`("", 7)` : pas de fin anticipée)."""
+def rejouer_zones(film: Film, a: int | Sequence[int], b: int, e: int, s: int) -> tuple[str, int]:
+    """Issue et tour de fin de cette partie avec ces tailles de zones (`("", 7)` : pas de fin anticipée).
+
+    `a` : la limite de la zone A, la même toute la partie, ou une limite par tour (Tours 1 à 6).
+    """
     _cid, _n, ouvertes, palets, jetons, pions, _sc = film
     eveil = bool(ouvertes & 1) and e > 0
     sommeil = bool(ouvertes & 2) and s > 0
+    limites = (a,) * (NB_TOURS - 1) if isinstance(a, int) else tuple(a)
     zb = ze = zs = 0
     for t in range(NB_TOURS - 1):
         if eveil:
             ze = min(e, ze + jetons[t])
         if sommeil:
             zs = min(s, zs + pions[t])
-        if palets[t] < a:
+        if palets[t] < limites[t]:
             if zb < b:
                 zb += 1
             else:

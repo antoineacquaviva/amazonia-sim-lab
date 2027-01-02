@@ -68,6 +68,24 @@ def test_le_film_redonne_les_vraies_fins(za: tuple[int, ...], zb: tuple[int, ...
     assert vues >= 3
 
 
+def test_le_film_redonne_les_vraies_fins_avec_une_limite_par_tour() -> None:
+    limites = (7, 7, 6, 5, 4, 4)
+    vues = 0
+    for circle in ALL_197_CIRCLES[::9]:
+        graine, bot = derive_exploration_seeds(20261229, circle.circle_id, "NAT", 0)
+        pleine = _jouer(circle.peuples, "S_REVES_COMPLET", graine, bot, sans_arret_presage=True)
+        assert pleine.fact_journal is not None
+        film = film_du_journal(pleine.fact_journal.to_dict(), circle.circle_id)
+        issue, tour = rejouer_zones(film, limites, 5, 2, 5)
+        vraie = _jouer(circle.peuples, "S_REVES_COMPLET", graine, bot, zone_a_par_tour=limites)
+        assert vraie.result is not None and vraie.fact_journal is not None
+        assert vraie.fact_journal.to_dict()["meta"]["zone_a_par_tour"] == list(limites)
+        attendu = str(vraie.result.outcome).removeprefix("TRIOMPHE_") if "TRIOMPHE" in str(vraie.result.outcome) else ""
+        assert (issue, tour) == (attendu, int(vraie.result.tour_fin) if attendu else 7), circle.peuples
+        vues += bool(issue)
+    assert vues >= 2
+
+
 def test_fins_ouvertes_selon_les_peuples() -> None:
     assert fins_ouvertes(("MAMMIFERES", "INSECTES", "REPTILES")) == 1
     assert fins_ouvertes(("HUMAINS", "INSECTES", "ENTITES")) == 2

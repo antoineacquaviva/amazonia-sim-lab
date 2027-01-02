@@ -430,6 +430,14 @@ def taille_zone(config: GameConfig, nom: str) -> int:
     return 0 if grille is None else int(grille[config.n_players - 3])
 
 
+def limite_zone_a(config: GameConfig, tour: int) -> int:
+    """Emplacements de la zone A à ce tour : la limite du tour si elle est réglée, sinon celle de la table."""
+    par_tour = config.zone_a_par_tour
+    if par_tour is None:
+        return taille_zone(config, "zone_a")
+    return int(par_tour[min(max(tour, 1), len(par_tour)) - 1])
+
+
 def fin_eveil_ouverte(config: GameConfig) -> bool:
     """L'Éveil de la Forêt est ouvert s'il y a un Peuple d'animaux sauvages à la table."""
     return bool(
@@ -492,7 +500,7 @@ def mini_plateau_fin_assaut(state: GameState) -> tuple[str, ...]:
         return ()
     fins.tour_zones = state.tour
     gestes: list[str] = []
-    if fins.zone_a >= taille_zone(cfg, "zone_a"):
+    if fins.zone_a >= limite_zone_a(cfg, state.tour):
         gestes.append("ZONE_A_PLEINE")
     elif fins.zone_b < taille_zone(cfg, "zone_b"):
         fins.zone_b += 1

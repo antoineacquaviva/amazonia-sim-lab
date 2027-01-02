@@ -293,6 +293,9 @@ class GameConfig:
     pions_oubli: Any = None  # [case 1, .., case 6] : pions Oubli posés sur la piste ; None = règle éteinte
     mini_plateau: bool = False  # zones A et B, zone Éveil et zone Sommeil ; remplace les Présages
     zone_a: Any = None  # [3J, 4J, 5J, 6J] ; None = (3, 4, 5, 6) quand le mini-plateau est en jeu
+    # Essai du 2 janv. 2027 : limite propre à chaque tour, [Tour 1, .., Tour 6], la même à toutes les tables ;
+    # remplace `zone_a` ; None = la même limite toute la partie (le Tour 7 garde celle du Tour 6)
+    zone_a_par_tour: Any = None
     zone_b: Any = None  # None = (5, 5, 5, 5)
     zone_eveil: Any = None  # None = (2, 2, 2, 2) ; 0 = fin fermée
     zone_sommeil: Any = None  # None = (5, 5, 5, 5) ; 0 = fin fermée
@@ -689,6 +692,12 @@ class GameConfig:
                 object.__setattr__(self, nom_z, defaut_z if self.mini_plateau else None)
             else:
                 object.__setattr__(self, nom_z, _grille_entiers(brut_z, 4, mini_z, nom_z))
+        if self.zone_a_par_tour is not None:
+            if not self.mini_plateau:
+                raise ValueError("zone_a_par_tour exige mini_plateau=True")
+            object.__setattr__(
+                self, "zone_a_par_tour", _grille_entiers(self.zone_a_par_tour, 6, 1, "zone_a_par_tour")
+            )
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))
