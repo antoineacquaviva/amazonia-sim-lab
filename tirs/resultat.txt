@@ -1,0 +1,5 @@
+Tir : labo.py marche2-candidat --volet films-zones --plans naturel --profils-graines B7_CHOIX:3,B7_EVEIL:3 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true}' --question 'Mini-plateau, seconde campagne, c3f-b1' --graine 20270202
+Marche 2/3 [films-zones] : 1182 partie(s) en 2001.56 s | dnr=0 | holdout_violations=0
+  B7_CHOIX (n=591, sept tours pleins) : score=73.57% ; films des zones dans le JSON
+  B7_EVEIL (n=591, sept tours pleins) : score=70.30% ; films des zones dans le JSON
+Machine : PyPy 3.11.17, 4 cœurs, 2002 s, code 0
