@@ -33,6 +33,7 @@ from engine.fin_alternative import (
     check_central_stop,
     fin_eveil_ouverte,
     fin_sommeil_ouverte,
+    limite_zone_a,
     mini_plateau_fin_assaut,
     taille_zone,
 )
@@ -219,6 +220,9 @@ def test_defauts_inchanges_et_validation() -> None:
         {"pions_oubli": (1, 1, 1)},
         {"pions_oubli": (1, 1, 1, 1, 1, -1)},
         {"mini_plateau": True, "zone_a": (3, 4, 5)},
+        {"zone_a_par_tour": (4, 4, 4, 4, 4, 4)},
+        {"mini_plateau": True, "zone_a_par_tour": (4, 4, 4, 4)},
+        {"mini_plateau": True, "zone_a_par_tour": (4, 4, 4, 4, 4, 0)},
         {"mini_plateau": True, "zone_b": (0, 5, 5, 5)},
         {"mini_plateau": True, "zone_eveil": (2, 2, 2, -1)},
     ):
@@ -479,6 +483,30 @@ def test_zone_a_recoit_les_palets_qui_quittent_un_secteur() -> None:
     avant = st.fins.zone_a
     moteur._apply_percee_damage(st, 2, MACHINE_ABATTEUSE, 5, col=1)
     assert st.fins.zone_a == avant + palets
+
+
+def test_une_limite_de_zone_a_propre_a_chaque_tour() -> None:
+    cfg = _cfg(CERCLE.peuples, zone_a_par_tour=[2, 6, 4, 4, 3, 3], **TOUT)
+    assert cfg.zone_a_par_tour == (2, 6, 4, 4, 3, 3)
+    assert [limite_zone_a(cfg, t) for t in range(1, 8)] == [2, 6, 4, 4, 3, 3, 3]
+    sans = _cfg(CERCLE.peuples, **TOUT)
+    assert sans.zone_a_par_tour is None and {limite_zone_a(sans, t) for t in range(1, 8)} == {taille_zone(sans, "zone_a")}
+    st = GameState(cfg)
+    fins = st.fins
+    assert fins is not None
+    for tour, palets, attendu in ((1, 2, 0), (2, 5, 1), (3, 4, 1), (4, 3, 2), (5, 3, 2), (6, 2, 3)):
+        st.tour = tour
+        fins.zone_a = palets
+        mini_plateau_fin_assaut(st)
+        assert (fins.zone_a, fins.zone_b) == (0, attendu), tour
+
+
+def test_une_limite_par_tour_constante_rejoue_la_limite_fixe() -> None:
+    for prof in ("B3_ATTENTIF", "B1_DEBUTANT"):
+        for seed in range(3):
+            fixe = _jouer(prof, CERCLE.peuples, seed, zone_a=(4, 4, 4, 4), **TOUT)[1]
+            tour = _jouer(prof, CERCLE.peuples, seed, zone_a_par_tour=(4, 4, 4, 4, 4, 4), **TOUT)[1]
+            assert fixe == tour
 
 
 def test_fin_de_l_assaut_un_arbre_dans_b_puis_dans_les_zones_de_fin() -> None:

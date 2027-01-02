@@ -139,6 +139,8 @@ class FactJournal:
             self.meta["mini_plateau"] = True
             for nom_z in ("zone_a", "zone_b", "zone_eveil", "zone_sommeil"):
                 self.meta[nom_z] = int(getattr(cfg, nom_z)[cfg.n_players - 3])
+            if getattr(cfg, "zone_a_par_tour", None) is not None:
+                self.meta["zone_a_par_tour"] = [int(x) for x in cfg.zone_a_par_tour]
         if scenario_seed is not None:
             self.meta["scenario_seed"] = int(scenario_seed)
 
