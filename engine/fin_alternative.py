@@ -432,7 +432,7 @@ def taille_zone(config: GameConfig, nom: str) -> int:
 
 def limite_zone_a(config: GameConfig, tour: int) -> int:
     """Emplacements de la zone A à ce tour : la limite du tour si elle est réglée, sinon celle de la table."""
-    par_tour = config.zone_a_par_tour
+    par_tour = config.zone_a_par_tour if config.jauge_max is None else config.jauge_max
     if par_tour is None:
         return taille_zone(config, "zone_a")
     return int(par_tour[min(max(tour, 1), len(par_tour)) - 1])
@@ -462,7 +462,7 @@ def verser_jeton_zone_eveil(state: GameState) -> bool:
     cfg = state.config
     if fins is None or not fin_eveil_ouverte(cfg) or fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
         return False
-    fins.zone_eveil += 1
+    fins.zone_eveil = min(taille_zone(cfg, "zone_eveil"), fins.zone_eveil + cfg.poids_jeton)
     return True
 
 
@@ -483,7 +483,7 @@ def consommer_pion_oubli(state: GameState, col: int) -> str:
     fins.pions_oubli[col - 1] -= 1
     fins.pions_retires += 1
     if fin_sommeil_ouverte(cfg) and fins.zone_sommeil < taille_zone(cfg, "zone_sommeil"):
-        fins.zone_sommeil += 1
+        fins.zone_sommeil = min(taille_zone(cfg, "zone_sommeil"), fins.zone_sommeil + cfg.poids_pion)
         return "ZONE_SOMMEIL"
     return "BOITE"
 
@@ -500,8 +500,21 @@ def mini_plateau_fin_assaut(state: GameState) -> tuple[str, ...]:
         return ()
     fins.tour_zones = state.tour
     gestes: list[str] = []
-    if fins.zone_a >= limite_zone_a(cfg, state.tour):
+    sauves = limite_zone_a(cfg, state.tour) - fins.zone_a
+    if sauves <= 0:
         gestes.append("ZONE_A_PLEINE")
+    elif cfg.jauge_max is not None:
+        # Jauges : autant de marqueurs que de palets perdus en moins, sur chaque jauge de fin ouverte
+        if fin_eveil_ouverte(cfg):
+            pose = min(sauves, taille_zone(cfg, "zone_eveil") - fins.zone_eveil)
+            fins.zone_eveil += pose
+            fins.eveil_arbres += pose
+            gestes.append("JAUGE_EVEIL")
+        if fin_sommeil_ouverte(cfg):
+            pose = min(sauves, taille_zone(cfg, "zone_sommeil") - fins.zone_sommeil)
+            fins.zone_sommeil += pose
+            fins.sommeil_arbres += pose
+            gestes.append("JAUGE_SOMMEIL")
     elif fins.zone_b < taille_zone(cfg, "zone_b"):
         fins.zone_b += 1
         gestes.append("ARBRE_ZONE_B")
@@ -519,10 +532,15 @@ def mini_plateau_fin_assaut(state: GameState) -> tuple[str, ...]:
 
 
 def check_mini_plateau_stop(state: GameState) -> tuple[bool, str, str]:
-    """La partie s'arrête quand la zone B est pleine et qu'une zone de fin ouverte est pleine."""
+    """La partie s'arrête quand la zone B est pleine et qu'une zone de fin ouverte est pleine.
+
+    Avec les jauges (`jauge_max`), il n'y a pas de zone B : une jauge pleine suffit.
+    """
     fins = state.fins
     cfg = state.config
-    if fins is None or not cfg.mini_plateau or fins.zone_b < taille_zone(cfg, "zone_b"):
+    if fins is None or not cfg.mini_plateau:
+        return (False, "", "")
+    if cfg.jauge_max is None and fins.zone_b < taille_zone(cfg, "zone_b"):
         return (False, "", "")
     if fin_eveil_ouverte(cfg) and fins.zone_eveil >= taille_zone(cfg, "zone_eveil"):
         return (True, OUTCOME_TRIOMPHE_EVEIL, f"MINI_PLATEAU_EVEIL:zone={fins.zone_eveil};arbres={fins.eveil_arbres}")

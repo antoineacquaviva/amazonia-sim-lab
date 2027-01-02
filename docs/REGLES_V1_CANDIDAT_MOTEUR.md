@@ -145,7 +145,7 @@ Cinq options de `GameConfig`, décidées par l'auteur le 31 décembre 2026 aprè
 
 ## 7. Le mini-plateau des fins anticipées (règle à l'essai du 1er janvier 2027, éteinte par défaut)
 
-Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027, et une douzième mise à l'essai le 2 janvier (`zone_a_par_tour`). **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
+Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027, et quatre autres mises à l'essai le 2 janvier (`zone_a_par_tour`, puis les jauges : `jauge_max`, `poids_jeton`, `poids_pion`). **Toutes sont éteintes par défaut : le candidat scellé joue exactement comme avant** (653 parties témoins identiques). Décisions et hypothèses : `docs/JOURNAL_DECISIONS_REMANIEMENT.md`, section 8. Mesures locales qui ont précédé l'écriture : `docs/SONDE_MINI_PLATEAU.md`.
 
 | Option | Défaut | Allumée, ce que joue le moteur |
 | --- | --- | --- |
@@ -158,6 +158,8 @@ Onze options de `GameConfig`, décidées par l'auteur le 1er janvier 2027, et un
 | `mini_plateau` | `False` | Quatre zones : A, B, Éveil, Sommeil. La partie s'arrête quand B est pleine et qu'une zone de fin ouverte est pleine. Les *Présages* et leurs Jumelles sont hors jeu : aucun n'est tiré, même si `central_card_override` en nomme un. |
 | `zone_a` | `(3, 4, 5, 6)` | Emplacements de la zone A à `3J / 4J / 5J / 6J`. Réglage provisoire. |
 | `zone_a_par_tour` | `None` | Essai du 2 janvier 2027 : une limite de zone A propre à chaque tour, `[Tour 1, …, Tour 6]`, la même à toutes les tables. Remplace `zone_a`. Le Tour 7 garde la limite du Tour 6. |
+| `jauge_max` | `None` | Essai du 2 janvier 2027, les jauges : maximum de palets perdus à chaque tour, `[Tour 1, …, Tour 6]`. À la fin de l'Assaut, chaque palet perdu **en moins** pose un marqueur sur chaque jauge de fin ouverte ; maximum atteint, le tour n'apporte rien. `zone_eveil` et `zone_sommeil` donnent la hauteur des jauges. Il n'y a plus de zone B : une jauge pleine arrête la partie. |
+| `poids_jeton`, `poids_pion` | `1` | Avec les jauges : marqueurs posés par un jeton spécial qui pare, ou par un pion Oubli pris. |
 | `zone_b` | `(5, 5, 5, 5)` | Emplacements de la zone B. Réglage provisoire. |
 | `zone_eveil` | `(2, 2, 2, 2)` | Emplacements de la zone Éveil ; `0` ferme cette fin. Réglage provisoire. |
 | `zone_sommeil` | `(5, 5, 5, 5)` | Emplacements de la zone Sommeil ; `0` ferme cette fin. Réglage provisoire. |

@@ -296,6 +296,11 @@ class GameConfig:
     # Essai du 2 janv. 2027 : limite propre à chaque tour, [Tour 1, .., Tour 6], la même à toutes les tables ;
     # remplace `zone_a` ; None = la même limite toute la partie (le Tour 7 garde celle du Tour 6)
     zone_a_par_tour: Any = None
+    # Jauges (essai du 2 janv. 2027) : maximum de palets perdus, [Tour 1, .., Tour 6]. Chaque palet perdu en moins
+    # met un marqueur sur chaque jauge de fin ouverte (`zone_eveil`, `zone_sommeil`) ; plus de zone B. None = règle éteinte
+    jauge_max: Any = None
+    poids_jeton: int = 1  # avec les jauges : marqueurs posés par un jeton spécial qui pare
+    poids_pion: int = 1  # avec les jauges : marqueurs posés par un pion Oubli pris
     zone_b: Any = None  # None = (5, 5, 5, 5)
     zone_eveil: Any = None  # None = (2, 2, 2, 2) ; 0 = fin fermée
     zone_sommeil: Any = None  # None = (5, 5, 5, 5) ; 0 = fin fermée
@@ -698,6 +703,16 @@ class GameConfig:
             object.__setattr__(
                 self, "zone_a_par_tour", _grille_entiers(self.zone_a_par_tour, 6, 1, "zone_a_par_tour")
             )
+        if self.jauge_max is not None:
+            if not self.mini_plateau or self.zone_a_par_tour is not None:
+                raise ValueError("jauge_max exige mini_plateau=True, sans zone_a_par_tour")
+            object.__setattr__(self, "jauge_max", _grille_entiers(self.jauge_max, 6, 1, "jauge_max"))
+        for nom_p in ("poids_jeton", "poids_pion"):
+            val_p = getattr(self, nom_p)
+            if isinstance(val_p, bool) or not isinstance(val_p, int) or val_p < 1:
+                raise ValueError(f"{nom_p} invalide : {val_p!r} (attendu un entier >= 1)")
+            if val_p != 1 and self.jauge_max is None:
+                raise ValueError(f"{nom_p} exige jauge_max")
         object.__setattr__(self, "start_bulldozer_override", sb)
         object.__setattr__(self, "start_abatteuse_override", sa)
         object.__setattr__(self, "wave2_confirm_pass", bool(self.wave2_confirm_pass))

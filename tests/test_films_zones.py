@@ -13,6 +13,7 @@ from campaigns.films_zones import (
     film_du_journal,
     fins_ouvertes,
     frequences,
+    rejouer_jauges,
     rejouer_zones,
 )
 from campaigns.marche2_candidat import derive_exploration_seeds, executer_marche2
@@ -84,6 +85,29 @@ def test_le_film_redonne_les_vraies_fins_avec_une_limite_par_tour() -> None:
         assert (issue, tour) == (attendu, int(vraie.result.tour_fin) if attendu else 7), circle.peuples
         vues += bool(issue)
     assert vues >= 2
+
+
+@pytest.mark.parametrize(("maxi", "ze", "zs", "wj", "wp"), [(4, 14, 17, 1, 1), ((3, 5, 4, 3, 3, 3), 15, 17, 3, 2)])
+def test_le_film_redonne_les_vraies_fins_avec_les_jauges(maxi: int | tuple[int, ...], ze: int, zs: int, wj: int, wp: int) -> None:
+    vues = 0
+    limites = (maxi,) * 6 if isinstance(maxi, int) else maxi
+    for circle in ALL_197_CIRCLES[::9]:
+        graine, bot = derive_exploration_seeds(20261229, circle.circle_id, "NAT", 0)
+        for kind in ("S_REVES_COMPLET", "C_CHAINE_SOBRE"):
+            pleine = _jouer(circle.peuples, kind, graine, bot, sans_arret_presage=True)
+            assert pleine.fact_journal is not None
+            film = film_du_journal(pleine.fact_journal.to_dict(), circle.circle_id)
+            issue, tour = rejouer_jauges(film, maxi, ze, zs, wj, wp)
+            vraie = _jouer(
+                circle.peuples, kind, graine, bot, jauge_max=limites, poids_jeton=wj, poids_pion=wp,
+                zone_eveil=(ze,) * 4, zone_sommeil=(zs,) * 4,
+            )
+            assert vraie.result is not None and vraie.fact_journal is not None
+            assert vraie.fact_journal.to_dict()["meta"]["jauge_max"] == list(limites)
+            attendu = str(vraie.result.outcome).removeprefix("TRIOMPHE_") if "TRIOMPHE" in str(vraie.result.outcome) else ""
+            assert (issue, tour) == (attendu, int(vraie.result.tour_fin) if attendu else 7), (circle.peuples, kind)
+            vues += bool(issue)
+    assert vues >= 3
 
 
 def test_fins_ouvertes_selon_les_peuples() -> None:

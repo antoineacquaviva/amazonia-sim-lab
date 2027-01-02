@@ -31,11 +31,13 @@ from engine import candidat as moteur
 from engine.catalog import CATALOG_30_TILES, FAMILLE_GARDIEN, FAMILLE_REVE
 from engine.fin_alternative import (
     check_central_stop,
+    consommer_pion_oubli,
     fin_eveil_ouverte,
     fin_sommeil_ouverte,
     limite_zone_a,
     mini_plateau_fin_assaut,
     taille_zone,
+    verser_jeton_zone_eveil,
 )
 from engine.rng import MACHINE_ABATTEUSE, MACHINE_BULLDOZER
 from engine.state import (
@@ -221,6 +223,11 @@ def test_defauts_inchanges_et_validation() -> None:
         {"pions_oubli": (1, 1, 1, 1, 1, -1)},
         {"mini_plateau": True, "zone_a": (3, 4, 5)},
         {"zone_a_par_tour": (4, 4, 4, 4, 4, 4)},
+        {"jauge_max": (4, 4, 4, 4, 4, 4)},
+        {"mini_plateau": True, "jauge_max": (4, 4, 4)},
+        {"mini_plateau": True, "jauge_max": (4, 4, 4, 4, 4, 4), "zone_a_par_tour": (4, 4, 4, 4, 4, 4)},
+        {"mini_plateau": True, "jauge_max": (4, 4, 4, 4, 4, 4), "poids_pion": 0},
+        {"mini_plateau": True, "poids_jeton": 2},
         {"mini_plateau": True, "zone_a_par_tour": (4, 4, 4, 4)},
         {"mini_plateau": True, "zone_a_par_tour": (4, 4, 4, 4, 4, 0)},
         {"mini_plateau": True, "zone_b": (0, 5, 5, 5)},
@@ -507,6 +514,36 @@ def test_une_limite_par_tour_constante_rejoue_la_limite_fixe() -> None:
             fixe = _jouer(prof, CERCLE.peuples, seed, zone_a=(4, 4, 4, 4), **TOUT)[1]
             tour = _jouer(prof, CERCLE.peuples, seed, zone_a_par_tour=(4, 4, 4, 4, 4, 4), **TOUT)[1]
             assert fixe == tour
+
+
+def test_jauges_chaque_palet_perdu_en_moins_compte_sur_les_deux_jauges() -> None:
+    cfg = _cfg(
+        CERCLE.peuples, jauge_max=[3, 3, 3, 4, 4, 4], poids_jeton=3, poids_pion=2,
+        zone_eveil=(9, 9, 9, 9), zone_sommeil=(8, 8, 8, 8), **TOUT,
+    )
+    st = GameState(cfg)
+    fins = st.fins
+    assert fins is not None
+    # Tour 1 : maximum atteint, le tour n'apporte rien ; A est vidée
+    fins.zone_a = 3
+    assert mini_plateau_fin_assaut(st) == ("ZONE_A_PLEINE",)
+    assert (fins.zone_a, fins.zone_b, fins.zone_eveil, fins.zone_sommeil) == (0, 0, 0, 0)
+    # Tour 2 : un palet perdu sur 3, deux marqueurs sur chaque jauge ; jamais deux fois le même tour
+    st.tour = 2
+    fins.zone_a = 1
+    assert mini_plateau_fin_assaut(st) == ("JAUGE_EVEIL", "JAUGE_SOMMEIL") and mini_plateau_fin_assaut(st) == ()
+    assert (fins.zone_eveil, fins.zone_sommeil) == (2, 2)
+    # Un jeton qui pare vaut 3, un pion pris vaut 2
+    assert verser_jeton_zone_eveil(st) and fins.zone_eveil == 5
+    assert consommer_pion_oubli(st, 1) == "ZONE_SOMMEIL" and fins.zone_sommeil == 4
+    assert not check_central_stop(st)[0]
+    # Tour 4 : aucun palet perdu sur 4 ; la jauge du Sommeil est pleine, sans zone B
+    st.tour = 4
+    mini_plateau_fin_assaut(st)
+    assert (fins.zone_b, fins.zone_eveil, fins.zone_sommeil, fins.sommeil_arbres) == (0, 9, 8, 6)
+    assert check_central_stop(st)[1] == "TRIOMPHE_EVEIL", "les deux pleines : l'Éveil d'abord, comme avec les zones"
+    fins.zone_eveil = 8
+    assert check_central_stop(st)[1] == "TRIOMPHE_SOMMEIL"
 
 
 def test_fin_de_l_assaut_un_arbre_dans_b_puis_dans_les_zones_de_fin() -> None:

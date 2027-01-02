@@ -86,6 +86,26 @@ def rejouer_zones(film: Film, a: int | Sequence[int], b: int, e: int, s: int) ->
     return ("", NB_TOURS)
 
 
+def rejouer_jauges(
+    film: Film, maxi: int | Sequence[int], e: int, s: int, poids_jeton: int = 1, poids_pion: int = 1
+) -> tuple[str, int]:
+    """Issue et tour de fin de cette partie avec des jauges (`GameConfig.jauge_max`) au lieu des zones A et B."""
+    _cid, _n, ouvertes, palets, jetons, pions, _sc = film
+    eveil = bool(ouvertes & 1) and e > 0
+    sommeil = bool(ouvertes & 2) and s > 0
+    limites = (maxi,) * (NB_TOURS - 1) if isinstance(maxi, int) else tuple(maxi)
+    je = js = 0
+    for t in range(NB_TOURS - 1):
+        sauves = max(0, limites[t] - palets[t])
+        je += sauves + poids_jeton * jetons[t]
+        js += sauves + poids_pion * pions[t]
+        if eveil and je >= e:
+            return ("EVEIL", t + 1)
+        if sommeil and js >= s:
+            return ("SOMMEIL", t + 1)
+    return ("", NB_TOURS)
+
+
 def frequences(films: Sequence[Film], za: Sequence[int], zb: Sequence[int], ze: Sequence[int], zs: Sequence[int]) -> dict[str, Any]:
     """Fréquences des fins avec ces grilles de zones (une taille par nombre de joueurs, de 3 à 6)."""
     par_taille: dict[int, list[int]] = {n: [0, 0, 0, 0] for n in (3, 4, 5, 6)}  # parties, Éveil, Sommeil, avant le Tour 5
@@ -131,4 +151,4 @@ def deballer(lignes: Sequence[Sequence[Any]]) -> list[Film]:
     ]
 
 
-__all__ = ("Film", "deballer", "emballer", "film_du_journal", "fins_ouvertes", "frequences", "rejouer_zones")
+__all__ = ("Film", "deballer", "emballer", "film_du_journal", "fins_ouvertes", "frequences", "rejouer_jauges", "rejouer_zones")
