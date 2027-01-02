@@ -237,3 +237,4 @@ Critères de réussite, fixés avant de voir les chiffres :
 - Les cinq Cartes à exceptions ne sont pas écrites.
 - Le livret n'est pas mis à jour.
 - Le registre des mesures n'est pas touché : aucune équivalence n'est déclarée pour cette branche (`AGENTS.md`, section 5). Options éteintes, les 653 parties témoins sont identiques.
+- **Une limite de zone A par tour** (`zone_a_par_tour`, essai du 2 janvier 2027, `docs/ESSAI_LIMITE_PAR_TOUR.md`) passe de peu la barre fixée d'avance. Elle n'est pas adoptée : l'auteur a proposé entre-temps une architecture à jauges, à l'étude.
