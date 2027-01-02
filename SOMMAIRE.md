@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-6429 mesures, 471 calculs. 6 à jour, 0 à rejouer, 6423 historique. État calculé le 2 janv. 2027 par rapport à main (commit 6faf3d1).
+6430 mesures, 472 calculs. 6 à jour, 0 à rejouer, 6424 historique. État calculé le 2 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -32,6 +32,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
 | Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 7683 parties |
+
+## tir-c3f-a1
+
+2 janv. 2027 · historique · commit `2bca83a` · `labo.py marche2-candidat --volet films-zones --plans naturel --profils-graines B7_CHOIX:3,B7_EVEIL:3 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, c3f-a1 --graine 20270201`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 1182 parties |
 
 ## tir-mp3-rec1-fin
 
