@@ -1,0 +1,19 @@
+{
+  "commande": [
+    "marche2-candidat",
+    "--volet",
+    "v1a-socle",
+    "--plans",
+    "naturel",
+    "--profils-graines",
+    "B7_CHOIX:2,B3_ATTENTIF:2,T_EVEIL:2,T_SOMMEIL:2,T_PRESAGES:2,R_EVEIL:2,R_REVES:2,R_JETONS:2,R_PRESAGES:2",
+    "--config-json",
+    "{\"tenir_coute_que_coute\":false,\"coups_d_eclat\":false,\"harpie_une_proie\":true,\"piege_sur_demande\":true,\"protection_gardien\":true,\"jeton_special\":true,\"pions_oubli\":[1,1,1,1,1,0],\"mini_plateau\":true,\"jauge_max\":[4,4,4,4,4,4],\"poids_jeton\":3,\"poids_pion\":2,\"zone_eveil\":[22,22,22,22],\"zone_sommeil\":[25,25,25,25],\"presages_ouvrent\":true,\"epargner_pion\":true,\"presages_effets\":[],\"cartes_remodelees\":[]}",
+    "--graine",
+    "20270102",
+    "--budget-s",
+    "20000",
+    "--question",
+    "Présages qui ouvrent seulement, Cartes actuelles"
+  ]
+}
