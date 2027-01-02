@@ -1,0 +1,21 @@
+Tir : labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_CHOIX:4,B7_EVEIL:2,B7_SOMMEIL:2,B3_ATTENTIF:6,T_EVEIL:6,T_SOMMEIL:6,R_EVEIL:6,R_REVES:6,R_JETONS:6 --config-json '{"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"zone_a_par_tour":[3,5,3,3,3,3]}' --question 'Mini-plateau, seconde campagne, c3r-353333' --graine 20270203
+Marche 2/3 [v1a-socle] : 8668 partie(s) en 2272.41 s | dnr=2478 | holdout_violations=0
+  B3_ATTENTIF|naturel (n=1182, NORMAL) : score=57.88% | T1-T4=0.00% | T5-T6=2.12% | T7=97.88%
+      fins anticipées : Éveil 1.9% | Sommeil 0.2% ; score par taille : 3J 59.8% | 4J 58.9% | 5J 57.8% | 6J 56.5%
+  B7_CHOIX|naturel (n=788, NORMAL) : score=73.38% | T1-T4=0.00% | T5-T6=24.49% | T7=75.51%
+      fins anticipées : Éveil 11.2% | Sommeil 13.3% ; score par taille : 3J 73.3% | 4J 72.7% | 5J 73.0% | 6J 74.4%
+  B7_EVEIL|naturel (n=394, NORMAL) : score=71.60% | T1-T4=0.00% | T5-T6=33.76% | T7=66.24%
+      fins anticipées : Éveil 29.9% | Sommeil 3.8% ; score par taille : 3J 69.0% | 4J 71.2% | 5J 71.8% | 6J 72.5%
+  B7_SOMMEIL|naturel (n=394, NORMAL) : score=73.80% | T1-T4=0.00% | T5-T6=15.74% | T7=84.26%
+      fins anticipées : Éveil 0.0% | Sommeil 15.7% ; score par taille : 3J 71.4% | 4J 72.0% | 5J 73.8% | 6J 75.9%
+  R_EVEIL|naturel (n=1182, NORMAL) : score=60.45% | T1-T4=0.00% | T5-T6=19.29% | T7=80.71%
+      fins anticipées : Éveil 17.6% | Sommeil 1.7% ; score par taille : 3J 62.4% | 4J 60.6% | 5J 60.9% | 6J 59.1%
+  R_JETONS|naturel (n=1182, NORMAL) : score=53.56% | T1-T4=0.00% | T5-T6=12.27% | T7=87.73%
+      fins anticipées : Éveil 12.3% | Sommeil 0.0% ; score par taille : 3J 55.9% | 4J 54.8% | 5J 53.0% | 6J 52.5%
+  R_REVES|naturel (n=1182, NORMAL) : score=64.48% | T1-T4=0.00% | T5-T6=11.84% | T7=88.16%
+      fins anticipées : Éveil 0.0% | Sommeil 11.8% ; score par taille : 3J 65.4% | 4J 65.2% | 5J 65.2% | 6J 62.7%
+  T_EVEIL|naturel (n=1182, NORMAL) : score=59.76% | T1-T4=0.00% | T5-T6=8.46% | T7=91.54%
+      fins anticipées : Éveil 7.7% | Sommeil 0.8% ; score par taille : 3J 61.1% | 4J 59.4% | 5J 60.0% | 6J 59.3%
+  T_SOMMEIL|naturel (n=1182, NORMAL) : score=66.34% | T1-T4=0.00% | T5-T6=6.43% | T7=93.57%
+      fins anticipées : Éveil 0.5% | Sommeil 5.9% ; score par taille : 3J 64.8% | 4J 65.3% | 5J 66.9% | 6J 66.9%
+Machine : PyPy 3.11.17, 4 cœurs, 2273 s, code 0
