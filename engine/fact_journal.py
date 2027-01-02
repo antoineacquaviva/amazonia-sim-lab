@@ -141,6 +141,10 @@ class FactJournal:
                 self.meta[nom_z] = int(getattr(cfg, nom_z)[cfg.n_players - 3])
             if getattr(cfg, "zone_a_par_tour", None) is not None:
                 self.meta["zone_a_par_tour"] = [int(x) for x in cfg.zone_a_par_tour]
+            if getattr(cfg, "jauge_max", None) is not None:
+                self.meta["jauge_max"] = [int(x) for x in cfg.jauge_max]
+                self.meta["poids_jeton"] = int(cfg.poids_jeton)
+                self.meta["poids_pion"] = int(cfg.poids_pion)
         if scenario_seed is not None:
             self.meta["scenario_seed"] = int(scenario_seed)
 
