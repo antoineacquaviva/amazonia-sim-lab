@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-6426 mesures, 468 calculs. 6 à jour, 0 à rejouer, 6420 historique. État calculé le 1 janv. 2027 par rapport à main (commit 6faf3d1).
+6427 mesures, 469 calculs. 6 à jour, 0 à rejouer, 6421 historique. État calculé le 2 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -8,6 +8,14 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 - **À jour, par équivalence déclarée** : l'outil a été retouché depuis sans changer aucune mesure, preuve consignée dans `contracts/equivalences_outil.json`. On peut la citer.
 - **À rejouer** : même jeu, mais bots ou outil modifiés depuis. La rejouer d'abord.
 - **Historique** : le jeu a changé, ou sa version n'est pas identifiée. Ne sert qu'à comparer deux versions.
+
+## tir-c3f-a2
+
+2 janv. 2027 · historique · commit `49e418b` · `labo.py marche2-candidat --volet films-zones --plans naturel --profils-graines B7_SOMMEIL:3,B3_ATTENTIF:6,T_EVEIL:6,T_SOMMEIL:6,R_EVEIL:6,R_REVES:6,R_JETONS:6 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true} --question Mini-plateau, seconde campagne, c3f-a2 --graine 20270201`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 7683 parties |
 
 ## tir-mp3-rec1-fin
 
