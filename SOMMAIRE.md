@@ -1,6 +1,6 @@
 # Registre des mesures : sommaire
 
-6502 mesures, 480 calculs. 6 à jour, 0 à rejouer, 6496 historique. État calculé le 2 janv. 2027 par rapport à main (commit 6faf3d1).
+6511 mesures, 481 calculs. 6 à jour, 0 à rejouer, 6505 historique. État calculé le 2 janv. 2027 par rapport à main (commit 6faf3d1).
 
 Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scripts/labo.py consulter MOT` recalcule l'état à la lecture.
 
@@ -168,6 +168,22 @@ Page écrite par le code à chaque dépôt : ne pas la modifier à la main. `scr
 | Mesure | Bots | Résultat | Taille |
 | --- | --- | --- | --- |
 | Résultat versé sans mesure extraite : lire le fichier complet |  | détail non extrait | 1182 parties |
+
+## tir-c3c-f5b
+
+2 janv. 2027 · historique · commit `0ca0384` · `labo.py marche2-candidat --volet v1a-socle --plans naturel --profils-graines B7_CHOIX:3,B7_EVEIL:2,B7_SOMMEIL:2,B3_ATTENTIF:5,T_EVEIL:5,T_SOMMEIL:5,R_EVEIL:5,R_REVES:5,R_JETONS:5 --config-json {"tenir_coute_que_coute":false,"coups_d_eclat":false,"harpie_une_proie":true,"piege_sur_demande":true,"protection_gardien":true,"jeton_special":true,"pions_oubli":[1,1,1,1,1,0],"mini_plateau":true,"zone_a_par_tour":[5,5,5,5,5,5]} --question Mini-plateau, seconde campagne, c3c-f5b --graine 20270205`
+
+| Mesure | Bots | Résultat | Taille |
+| --- | --- | --- | --- |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B3_ATTENTIF | 58.24 %, descriptif | 985 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_CHOIX | 74.78 %, descriptif | 591 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_EVEIL | 74.63 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | B7_SOMMEIL | 74.86 %, descriptif | 394 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_EVEIL | 62.69 %, descriptif | 985 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_JETONS | 55.78 %, descriptif | 985 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | R_REVES | 66.64 %, descriptif | 985 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_EVEIL | 60.92 %, descriptif | 985 parties |
+| Marche 2 (NORMAL, naturel) : score moyen pondéré | T_SOMMEIL | 67.19 %, descriptif | 985 parties |
 
 ## tir-mp3-rec1-fin
 
